@@ -1,0 +1,42 @@
+# Unity-generated caches, logs and test output (including retained validation projects under Temp)
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Pp]rofilerCaptures/
+/[Rr]ecordings/
+
+# Backups & Archives
+/[Bb]ackups/
+
+# Visual Studio / Rider / VSCode
+.vs/
+.idea/
+.vscode/
+*.csproj
+*.unityproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.opendb
+*.VC.db
+
+# OS generated
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Isolated graphics/Unity verification projects generated locally; documentation snapshots stay tracked
+/.graphics-validation/
+/graphics-validation/
+/Tests/UnityValidation/

@@ -1,0 +1,557 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TeslaRoadster.EditorTools
+{
+    internal static class AuroraIslandPlan
+    {
+        internal const float Width = 10800f;
+        internal const float Length = 16800f;
+        internal const float Sea = 0f;
+        internal const float Floor = -44f;
+        internal const float Height = 760f;
+        internal const float Town = 19.50f;
+        internal const float Paddock = 23.20f;
+        internal const float WestLevel = 26f;
+        internal static readonly Vector2 WestStadium = new Vector2(-2910f, 137f);
+        internal const float WestFrontageZ = 250f;
+        internal const float WestHomesZ = -170f;
+        internal const float SidewalkWidth = 3.10f;
+        internal static readonly float[] StreetsX = { 1650f, 1980f, 2335f, 2685f, 3075f, 3460f };
+        internal static readonly float[] StreetsZ = { -785f, -485f, -210f, 115f, 405f };
+
+        internal enum Surface { Highway, Avenue, Street, Dirt, Track, Pit, CoastalRing, District }
+
+        internal static float HalfWidth(Surface surface)
+        {
+            switch (surface)
+            {
+                case Surface.Avenue: return 7.40f;
+                case Surface.Street: return 4.05f;
+                case Surface.Dirt: return 5.20f;
+                case Surface.Track: return 11.00f;
+                case Surface.Pit: return 4.50f;
+                case Surface.CoastalRing: return 5.25f;
+                case Surface.District: return 5.80f;
+                default: return 4.65f;
+            }
+        }
+
+        internal static Surface EastWest(int street) => street == 2 ? Surface.Avenue : Surface.Street;
+        internal static Surface NorthSouth(int street) => street == 5 ? Surface.Avenue : Surface.Street;
+        internal sealed class CivicLot
+        {
+            internal readonly string Model, Label;
+            internal readonly int Row, Block, Side;
+            internal readonly float Width, Depth, DoorOffset, Setback, GateHalf;
+            internal float GateX => (StreetsX[Block] + HalfWidth(NorthSouth(Block)) +
+                StreetsX[Block + 1] - HalfWidth(NorthSouth(Block + 1))) * .5f;
+            internal float CurbZ => StreetsZ[Row] + Side * HalfWidth(EastWest(Row));
+            internal float CrossingX => GateX + 25f;
+            internal float HospitalExitX => GateX + 17f;
+            internal Vector3 Origin => new Vector3(GateX - DoorOffset, Town + .04f, CurbZ + Side * Setback);
+            internal Vector3 Front => Vector3.back * Side;
+
+            internal CivicLot(string model, string label, int row, int block, int side, float width,
+                float depth, float doorOffset, float setback, float gateHalf)
+            {
+                Model = model; Label = label; Row = row; Block = block; Side = side;
+                Width = width; Depth = depth; DoorOffset = doorOffset; Setback = setback; GateHalf = gateHalf;
+            }
+        }
+
+        internal static readonly CivicLot[] CivicLots =
+        {
+            new CivicLot("Island_School", "Trường THCS", 1, 3, 1, 110f, 60f, 0f, 20.85f, 3.4f),
+            new CivicLot("Island_Hospital", "Bệnh viện", 2, 2, 1, 108f, 64f, 27f, 31.0f, 4.5f),
+            new CivicLot("Fire_Station", "Trạm cứu hỏa", 2, 3, -1, 75f, 49f, 5f, 23.5f, 6.2f),
+            new CivicLot("Bay_Library", "Thư viện", 2, 3, 1, 62f, 45f, 0f, 14.90f, 2.3f),
+        };
+
+        internal static CivicLot CivicFrontage(Route road, float lateralSign)
+        {
+            Vector3 start = road.Positions[0], end = road.Positions[road.Positions.Length - 1];
+            if (Mathf.Abs(start.z - end.z) > .01f) return null;
+            foreach (CivicLot lot in CivicLots)
+                if (lot.Side == -lateralSign && Mathf.Abs(StreetsZ[lot.Row] - start.z) < .01f &&
+                    lot.GateX > start.x && lot.GateX < end.x) return lot;
+            return null;
+        }
+
+        internal static Vector2 Point(float x, float z) => new Vector2(x, z);
+
+        internal static float Coast(Vector2 p)
+        {
+            float x = (p.x - 190f * Mathf.Sin(p.y / 1800f)) / 4870f;
+            float z = p.y / 7770f;
+            float angle = Mathf.Atan2(z, x);
+            float inlets = p.x > 0f ? .093f * Mathf.Exp(-Mathf.Pow((p.y + 590f) / 1170f, 2f)) : 0f;
+            float radius = 1f + .052f * Mathf.Sin(3f * angle + .72f) + .030f * Mathf.Sin(7f * angle - .41f)
+                             + .014f * Mathf.Sin(13f * angle + .67f) - inlets;
+            return radius - Mathf.Sqrt(x * x + z * z);
+        }
+
+        internal static float NaturalHeight(Vector2 p)
+        {
+            float shore = Coast(p);
+            float land = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(shore * 8.3f));
+            float noise = Mathf.PerlinNoise(p.x / 575f + 24f, p.y / 575f + 12f) - .5f;
+            float mountains = Hill(p, -830f, 4910f, 2060f, 1700f, 426f)
+                            + Hill(p, 1010f, 4900f, 1680f, 1470f, 208f)
+                            + Hill(p, -2420f, 3290f, 1500f, 1710f, 144f)
+                            + Hill(p, -1540f, -3000f, 1690f, 2320f, 54f);
+            float result = shore < 0f ? Mathf.Max(-33f, .28f + shore * 435f)
+                : .28f + (15f + mountains + 15f * noise) * land;
+            float city = RectangleWeight(p, 1240f, 3710f, -1060f, 700f, 410f);
+            float circuit = RectangleWeight(p, -480f, 1960f, -6080f, -4080f, 360f);
+            result = Mathf.Lerp(result, Town - .20f, city);
+            result = Mathf.Lerp(result, Paddock - .21f, circuit);
+            return Mathf.Lerp(result, WestLevel - .20f, WestDistrictWeight(p));
+        }
+
+        internal static float WestDistrictWeight(Vector2 p) =>
+            RectangleWeight(p, -3430f, -2490f, -315f, 320f, 165f);
+
+        internal static float RectangleWeight(Vector2 p, float west, float east, float south, float north, float blend)
+        {
+            float outside = Mathf.Max(Mathf.Max(west - p.x, p.x - east), Mathf.Max(south - p.y, p.y - north));
+            return 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(outside / blend));
+        }
+
+        private static float Hill(Vector2 p, float x, float z, float rx, float rz, float height)
+        {
+            return height * Mathf.Exp(-Mathf.Pow((p.x - x) / rx, 2f) - Mathf.Pow((p.y - z) / rz, 2f));
+        }
+
+        internal readonly struct RingCrossing
+        {
+            internal readonly float Station;
+            internal readonly Vector3 Center, Normal;
+
+            internal RingCrossing(float station, Vector3 center, Vector3 normal)
+            {
+                Station = station;
+                Center = center;
+                Normal = normal;
+            }
+        }
+
+        internal sealed class Route
+        {
+            internal readonly string Name;
+            internal readonly Surface Kind;
+            internal readonly Vector3[] Positions;
+            internal readonly float[] Stations;
+            internal readonly bool Closed;
+            internal readonly bool Walkway;
+            internal readonly List<float> Junctions = new List<float>();
+            internal readonly List<(float station, Route other, float otherStation)> Connections =
+                new List<(float, Route, float)>();
+            internal readonly List<RingCrossing> RingCrossings = new List<RingCrossing>();
+            private readonly float[] naturalLevels;
+            private float? startLevel, endLevel;
+            internal float Distance => Stations[Stations.Length - 1];
+            internal float Half => HalfWidth(Kind);
+
+            internal Route(string name, Surface kind, Vector2[] points, bool closed = false,
+                bool walkway = false, float? level = null)
+            {
+                Name = name;
+                Kind = kind;
+                Closed = closed;
+                Walkway = walkway;
+                var samples = new List<Vector2> { points[0] };
+                int edges = closed ? points.Length : points.Length - 1;
+                for (int i = 0; i < edges; i++)
+                {
+                    Vector2 a = Index(points, i - 1, closed);
+                    Vector2 b = Index(points, i, closed);
+                    Vector2 c = Index(points, i + 1, closed);
+                    Vector2 d = Index(points, i + 2, closed);
+                    int steps = Mathf.Max(2, Mathf.CeilToInt(Vector2.Distance(b, c) /
+                        (kind == Surface.Dirt ? 5f : kind == Surface.Pit ? 4f : 7f)));
+                    for (int j = 1; j <= steps; j++)
+                    {
+                        float t = (float)j / steps;
+                        samples.Add(points.Length == 2 ? Vector2.Lerp(b, c, t) :
+                            .5f * (2f * b + (c - a) * t + (2f * a - 5f * b + 4f * c - d) * (t * t)
+                                   + (-a + 3f * b - 3f * c + d) * (t * t * t)));
+                    }
+                }
+                Positions = new Vector3[samples.Count];
+                Stations = new float[samples.Count];
+                naturalLevels = new float[samples.Count];
+                for (int i = 0; i < samples.Count; i++)
+                {
+                    Vector2 p = samples[i];
+                    float y = level ?? NaturalHeight(p) + .20f;
+                    Positions[i] = new Vector3(p.x, y, p.y);
+                    naturalLevels[i] = y;
+                    if (i != 0) Stations[i] = Stations[i - 1] + Vector2.Distance(samples[i - 1], p);
+                }
+                Regrade();
+            }
+
+            private static Vector2 Index(Vector2[] points, int i, bool wrap)
+            {
+                return points[wrap ? (i + points.Length) % points.Length : Mathf.Clamp(i, 0, points.Length - 1)];
+            }
+
+            private void Regrade()
+            {
+                float grade = Kind == Surface.Dirt ? .105f : .083f;
+                if (startLevel.HasValue && endLevel.HasValue &&
+                    Mathf.Abs(startLevel.Value - endLevel.Value) > grade * Distance)
+                    throw new System.InvalidOperationException("The junction elevations cannot be connected at the chosen grade: " + Name);
+                for (int i = 0; i < Positions.Length; i++)
+                {
+                    float startRise = grade * Stations[i];
+                    float endRise = grade * (Distance - Stations[i]);
+                    float min = Mathf.Max(startLevel.HasValue ? startLevel.Value - startRise : float.NegativeInfinity,
+                        endLevel.HasValue ? endLevel.Value - endRise : float.NegativeInfinity);
+                    float max = Mathf.Min(startLevel.HasValue ? startLevel.Value + startRise : float.PositiveInfinity,
+                        endLevel.HasValue ? endLevel.Value + endRise : float.PositiveInfinity);
+                    Positions[i].y = Mathf.Clamp(naturalLevels[i], min, max);
+                }
+                for (int i = 1; i < Positions.Length; i++)
+                    LimitHeight(i, i - 1, grade * (Stations[i] - Stations[i - 1]));
+                for (int i = Positions.Length - 2; i >= 0; i--)
+                    LimitHeight(i, i + 1, grade * (Stations[i + 1] - Stations[i]));
+                if (Kind == Surface.Dirt && Positions.Length > 2)
+                {
+                    var smoothed = new float[Positions.Length];
+                    for (int pass = 0; pass < 12; pass++)
+                    {
+                        for (int i = 1; i < Positions.Length - 1; i++)
+                            smoothed[i] = .25f * Positions[i - 1].y + .5f * Positions[i].y + .25f * Positions[i + 1].y;
+                        for (int i = 1; i < Positions.Length - 1; i++)
+                            Positions[i].y = smoothed[i];
+                    }
+                    for (int i = 1; i < Positions.Length; i++)
+                        LimitHeight(i, i - 1, grade * (Stations[i] - Stations[i - 1]));
+                    for (int i = Positions.Length - 2; i >= 0; i--)
+                        LimitHeight(i, i + 1, grade * (Stations[i + 1] - Stations[i]));
+                }
+            }
+
+            private void LimitHeight(int index, int reference, float rise)
+            {
+                float y = Positions[reference].y;
+                Positions[index].y = Mathf.Clamp(Positions[index].y, y - rise, y + rise);
+            }
+
+            internal void MatchEndpoint(bool end, float height)
+            {
+                if (end) endLevel = height;
+                else startLevel = height;
+                Regrade();
+            }
+
+            // Keep the entire junction at a common elevation and blend back to the road grade.
+            internal void LevelJunction(float station, float level)
+            {
+                Junctions.Add(station);
+                for (int i = 0; i < Positions.Length; i++)
+                {
+                    float distance = Mathf.Abs(Stations[i] - station);
+                    if (Closed) distance = Mathf.Min(distance, Distance - distance);
+                    float rise = .083f * Mathf.Max(0f, distance - 22f);
+                    Positions[i].y = Mathf.Clamp(Positions[i].y, level - rise, level + rise);
+                }
+            }
+
+            internal float FindStation(Vector2 p)
+            {
+                int best = 0;
+                float bestDistance = float.PositiveInfinity;
+                for (int i = 0; i < Positions.Length; i++)
+                {
+                    float sq = (new Vector2(Positions[i].x, Positions[i].z) - p).sqrMagnitude;
+                    if (sq < bestDistance) { best = i; bestDistance = sq; }
+                }
+                return Stations[best];
+            }
+
+            internal float FindExactStation(Vector2 p)
+            {
+                float bestS = 0f;
+                float bestSq = float.PositiveInfinity;
+                for (int i = 1; i < Positions.Length; i++)
+                {
+                    var a = new Vector2(Positions[i - 1].x, Positions[i - 1].z);
+                    var b = new Vector2(Positions[i].x, Positions[i].z);
+                    Vector2 ab = b - a;
+                    float lenSq = ab.sqrMagnitude;
+                    float t = lenSq > 1e-6f ? Mathf.Clamp01(Vector2.Dot(p - a, ab) / lenSq) : 0f;
+                    float sq = (p - (a + ab * t)).sqrMagnitude;
+                    if (sq < bestSq)
+                    {
+                        bestSq = sq;
+                        bestS = Mathf.Lerp(Stations[i - 1], Stations[i], t);
+                    }
+                }
+                return bestS;
+            }
+
+            internal float WrapStation(float distance)
+            {
+                if (!Closed || Distance <= 1e-4f) return Mathf.Clamp(distance, 0f, Distance);
+                float wrapped = distance % Distance;
+                return wrapped < 0f ? wrapped + Distance : wrapped;
+            }
+
+            internal Vector3 AtWrapped(float distance, out Vector3 right)
+            {
+                return At(WrapStation(distance), out right);
+            }
+
+            internal Vector3 At(float distance, out Vector3 right)
+            {
+                float s = Mathf.Clamp(distance, 0f, Distance);
+                int lower = 0;
+                int upper = Stations.Length - 1;
+                while (upper - lower > 1)
+                {
+                    int middle = (lower + upper) / 2;
+                    if (Stations[middle] > s) upper = middle; else lower = middle;
+                }
+                Vector3 a = Positions[lower], b = Positions[upper];
+                Vector3 forward = new Vector3(b.x - a.x, 0f, b.z - a.z).normalized;
+                if (Closed && (s < .0001f || Distance - s < .0001f))
+                {
+                    Vector3 seam = Positions[1] - Positions[Positions.Length - 2];
+                    seam.y = 0f;
+                    forward = seam.normalized;
+                }
+                right = new Vector3(forward.z, 0f, -forward.x);
+                return Vector3.Lerp(a, b, Mathf.InverseLerp(Stations[lower], Stations[upper], s));
+            }
+        }
+
+        internal static List<Route> Routes()
+        {
+            Route trunk = new Route("01 · Đường trục Bắc–Nam", Surface.Highway, new[]
+            {
+                Point(-1520,-6920), Point(-1390,-6310), Point(-1160,-5590), Point(-880,-4150),
+                Point(-665,-3370), Point(-207,-2180), Point(130,-1200), Point(240,-210),
+                Point(185,770), Point(-180,1660), Point(-485,2600), Point(-1080,3770),
+                Point(-1540,4680), Point(-1900,5350), Point(-1740,6030), Point(-1420,6330),
+            });
+            Route access = new Route("02 · Đường vào trường đua", Surface.Highway, new[]
+            {
+                Point(-880,-4150), Point(-505,-4150), Point(-180,-4115), Point(235,-4115),
+                Point(385,-4165), Point(468,-4255), Point(480,-4320), Point(480,-4370),
+            });
+            Route city = new Route("03 · Đại lộ vào phố ven vịnh", Surface.Highway, new[]
+            {
+                Point(240,-210), Point(560,-210), Point(900,-210), Point(1300,-210), Point(1650 - HalfWidth(Surface.Street),-210),
+            });
+            Route dirt = new Route("04 · Đèo đất Rừng Thông", Surface.Dirt, new[]
+            {
+                Point(-1080,3770), Point(-758,3820), Point(-386,4050), Point(18,4130), Point(402,4010),
+                Point(638,3910), Point(824,4040), Point(1007,4370), Point(922,4667), Point(638,4870),
+                Point(385,4795), Point(245,4615), Point(20,4570), Point(-225,4710), Point(-244,4950),
+                Point(-6,5180), Point(-50,5380), Point(-375,5500), Point(-855,5500), Point(-1380,5430), Point(-1900,5350),
+            });
+            Route track = new Route("05 · Trường đua Aurora", Surface.Track, new[]
+            {
+                Point(160,-4370), Point(420,-4370), Point(700,-4370), Point(980,-4370), Point(1240,-4370),
+                Point(1455,-4395), Point(1625,-4510), Point(1670,-4685), Point(1560,-4840), Point(1355,-4900),
+                Point(1145,-4935), Point(995,-5015), Point(945,-5145), Point(1010,-5275), Point(1165,-5350),
+                Point(1370,-5385), Point(1530,-5460), Point(1600,-5600), Point(1540,-5740), Point(1385,-5820),
+                Point(1110,-5845), Point(770,-5735), Point(410,-5790), Point(65,-5745), Point(-180,-5570),
+                Point(-275,-5280), Point(-270,-4930), Point(-210,-4605), Point(-85,-4435), Point(25,-4382),
+            }, closed: true, level: Paddock);
+            Attach(trunk, access, Point(-880,-4150));
+            Attach(trunk, city, Point(240,-210));
+            Attach(trunk, dirt, Point(-1080,3770));
+            Attach(trunk, dirt, Point(-1900,5350), true);
+            Attach(track, access, Point(480,-4370), true);
+            city.MatchEndpoint(true, Town);
+
+            var roads = new List<Route> { trunk, access, city, dirt, track };
+            float harbourEnd = 3800f;
+            for (float x = harbourEnd; x < 4700f && Coast(Point(x, -226f)) > .037f; x += 15f)
+                harbourEnd = x;
+            var harbour = new Route("06 · Đường xuống bến ven vịnh", Surface.Highway, new[]
+            {
+                Point(3460f + HalfWidth(Surface.Avenue), -210f), Point(3650f, -210f),
+                Point(harbourEnd - 95f, -221f), Point(harbourEnd, -226f),
+            });
+            harbour.MatchEndpoint(false, Town);
+            harbour.Junctions.Add(0f);
+            roads.Add(harbour);
+            var pit = new Route("07 · Làn pit trường đua", Surface.Pit, new[]
+            {
+                Point(515f, -4362.0f), Point(528f, -4359.5f), Point(544f, -4353.0f), Point(558f, -4349.0f),
+                Point(568f, -4348.5f), Point(588f, -4348.5f), Point(660f, -4348.5f), Point(725f, -4348.5f),
+                Point(790f, -4348.5f), Point(862f, -4348.5f), Point(882f, -4348.5f), Point(892f, -4349.0f),
+                Point(906f, -4353.0f), Point(922f, -4359.5f), Point(935f, -4362.0f),
+            }, level: Paddock + .014f);
+            pit.Junctions.Add(0f);
+            pit.Junctions.Add(pit.Distance);
+            pit.Connections.Add((0f, track, track.FindExactStation(Point(515f, -4362f))));
+            pit.Connections.Add((pit.Distance, track, track.FindExactStation(Point(935f, -4362f))));
+            roads.Add(pit);
+            // A single clockwise/counterclockwise carriageway. Both ends of the old
+            // north–south highway and both approaches to the harbour meet it at grade.
+            Route ring = new Route("08 · Đường vành đai ven biển Aurora", Surface.CoastalRing, new[]
+            {
+                Point(4540,1350), Point(4680,2150), Point(4400,3100), Point(4104,3780),
+                Point(3007,4797), Point(2175,6011), Point(1074,6393), Point(0,6575),
+                Point(-830,6500), Point(-1420,6330), Point(-2080,6550), Point(-2520,6370),
+                Point(-3206,5116), Point(-3702,3410), Point(-4242,1813), Point(-4232,0),
+                Point(-4051,-1732), Point(-3748,-3452), Point(-3258,-5197), Point(-2188,-6047),
+                Point(-1520,-6920), Point(-740,-7240), Point(0,-7398), Point(1180,-7027),
+                Point(2021,-5586), Point(2913,-4648), Point(3615,-3330), Point(3728,-1594),
+                Point(3670,-840), Point(3650,-210), Point(3710,440), Point(4150,860),
+            }, closed: true);
+            JoinRing(ring, trunk, Point(-1520, -6920));
+            JoinRing(ring, trunk, Point(-1420, 6330));
+            JoinRing(ring, harbour, Point(3650, -210));
+            roads.Add(ring);
+            for (int j = 0; j < StreetsZ.Length; j++)
+            for (int i = 0; i < StreetsX.Length - 1; i++)
+            {
+                float a = StreetsX[i] + HalfWidth(NorthSouth(i));
+                float b = StreetsX[i + 1] - HalfWidth(NorthSouth(i + 1));
+                roads.Add(new Route($"Đường phố Đông–Tây {j + 1}.{i + 1}", EastWest(j),
+                    new[] { Point(a, StreetsZ[j]), Point(b, StreetsZ[j]) }, walkway: true, level: Town));
+            }
+            for (int i = 0; i < StreetsX.Length; i++)
+            for (int j = 0; j < StreetsZ.Length - 1; j++)
+            {
+                float a = StreetsZ[j] + HalfWidth(EastWest(j));
+                float b = StreetsZ[j + 1] - HalfWidth(EastWest(j + 1));
+                roads.Add(new Route($"Đường phố Bắc–Nam {i + 1}.{j + 1}", NorthSouth(i),
+                    new[] { Point(StreetsX[i], a), Point(StreetsX[i], b) }, walkway: true, level: Town));
+            }
+            AddWestDistrict(roads, trunk, ring);
+            return roads;
+        }
+
+        private static void AddWestDistrict(List<Route> roads, Route trunk, Route ring)
+        {
+            Vector2 ringJunction = Point(-4232f, 0f);
+            Vector2 trunkJunction = Point(240f, -210f);
+            var boulevard = new Route("Đường ngang Tây Vịnh", Surface.Highway, new[]
+            {
+                ringJunction, Point(-3830f, 0f), Point(-3420f, 0f), Point(-3150f, 0f), Point(-2660f, 0f),
+                Point(-2300f, 0f), Point(-1840f, -12f), Point(-1380f, -62f), Point(-800f, -150f),
+                Point(-410f, -204f), trunkJunction,
+            });
+            float ringHeight = ring.At(ring.FindStation(ringJunction), out _).y;
+            boulevard.MatchEndpoint(false, ringHeight);
+            Attach(trunk, boulevard, trunkJunction, true);
+            JoinRing(ring, boulevard, ringJunction);
+
+            var stadiumAccess = new Route("Đường vào khu thể thao", Surface.District,
+                new[] { Point(-3150f, 0f), Point(-3150f, 302f) }, level: WestLevel + .20f);
+            var stadiumFrontage = new Route("Đường trước sân vận động", Surface.District,
+                new[] { Point(-3150f, WestFrontageZ), Point(-2540f, WestFrontageZ) }, level: WestLevel + .20f);
+            var neighborhoodAccess = new Route("Lối vào khu dân cư Tây Vịnh", Surface.District,
+                new[] { Point(-2660f, 0f), Point(-2660f, -235f) }, level: WestLevel + .20f);
+            var neighborhoodStreet = new Route("Phố nhà vườn Tây Vịnh", Surface.District,
+                new[] { Point(-2660f, WestHomesZ), Point(-3320f, WestHomesZ) }, level: WestLevel + .20f);
+            Attach(boulevard, stadiumAccess, Point(-3150f, 0f));
+            Attach(stadiumAccess, stadiumFrontage, Point(-3150f, WestFrontageZ), exact: true);
+            Attach(boulevard, neighborhoodAccess, Point(-2660f, 0f));
+            Attach(neighborhoodAccess, neighborhoodStreet, Point(-2660f, WestHomesZ), exact: true);
+            roads.AddRange(new[] { boulevard, stadiumAccess, stadiumFrontage, neighborhoodAccess, neighborhoodStreet });
+        }
+
+        private static void Attach(Route primary, Route branch, Vector2 point, bool atEnd = false, bool exact = false)
+        {
+            float station = exact ? primary.FindExactStation(point) : primary.FindStation(point);
+            float branchStation = atEnd ? branch.Distance : 0f;
+            primary.Junctions.Add(station);
+            branch.Junctions.Add(branchStation);
+            primary.Connections.Add((station, branch, branchStation));
+            branch.MatchEndpoint(atEnd, primary.At(station, out _).y + .026f);
+        }
+
+        private static void JoinRing(Route ring, Route road, Vector2 point)
+        {
+            float station = road.FindStation(point);
+            float ringStation = ring.FindStation(point);
+            Vector3 center = road.At(station, out Vector3 roadRight);
+            Vector3 ringCenter = ring.At(ringStation, out Vector3 ringRight);
+            if ((center.x - ringCenter.x) * (center.x - ringCenter.x) +
+                (center.z - ringCenter.z) * (center.z - ringCenter.z) > .01f ||
+                Mathf.Abs(Vector3.Dot(roadRight, ringRight)) > .87f)
+                throw new System.InvalidOperationException("Misaligned ring junction at " + point);
+            road.LevelJunction(station, center.y);
+            ring.LevelJunction(ringStation, center.y);
+            ring.Connections.Add((ringStation, road, station));
+            road.RingCrossings.Add(new RingCrossing(station, center, ringRight));
+        }
+
+        internal sealed class Roadbed
+        {
+            private const float Cell = 112f;
+            private readonly Dictionary<Vector2Int, List<Segment>> cells = new Dictionary<Vector2Int, List<Segment>>();
+
+            private struct Segment
+            {
+                internal Vector3 A, B;
+                internal float Half;
+                internal Surface Kind;
+            }
+
+            internal Roadbed(IEnumerable<Route> routes)
+            {
+                foreach (Route route in routes)
+                for (int i = 1; i < route.Positions.Length; i++)
+                {
+                    Vector3 a = route.Positions[i - 1], b = route.Positions[i];
+                    float radius = route.Half + (route.Kind == Surface.Dirt ? 42f : route.Walkway ? 34f : 63f);
+                    var segment = new Segment { A = a, B = b, Half = route.Half, Kind = route.Kind };
+                    for (int z = Index(Mathf.Min(a.z, b.z) - radius); z <= Index(Mathf.Max(a.z, b.z) + radius); z++)
+                    for (int x = Index(Mathf.Min(a.x, b.x) - radius); x <= Index(Mathf.Max(a.x, b.x) + radius); x++)
+                    {
+                        var key = new Vector2Int(x, z);
+                        if (!cells.TryGetValue(key, out List<Segment> list))
+                            cells[key] = list = new List<Segment>();
+                        list.Add(segment);
+                    }
+                }
+            }
+
+            private static int Index(float value) => Mathf.FloorToInt(value / Cell);
+
+            internal float HeightAt(Vector2 p)
+            {
+                float height = NaturalHeight(p);
+                if (!cells.TryGetValue(new Vector2Int(Index(p.x), Index(p.y)), out List<Segment> candidates)) return height;
+                float nearest = float.MaxValue, road = 0f, half = 0f;
+                Surface kind = Surface.Highway;
+                for (int i = 0; i < candidates.Count; i++)
+                {
+                    Segment segment = candidates[i];
+                    var a = new Vector2(segment.A.x, segment.A.z);
+                    var length = new Vector2(segment.B.x, segment.B.z) - a;
+                    float t = Mathf.Clamp01(Vector2.Dot(p - a, length) / Mathf.Max(.001f, length.sqrMagnitude));
+                    float squared = (p - (a + length * t)).sqrMagnitude;
+                    if (squared >= nearest) continue;
+                    nearest = squared;
+                    road = Mathf.Lerp(segment.A.y, segment.B.y, t);
+                    half = segment.Half;
+                    kind = segment.Kind;
+                }
+                float fromCenter = Mathf.Sqrt(nearest);
+                if (kind == Surface.Dirt)
+                {
+                    float cut = Mathf.Max(0f, height - road);
+                    float cutBlend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.15f, 10f, cut));
+                    float inner = half + Mathf.Lerp(4.5f, 19.0f, cutBlend);
+                    float outer = half + Mathf.Lerp(24f, 38f, cutBlend);
+                    float drop = Mathf.Lerp(.28f, .36f, cutBlend);
+                    float dirtWeight = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(inner, outer, fromCenter));
+                    return Mathf.Lerp(height, road - drop, dirtWeight);
+                }
+                float weight = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(half + 23f, half + 60f, fromCenter));
+                return Mathf.Lerp(height, road - .44f, weight);
+            }
+        }
+    }
+}

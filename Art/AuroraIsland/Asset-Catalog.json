@@ -1,0 +1,282 @@
+{
+  "collection": "Aurora Island Asset Kit",
+  "units": "metre",
+  "blender_up": "Z",
+  "fbx_up": "Y",
+  "environment_preview_is_not_exported": true,
+  "count": 19,
+  "assets": [
+    {
+      "id": "Townhouse_Teal",
+      "name": "Nhà phố Tiệm Lụa",
+      "group": "building",
+      "file": "../../Assets/05_DiaHinh/Art/Townhouse_Teal.fbx",
+      "dimensions_m": [
+        7.095,
+        10.065,
+        10.489
+      ],
+      "vertices": 3801,
+      "triangles": 6339,
+      "materials": 17
+    },
+    {
+      "id": "Townhouse_Peach",
+      "name": "Nhà phố Nhà Vườn",
+      "group": "building",
+      "file": "../../Assets/05_DiaHinh/Art/Townhouse_Peach.fbx",
+      "dimensions_m": [
+        7.095,
+        10.065,
+        10.76
+      ],
+      "vertices": 3962,
+      "triangles": 6504,
+      "materials": 18
+    },
+    {
+      "id": "Bay_Cafe",
+      "name": "Quán cà phê ven vịnh",
+      "group": "building",
+      "file": "../../Assets/05_DiaHinh/Art/Bay_Cafe.fbx",
+      "dimensions_m": [
+        9.29,
+        8.652,
+        4.625
+      ],
+      "vertices": 2397,
+      "triangles": 4059,
+      "materials": 17
+    },
+    {
+      "id": "Harbour_Market",
+      "name": "Chợ bến tàu",
+      "group": "building",
+      "file": "../../Assets/05_DiaHinh/Art/Harbour_Market.fbx",
+      "dimensions_m": [
+        11.245,
+        10.43,
+        5.284
+      ],
+      "vertices": 3433,
+      "triangles": 5779,
+      "materials": 15
+    },
+    {
+      "id": "Waterfront_Hotel",
+      "name": "Khách sạn ven vịnh",
+      "group": "building",
+      "file": "../../Assets/05_DiaHinh/Art/Waterfront_Hotel.fbx",
+      "dimensions_m": [
+        12.43,
+        10.76,
+        16.705
+      ],
+      "vertices": 7558,
+      "triangles": 12508,
+      "materials": 15
+    },
+    {
+      "id": "Pit_Garage",
+      "name": "Xưởng và khu pit trường đua",
+      "group": "building",
+      "file": "../../Assets/05_DiaHinh/Art/Pit_Garage.fbx",
+      "dimensions_m": [
+        16.08,
+        9.82,
+        7.02
+      ],
+      "vertices": 2340,
+      "triangles": 3252,
+      "materials": 9
+    },
+    {
+      "id": "Street_Lamp",
+      "name": "Đèn đường",
+      "group": "prop",
+      "file": "../../Assets/05_DiaHinh/Art/Street_Lamp.fbx",
+      "dimensions_m": [
+        0.49,
+        1.895,
+        6.265
+      ],
+      "vertices": 304,
+      "triangles": 552,
+      "materials": 4
+    },
+    {
+      "id": "Traffic_Signal",
+      "name": "Cột đèn tín hiệu",
+      "group": "prop",
+      "file": "../../Assets/05_DiaHinh/Art/Traffic_Signal.fbx",
+      "dimensions_m": [
+        3.955,
+        0.872,
+        5.79
+      ],
+      "vertices": 804,
+      "triangles": 1496,
+      "materials": 7
+    },
+    {
+      "id": "Bus_Shelter",
+      "name": "Nhà chờ xe buýt",
+      "group": "prop",
+      "file": "../../Assets/05_DiaHinh/Art/Bus_Shelter.fbx",
+      "dimensions_m": [
+        4.2,
+        1.802,
+        2.875
+      ],
+      "vertices": 1737,
+      "triangles": 2561,
+      "materials": 10
+    },
+    {
+      "id": "Bench",
+      "name": "Ghế vỉa hè",
+      "group": "prop",
+      "file": "../../Assets/05_DiaHinh/Art/Bench.fbx",
+      "dimensions_m": [
+        1.91,
+        0.73,
+        0.885
+      ],
+      "vertices": 576,
+      "triangles": 1064,
+      "materials": 2
+    },
+    {
+      "id": "Street_Bin",
+      "name": "Thùng rác",
+      "group": "prop",
+      "file": "../../Assets/05_DiaHinh/Art/Street_Bin.fbx",
+      "dimensions_m": [
+        0.57,
+        0.572,
+        0.896
+      ],
+      "vertices": 468,
+      "triangles": 730,
+      "materials": 5
+    },
+    {
+      "id": "Bollard",
+      "name": "Trụ chắn vỉa hè",
+      "group": "prop",
+      "file": "../../Assets/05_DiaHinh/Art/Bollard.fbx",
+      "dimensions_m": [
+        0.3,
+        0.3,
+        0.754
+      ],
+      "vertices": 122,
+      "triangles": 228,
+      "materials": 3
+    },
+    {
+      "id": "Palm",
+      "name": "Cây cọ ven biển",
+      "group": "prop",
+      "file": "../../Assets/05_DiaHinh/Art/Palm.fbx",
+      "dimensions_m": [
+        5.009,
+        5.192,
+        6.905
+      ],
+      "vertices": 4486,
+      "triangles": 3902,
+      "materials": 5
+    },
+    {
+      "id": "Pine",
+      "name": "Cây thông đường đèo",
+      "group": "prop",
+      "file": "../../Assets/05_DiaHinh/Art/Pine.fbx",
+      "dimensions_m": [
+        4.289,
+        4.132,
+        7.869
+      ],
+      "vertices": 1608,
+      "triangles": 940,
+      "materials": 4
+    },
+    {
+      "id": "Rally_Marker",
+      "name": "Biển hướng đèo đất",
+      "group": "prop",
+      "file": "../../Assets/05_DiaHinh/Art/Rally_Marker.fbx",
+      "dimensions_m": [
+        1.65,
+        0.22,
+        1.69
+      ],
+      "vertices": 357,
+      "triangles": 550,
+      "materials": 5
+    },
+    {
+      "id": "Race_Barrier",
+      "name": "Rào chắn trường đua",
+      "group": "prop",
+      "file": "../../Assets/05_DiaHinh/Art/Race_Barrier.fbx",
+      "dimensions_m": [
+        2.254,
+        0.77,
+        0.78
+      ],
+      "vertices": 1440,
+      "triangles": 2700,
+      "materials": 4
+    },
+    {
+      "id": "NPC_Duy",
+      "name": "Duy · cư dân ven vịnh",
+      "group": "npc",
+      "file": "../../Assets/04_NhanVat/NPC_Duy.fbx",
+      "dimensions_m": [
+        0.888,
+        0.261,
+        1.717
+      ],
+      "vertices": 3546,
+      "triangles": 6814,
+      "materials": 13,
+      "bones": 21,
+      "rest_pose": "A-pose"
+    },
+    {
+      "id": "NPC_Lan",
+      "name": "Lan · khách tham quan",
+      "group": "npc",
+      "file": "../../Assets/04_NhanVat/NPC_Lan.fbx",
+      "dimensions_m": [
+        0.817,
+        0.24,
+        1.631
+      ],
+      "vertices": 3721,
+      "triangles": 7152,
+      "materials": 15,
+      "bones": 21,
+      "rest_pose": "A-pose"
+    },
+    {
+      "id": "NPC_Khoa",
+      "name": "Khoa · điều phối trường đua",
+      "group": "npc",
+      "file": "../../Assets/04_NhanVat/NPC_Khoa.fbx",
+      "dimensions_m": [
+        0.932,
+        0.279,
+        1.804
+      ],
+      "vertices": 3960,
+      "triangles": 7371,
+      "materials": 11,
+      "bones": 21,
+      "rest_pose": "A-pose"
+    }
+  ]
+}

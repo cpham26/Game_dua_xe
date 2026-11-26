@@ -1,0 +1,85 @@
+{
+  "collection": "Aurora Island Dirt Pass Rally Props",
+  "units": "metre",
+  "blender_up": "Z",
+  "blender_front": "-Y",
+  "fbx_up": "Y",
+  "fbx_forward": "-Z",
+  "count": 3,
+  "assets": [
+    {
+      "id": "Rally_Start_Arch",
+      "name": "Cổng xuất phát Đèo đất Rừng Thông",
+      "group": "prop",
+      "file": "../../Assets/05_DiaHinh/Art/Rally_Start_Arch.fbx",
+      "dimensions_m": [
+        17.2,
+        2.2,
+        9.12
+      ],
+      "vertices": 12095,
+      "triangles": 19723,
+      "materials": 15,
+      "min_xyz": [
+        -8.6,
+        -1.1,
+        0.0
+      ],
+      "max_xyz": [
+        8.6,
+        1.1,
+        9.12
+      ],
+      "clear_span_m": 14.7,
+      "clear_height_m": 6.4
+    },
+    {
+      "id": "Rally_Chevron_Sign",
+      "name": "Biển cua gắt đèo đất",
+      "group": "prop",
+      "file": "../../Assets/05_DiaHinh/Art/Rally_Chevron_Sign.fbx",
+      "dimensions_m": [
+        1.5,
+        0.36,
+        2.16
+      ],
+      "vertices": 896,
+      "triangles": 1656,
+      "materials": 10,
+      "min_xyz": [
+        -0.75,
+        -0.18,
+        0.0
+      ],
+      "max_xyz": [
+        0.75,
+        0.18,
+        2.16
+      ]
+    },
+    {
+      "id": "Rally_KM_Post",
+      "name": "Cọc mốc chặng đèo đất",
+      "group": "prop",
+      "file": "../../Assets/05_DiaHinh/Art/Rally_KM_Post.fbx",
+      "dimensions_m": [
+        0.56,
+        0.42,
+        1.44
+      ],
+      "vertices": 594,
+      "triangles": 1062,
+      "materials": 11,
+      "min_xyz": [
+        -0.28,
+        -0.21,
+        0.0
+      ],
+      "max_xyz": [
+        0.28,
+        0.21,
+        1.44
+      ]
+    }
+  ]
+}

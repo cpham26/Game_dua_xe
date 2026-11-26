@@ -1,0 +1,11 @@
+PASS
+Roadster Apex / Town / Mặt nhựa và nút giao: all 4 wheels grounded, 36.8 km/h, 9.2 m forward, right yaw 12.9 deg, stopped, reversed 2.9 m.
+Drove through the marked avenue intersection: 91.2 m, 103.6 km/h, stable lane (drift 0.00 m).
+Roadster Apex / Pass / Mặt đèo đất nện (10.4m): all 4 wheels grounded (100.0% ticks, dirt physics active 100.0% stiff=0.76/0.72), 63.5 km/h, 82.3 m forward along pass (max lateral 0.21 m, smooth max pitch 6.3 deg), right yaw 14.0 deg, stopped, reversed 2.8 m.
+Roadster Apex / Circuit / Mặt nhựa và nút giao: all 4 wheels grounded, 96.1 km/h, 74.1 m forward, cleared Race_Start_Gantry at x=684m with 0 clipping, right yaw 3.0 deg, stopped, reversed 2.0 m.
+Physical chassis contacts confirmed (car remained outside): Hộ lan thép đèo đất (MountainGuardrail), Mountain_Overlook_Lodge, Mountain_Viewing_Deck, Tường bao bảo vệ trường đua (CircuitWall), Race_Grandstand, Race_Control_Tower, Aurora_Shopping_Mall, Harbour_Terminal, Island_Hospital.
+Roadster Thrust / Town / Mặt nhựa và nút giao: all 4 wheels grounded, 36.8 km/h, 9.2 m forward, right yaw 12.9 deg, stopped, reversed 2.9 m.
+Roadster Thrust / Pass / Mặt đèo đất nện (10.4m): all 4 wheels grounded (100.0% ticks, dirt physics active 100.0% stiff=0.76/0.72), 63.5 km/h, 82.3 m forward along pass (max lateral 0.21 m, smooth max pitch 6.3 deg), right yaw 14.0 deg, stopped, reversed 2.8 m.
+Roadster Thrust / Circuit / Mặt nhựa và nút giao: all 4 wheels grounded, 96.1 km/h, 74.1 m forward, cleared Race_Start_Gantry at x=684m with 0 clipping, right yaw 3.0 deg, stopped, reversed 2.0 m.
+Garage and direct island entry, model and paint retention, browse/resume, return to garage and chase camera passed.
+Runtime errors: 0

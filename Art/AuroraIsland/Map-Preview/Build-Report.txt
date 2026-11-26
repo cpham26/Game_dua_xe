@@ -1,0 +1,26 @@
+Aurora Island · terrain and roads
+Town layout: 2115 streetfront buildings placed flush with sidewalks (0 overlaps).
+Trường THCS: paved access and curb opening clear.
+Bệnh viện: paved access and curb opening clear.
+Emergency canopy to separate avenue exit: 2.24 m clearance swept.
+Trạm cứu hỏa: paved access and curb opening clear.
+Thư viện: paved access and curb opening clear.
+20 signal heads checked for optical direction and overhead position. 40 driver sightlines clear.
+Shop diversity: 16/16 commercial shop types (377 shops) + 4/4 residence types (1699 residences); maxShopRepeatsInAnyZone=1; minSameShopSpacing=115.2m (>= 110m).
+Public parks: 9/9 amenity types placed (1617 park structures & shade trees across 3 signature parks + 20 block courtyards).
+Circuit complex: start gantry, 3 grandstands, control tower, 4 pit garages and continuous aprons placed.
+Mountain pass forest: 1430 Pine + 200 Park_Shade_Tree (1630 total trees), 136 Mountain_Rock_Cluster outcrops, Summit Overlook Turnout with Mountain_Overlook_Lodge & Mountain_Viewing_Deck.
+Coastal ring scenery: 45 Street_Lamp, 1940 Palm, 887 Pine, 232 Park_Shade_Tree.
+01 · Đường trục Bắc–Nam — 14.15 km
+02 · Đường vào trường đua — 1.52 km
+03 · Đại lộ vào phố ven vịnh — 1.41 km
+04 · Đèo đất Rừng Thông — 6.85 km
+05 · Trường đua Aurora — 6.95 km
+06 · Đường xuống bến ven vịnh — 0.86 km
+07 · Làn pit trường đua — 0.42 km
+08 · Đường vành đai ven biển Aurora — 37.36 km
+Total road network: 85.25 km across 57 route segments.
+Marked crossings: 109. Stop lines: 120.
+Highest grade: 10.50%. Minimum road-to-terrain gap: 0.062 m.
+Terrain checks along road centres: 6586/6586 clear.
+AuditAllPropsAndColliders: PASS — 10499/10499 placed prefabs + 3/3 harbour craft + HighwayGuardrail & CircuitFence have solid colliders; 0 road/driveway intrusions; 0 ground-level overlaps.

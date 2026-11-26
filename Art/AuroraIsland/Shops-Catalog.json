@@ -1,0 +1,558 @@
+{
+  "collection": "Aurora Island Specialty Shops & Residences",
+  "units": "metre",
+  "blender_up": "Z",
+  "blender_front": "-Y",
+  "fbx_up": "Y",
+  "fbx_forward": "-Z",
+  "environment_preview_is_not_exported": true,
+  "count": 16,
+  "shop_count": 12,
+  "residence_count": 4,
+  "assets": [
+    {
+      "id": "Shop_Bakery",
+      "name": "Tiệm bánh Aurora",
+      "kind": "shop",
+      "group": "building",
+      "sign_text": "TIỆM BÁNH AURORA",
+      "floors": 2,
+      "file": "../../Assets/05_DiaHinh/Art/Shop_Bakery.fbx",
+      "dimensions_m": [
+        8.6,
+        9.385,
+        9.83
+      ],
+      "ground_footprint_m": [
+        8.6,
+        8.6
+      ],
+      "min_xyz": [
+        -4.3,
+        -5.085,
+        0.0
+      ],
+      "max_xyz": [
+        4.3,
+        4.3,
+        9.83
+      ],
+      "front_plinth_y": -4.3,
+      "back_depth_y": 4.3,
+      "upper_front_overhang_m": 0.785,
+      "vertices": 5040,
+      "triangles": 7846,
+      "materials": 23
+    },
+    {
+      "id": "Shop_Bookstore",
+      "name": "Nhà sách Hải Vân",
+      "kind": "shop",
+      "group": "building",
+      "sign_text": "NHÀ SÁCH HẢI VÂN",
+      "floors": 3,
+      "file": "../../Assets/05_DiaHinh/Art/Shop_Bookstore.fbx",
+      "dimensions_m": [
+        9.4,
+        9.441,
+        10.6
+      ],
+      "ground_footprint_m": [
+        9.4,
+        8.8
+      ],
+      "min_xyz": [
+        -4.7,
+        -5.0408,
+        0.0
+      ],
+      "max_xyz": [
+        4.7,
+        4.4,
+        10.6
+      ],
+      "front_plinth_y": -4.4,
+      "back_depth_y": 4.4,
+      "upper_front_overhang_m": 0.641,
+      "vertices": 3384,
+      "triangles": 5000,
+      "materials": 15
+    },
+    {
+      "id": "Shop_Pharmacy",
+      "name": "Nhà thuốc An Khang",
+      "kind": "shop",
+      "group": "building",
+      "sign_text": "NHÀ THUỐC AN KHANG",
+      "floors": 3,
+      "file": "../../Assets/05_DiaHinh/Art/Shop_Pharmacy.fbx",
+      "dimensions_m": [
+        8.2,
+        9.19,
+        11.18
+      ],
+      "ground_footprint_m": [
+        8.2,
+        8.4
+      ],
+      "min_xyz": [
+        -4.1,
+        -4.99,
+        0.0
+      ],
+      "max_xyz": [
+        4.1,
+        4.2,
+        11.18
+      ],
+      "front_plinth_y": -4.2,
+      "back_depth_y": 4.2,
+      "upper_front_overhang_m": 0.79,
+      "vertices": 2620,
+      "triangles": 3816,
+      "materials": 11
+    },
+    {
+      "id": "Shop_Seafood_Bistro",
+      "name": "Nhà hàng Biển Xanh",
+      "kind": "shop",
+      "group": "building",
+      "sign_text": "NHÀ HÀNG BIỂN XANH",
+      "floors": 2,
+      "file": "../../Assets/05_DiaHinh/Art/Shop_Seafood_Bistro.fbx",
+      "dimensions_m": [
+        12.4,
+        10.365,
+        9.47
+      ],
+      "ground_footprint_m": [
+        12.4,
+        9.6
+      ],
+      "min_xyz": [
+        -6.2,
+        -5.565,
+        0.0
+      ],
+      "max_xyz": [
+        6.2,
+        4.8,
+        9.47
+      ],
+      "front_plinth_y": -4.8,
+      "back_depth_y": 4.8,
+      "upper_front_overhang_m": 0.765,
+      "vertices": 4115,
+      "triangles": 6407,
+      "materials": 17
+    },
+    {
+      "id": "Shop_Fashion_Boutique",
+      "name": "Thời trang Ánh Dương",
+      "kind": "shop",
+      "group": "building",
+      "sign_text": "THỜI TRANG ÁNH DƯƠNG",
+      "floors": 3,
+      "file": "../../Assets/05_DiaHinh/Art/Shop_Fashion_Boutique.fbx",
+      "dimensions_m": [
+        10.2,
+        9.87,
+        12.8
+      ],
+      "ground_footprint_m": [
+        10.2,
+        9.0
+      ],
+      "min_xyz": [
+        -5.1,
+        -5.37,
+        0.0
+      ],
+      "max_xyz": [
+        5.1,
+        4.5,
+        12.8
+      ],
+      "front_plinth_y": -4.5,
+      "back_depth_y": 4.5,
+      "upper_front_overhang_m": 0.87,
+      "vertices": 3640,
+      "triangles": 5202,
+      "materials": 11
+    },
+    {
+      "id": "Shop_EV_Showroom",
+      "name": "Showroom Xe Điện",
+      "kind": "shop",
+      "group": "building",
+      "sign_text": "SHOWROOM XE ĐIỆN",
+      "floors": 2,
+      "file": "../../Assets/05_DiaHinh/Art/Shop_EV_Showroom.fbx",
+      "dimensions_m": [
+        13.6,
+        10.88,
+        8.78
+      ],
+      "ground_footprint_m": [
+        13.6,
+        10.0
+      ],
+      "min_xyz": [
+        -6.8,
+        -5.88,
+        0.0
+      ],
+      "max_xyz": [
+        6.8,
+        5.0,
+        8.78
+      ],
+      "front_plinth_y": -5.0,
+      "back_depth_y": 5.0,
+      "upper_front_overhang_m": 0.88,
+      "vertices": 2010,
+      "triangles": 2752,
+      "materials": 13
+    },
+    {
+      "id": "Shop_Gelato_Tea",
+      "name": "Trà & Kem Ven Vịnh",
+      "kind": "shop",
+      "group": "building",
+      "sign_text": "TRÀ & KEM VEN VỊNH",
+      "floors": 2,
+      "file": "../../Assets/05_DiaHinh/Art/Shop_Gelato_Tea.fbx",
+      "dimensions_m": [
+        8.0,
+        9.005,
+        8.91
+      ],
+      "ground_footprint_m": [
+        8.0,
+        8.2
+      ],
+      "min_xyz": [
+        -4.0,
+        -4.905,
+        0.0
+      ],
+      "max_xyz": [
+        4.0,
+        4.1,
+        8.91
+      ],
+      "front_plinth_y": -4.1,
+      "back_depth_y": 4.1,
+      "upper_front_overhang_m": 0.805,
+      "vertices": 3965,
+      "triangles": 6059,
+      "materials": 22
+    },
+    {
+      "id": "Shop_Convenience",
+      "name": "Siêu thị Mini 24H",
+      "kind": "shop",
+      "group": "building",
+      "sign_text": "SIÊU THỊ MINI 24H",
+      "floors": 3,
+      "file": "../../Assets/05_DiaHinh/Art/Shop_Convenience.fbx",
+      "dimensions_m": [
+        10.6,
+        9.6,
+        11.6
+      ],
+      "ground_footprint_m": [
+        10.6,
+        8.8
+      ],
+      "min_xyz": [
+        -5.3,
+        -5.2,
+        0.0
+      ],
+      "max_xyz": [
+        5.3,
+        4.4,
+        11.6
+      ],
+      "front_plinth_y": -4.4,
+      "back_depth_y": 4.4,
+      "upper_front_overhang_m": 0.8,
+      "vertices": 2772,
+      "triangles": 4058,
+      "materials": 14
+    },
+    {
+      "id": "Shop_Electronics",
+      "name": "Trung tâm Công nghệ",
+      "kind": "shop",
+      "group": "building",
+      "sign_text": "TRUNG TÂM CÔNG NGHỆ",
+      "floors": 3,
+      "file": "../../Assets/05_DiaHinh/Art/Shop_Electronics.fbx",
+      "dimensions_m": [
+        11.4,
+        10.04,
+        13.4
+      ],
+      "ground_footprint_m": [
+        11.4,
+        9.2
+      ],
+      "min_xyz": [
+        -5.7,
+        -5.44,
+        0.0
+      ],
+      "max_xyz": [
+        5.7,
+        4.6,
+        13.4
+      ],
+      "front_plinth_y": -4.6,
+      "back_depth_y": 4.6,
+      "upper_front_overhang_m": 0.84,
+      "vertices": 2620,
+      "triangles": 3654,
+      "materials": 9
+    },
+    {
+      "id": "Shop_Florist_Studio",
+      "name": "Tiệm hoa Đảo Ngọc",
+      "kind": "shop",
+      "group": "building",
+      "sign_text": "TIỆM HOA ĐẢO NGỌC",
+      "floors": 2,
+      "file": "../../Assets/05_DiaHinh/Art/Shop_Florist_Studio.fbx",
+      "dimensions_m": [
+        8.4,
+        9.18,
+        9.675
+      ],
+      "ground_footprint_m": [
+        8.4,
+        8.4
+      ],
+      "min_xyz": [
+        -4.2,
+        -4.98,
+        0.0
+      ],
+      "max_xyz": [
+        4.2,
+        4.2,
+        9.675
+      ],
+      "front_plinth_y": -4.2,
+      "back_depth_y": 4.2,
+      "upper_front_overhang_m": 0.78,
+      "vertices": 4614,
+      "triangles": 7322,
+      "materials": 19
+    },
+    {
+      "id": "Shop_Art_Gallery",
+      "name": "Phòng tranh Aurora",
+      "kind": "shop",
+      "group": "building",
+      "sign_text": "PHÒNG TRANH AURORA",
+      "floors": 2,
+      "file": "../../Assets/05_DiaHinh/Art/Shop_Art_Gallery.fbx",
+      "dimensions_m": [
+        10.8,
+        9.28,
+        10.38
+      ],
+      "ground_footprint_m": [
+        10.8,
+        9.0
+      ],
+      "min_xyz": [
+        -5.4,
+        -4.78,
+        0.0
+      ],
+      "max_xyz": [
+        5.4,
+        4.5,
+        10.38
+      ],
+      "front_plinth_y": -4.5,
+      "back_depth_y": 4.5,
+      "upper_front_overhang_m": 0.28,
+      "vertices": 2738,
+      "triangles": 3846,
+      "materials": 14
+    },
+    {
+      "id": "Shop_Sport_Moto",
+      "name": "Thể thao Tốc độ",
+      "kind": "shop",
+      "group": "building",
+      "sign_text": "THỂ THAO TỐC ĐỘ",
+      "floors": 3,
+      "file": "../../Assets/05_DiaHinh/Art/Shop_Sport_Moto.fbx",
+      "dimensions_m": [
+        11.8,
+        10.27,
+        11.0
+      ],
+      "ground_footprint_m": [
+        11.8,
+        9.4
+      ],
+      "min_xyz": [
+        -5.9,
+        -5.57,
+        0.0
+      ],
+      "max_xyz": [
+        5.9,
+        4.7,
+        11.0
+      ],
+      "front_plinth_y": -4.7,
+      "back_depth_y": 4.7,
+      "upper_front_overhang_m": 0.87,
+      "vertices": 2592,
+      "triangles": 3670,
+      "materials": 10
+    },
+    {
+      "id": "Residence_Limestone_Villa",
+      "name": "Biệt thự phố đá vôi",
+      "kind": "residence",
+      "group": "building",
+      "sign_text": null,
+      "floors": 3,
+      "file": "../../Assets/05_DiaHinh/Art/Residence_Limestone_Villa.fbx",
+      "dimensions_m": [
+        8.8,
+        9.66,
+        11.455
+      ],
+      "ground_footprint_m": [
+        8.8,
+        9.0
+      ],
+      "min_xyz": [
+        -4.4,
+        -5.16,
+        0.0
+      ],
+      "max_xyz": [
+        4.4,
+        4.5,
+        11.455
+      ],
+      "front_plinth_y": -4.5,
+      "back_depth_y": 4.5,
+      "upper_front_overhang_m": 0.66,
+      "vertices": 5338,
+      "triangles": 8492,
+      "materials": 18
+    },
+    {
+      "id": "Residence_Terracotta_Row",
+      "name": "Nhà phố đất nung 4 tầng",
+      "kind": "residence",
+      "group": "building",
+      "sign_text": null,
+      "floors": 4,
+      "file": "../../Assets/05_DiaHinh/Art/Residence_Terracotta_Row.fbx",
+      "dimensions_m": [
+        7.8,
+        9.51,
+        14.255
+      ],
+      "ground_footprint_m": [
+        7.8,
+        8.8
+      ],
+      "min_xyz": [
+        -3.9,
+        -5.11,
+        0.0
+      ],
+      "max_xyz": [
+        3.9,
+        4.4,
+        14.255
+      ],
+      "front_plinth_y": -4.4,
+      "back_depth_y": 4.4,
+      "upper_front_overhang_m": 0.71,
+      "vertices": 6932,
+      "triangles": 11012,
+      "materials": 17
+    },
+    {
+      "id": "Residence_Modern_Loft",
+      "name": "Nhà phố đương đại 4 tầng",
+      "kind": "residence",
+      "group": "building",
+      "sign_text": null,
+      "floors": 4,
+      "file": "../../Assets/05_DiaHinh/Art/Residence_Modern_Loft.fbx",
+      "dimensions_m": [
+        9.6,
+        9.58,
+        14.79
+      ],
+      "ground_footprint_m": [
+        9.6,
+        9.2
+      ],
+      "min_xyz": [
+        -4.8,
+        -4.98,
+        0.0
+      ],
+      "max_xyz": [
+        4.8,
+        4.6,
+        14.79
+      ],
+      "front_plinth_y": -4.6,
+      "back_depth_y": 4.6,
+      "upper_front_overhang_m": 0.38,
+      "vertices": 4076,
+      "triangles": 6576,
+      "materials": 11
+    },
+    {
+      "id": "Residence_Corner_Midrise",
+      "name": "Chung cư ven vịnh 5 tầng",
+      "kind": "residence",
+      "group": "building",
+      "sign_text": null,
+      "floors": 5,
+      "file": "../../Assets/05_DiaHinh/Art/Residence_Corner_Midrise.fbx",
+      "dimensions_m": [
+        15.6,
+        11.72,
+        18.2
+      ],
+      "ground_footprint_m": [
+        15.6,
+        11.0
+      ],
+      "min_xyz": [
+        -7.8,
+        -6.22,
+        0.0
+      ],
+      "max_xyz": [
+        7.8,
+        5.5,
+        18.2
+      ],
+      "front_plinth_y": -5.5,
+      "back_depth_y": 5.5,
+      "upper_front_overhang_m": 0.72,
+      "vertices": 8080,
+      "triangles": 12840,
+      "materials": 17
+    }
+  ]
+}

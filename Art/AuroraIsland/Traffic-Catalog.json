@@ -1,0 +1,278 @@
+{
+  "collection": "Aurora Island Traffic, Marine & Air Fleet",
+  "units": "metre",
+  "blender_up": "Z",
+  "blender_front": "-Y",
+  "fbx_up": "Y",
+  "fbx_forward": "-Z",
+  "count": 15,
+  "assets": [
+    {
+      "id": "Bicycle",
+      "category": "two_wheeler",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/Bicycle.fbx",
+      "dimensions_m": [
+        0.592,
+        1.77,
+        1.843
+      ],
+      "min_z_m": 0.0,
+      "vertices": 1664,
+      "triangles": 3112,
+      "moving_parts": [
+        "Wheel_Bicycle_F",
+        "Wheel_Bicycle_R"
+      ]
+    },
+    {
+      "id": "Scooter",
+      "category": "two_wheeler",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/Scooter.fbx",
+      "dimensions_m": [
+        0.592,
+        1.795,
+        1.703
+      ],
+      "min_z_m": 0.0,
+      "vertices": 2332,
+      "triangles": 4108,
+      "moving_parts": [
+        "Wheel_Scooter_F",
+        "Wheel_Scooter_R"
+      ]
+    },
+    {
+      "id": "Motorcycle",
+      "category": "two_wheeler",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/Motorcycle.fbx",
+      "dimensions_m": [
+        0.592,
+        2.044,
+        1.733
+      ],
+      "min_z_m": 0.0,
+      "vertices": 2652,
+      "triangles": 4724,
+      "moving_parts": [
+        "Wheel_Motorcycle_F",
+        "Wheel_Motorcycle_R"
+      ]
+    },
+    {
+      "id": "Sedan",
+      "category": "passenger",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/Sedan.fbx",
+      "dimensions_m": [
+        2.11,
+        4.577,
+        1.487
+      ],
+      "min_z_m": 0.0,
+      "vertices": 3160,
+      "triangles": 5348,
+      "moving_parts": [
+        "Wheel_Sedan_FL",
+        "Wheel_Sedan_FR",
+        "Wheel_Sedan_RL",
+        "Wheel_Sedan_RR"
+      ]
+    },
+    {
+      "id": "Suv",
+      "category": "passenger",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/Suv.fbx",
+      "dimensions_m": [
+        2.22,
+        4.917,
+        1.821
+      ],
+      "min_z_m": 0.0,
+      "vertices": 3232,
+      "triangles": 5476,
+      "moving_parts": [
+        "Wheel_Suv_FL",
+        "Wheel_Suv_FR",
+        "Wheel_Suv_RL",
+        "Wheel_Suv_RR"
+      ]
+    },
+    {
+      "id": "Taxi",
+      "category": "passenger",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/Taxi.fbx",
+      "dimensions_m": [
+        2.11,
+        4.577,
+        1.635
+      ],
+      "min_z_m": 0.0,
+      "vertices": 3291,
+      "triangles": 5557,
+      "moving_parts": [
+        "Wheel_Taxi_FL",
+        "Wheel_Taxi_FR",
+        "Wheel_Taxi_RL",
+        "Wheel_Taxi_RR"
+      ]
+    },
+    {
+      "id": "PoliceCar",
+      "category": "passenger",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/PoliceCar.fbx",
+      "dimensions_m": [
+        2.11,
+        4.577,
+        1.622
+      ],
+      "min_z_m": 0.0,
+      "vertices": 3864,
+      "triangles": 6176,
+      "moving_parts": [
+        "Wheel_PoliceCar_FL",
+        "Wheel_PoliceCar_FR",
+        "Wheel_PoliceCar_RL",
+        "Wheel_PoliceCar_RR"
+      ]
+    },
+    {
+      "id": "DeliveryVan",
+      "category": "commercial",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/DeliveryVan.fbx",
+      "dimensions_m": [
+        2.41,
+        5.477,
+        2.4
+      ],
+      "min_z_m": 0.0,
+      "vertices": 3848,
+      "triangles": 5920,
+      "moving_parts": [
+        "Wheel_DeliveryVan_FL",
+        "Wheel_DeliveryVan_FR",
+        "Wheel_DeliveryVan_RL",
+        "Wheel_DeliveryVan_RR"
+      ]
+    },
+    {
+      "id": "Ambulance",
+      "category": "commercial",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/Ambulance.fbx",
+      "dimensions_m": [
+        2.41,
+        5.477,
+        2.53
+      ],
+      "min_z_m": 0.0,
+      "vertices": 3128,
+      "triangles": 5280,
+      "moving_parts": [
+        "Wheel_Ambulance_FL",
+        "Wheel_Ambulance_FR",
+        "Wheel_Ambulance_RL",
+        "Wheel_Ambulance_RR"
+      ]
+    },
+    {
+      "id": "Bus",
+      "category": "commercial",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/Bus.fbx",
+      "dimensions_m": [
+        2.84,
+        10.697,
+        3.105
+      ],
+      "min_z_m": 0.0,
+      "vertices": 4909,
+      "triangles": 7551,
+      "moving_parts": [
+        "Wheel_Bus_FL",
+        "Wheel_Bus_FR",
+        "Wheel_Bus_RL",
+        "Wheel_Bus_RR"
+      ]
+    },
+    {
+      "id": "Truck",
+      "category": "commercial",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/Truck.fbx",
+      "dimensions_m": [
+        2.8,
+        8.497,
+        3.375
+      ],
+      "min_z_m": 0.0,
+      "vertices": 4024,
+      "triangles": 6968,
+      "moving_parts": [
+        "Wheel_Truck_FL",
+        "Wheel_Truck_FR",
+        "Wheel_Truck_RL",
+        "Wheel_Truck_RR"
+      ]
+    },
+    {
+      "id": "FireEngine",
+      "category": "commercial",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/FireEngine.fbx",
+      "dimensions_m": [
+        2.8,
+        8.497,
+        2.935
+      ],
+      "min_z_m": 0.0,
+      "vertices": 4504,
+      "triangles": 7748,
+      "moving_parts": [
+        "Wheel_FireEngine_FL",
+        "Wheel_FireEngine_FR",
+        "Wheel_FireEngine_RL",
+        "Wheel_FireEngine_RR"
+      ]
+    },
+    {
+      "id": "FishingBoat",
+      "category": "marine",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/FishingBoat.fbx",
+      "dimensions_m": [
+        3.416,
+        9.072,
+        4.046
+      ],
+      "min_z_m": -0.56,
+      "vertices": 1314,
+      "triangles": 2324,
+      "moving_parts": []
+    },
+    {
+      "id": "Ferry",
+      "category": "marine",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/Ferry.fbx",
+      "dimensions_m": [
+        4.746,
+        16.063,
+        6.28
+      ],
+      "min_z_m": -0.75,
+      "vertices": 3296,
+      "triangles": 4974,
+      "moving_parts": []
+    },
+    {
+      "id": "Helicopter",
+      "category": "air",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/Helicopter.fbx",
+      "dimensions_m": [
+        9.76,
+        11.95,
+        3.401
+      ],
+      "min_z_m": 0.099,
+      "vertices": 966,
+      "triangles": 1664,
+      "moving_parts": [
+        "MainRotor",
+        "TailRotor"
+      ]
+    }
+  ]
+}

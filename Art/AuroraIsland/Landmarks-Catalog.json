@@ -1,0 +1,223 @@
+{
+  "collection": "Aurora Island Architectural Landmarks",
+  "units": "metre",
+  "blender_up": "Z",
+  "blender_front": "-Y",
+  "fbx_up": "Y",
+  "fbx_forward": "-Z",
+  "environment_preview_is_not_exported": true,
+  "count": 8,
+  "assets": [
+    {
+      "id": "Race_Grandstand",
+      "name": "Khán đài chính Aurora",
+      "group": "building",
+      "file": "../../Assets/05_DiaHinh/Art/Race_Grandstand.fbx",
+      "dimensions_m": [
+        54.0,
+        15.0,
+        14.5
+      ],
+      "vertices": 28275,
+      "triangles": 50249,
+      "materials": 17,
+      "category": "motorsport",
+      "min_xyz": [
+        -27.0,
+        -7.5,
+        0.0
+      ],
+      "max_xyz": [
+        27.0,
+        7.5,
+        14.5
+      ],
+      "front_plinth_y": -7.5
+    },
+    {
+      "id": "Race_Control_Tower",
+      "name": "Tháp điều hành trường đua",
+      "group": "building",
+      "file": "../../Assets/05_DiaHinh/Art/Race_Control_Tower.fbx",
+      "dimensions_m": [
+        26.0,
+        13.0,
+        23.0
+      ],
+      "vertices": 5812,
+      "triangles": 9264,
+      "materials": 17,
+      "category": "motorsport",
+      "min_xyz": [
+        -13.0,
+        -6.5,
+        0.0
+      ],
+      "max_xyz": [
+        13.0,
+        6.5,
+        23.0
+      ],
+      "front_plinth_y": -6.5
+    },
+    {
+      "id": "Race_Start_Gantry",
+      "name": "Cổng xuất phát trường đua",
+      "group": "building",
+      "file": "../../Assets/05_DiaHinh/Art/Race_Start_Gantry.fbx",
+      "dimensions_m": [
+        30.0,
+        3.6,
+        9.2
+      ],
+      "vertices": 7596,
+      "triangles": 12128,
+      "materials": 14,
+      "category": "motorsport",
+      "min_xyz": [
+        -15.0,
+        -1.8,
+        0.0
+      ],
+      "max_xyz": [
+        15.0,
+        1.8,
+        9.2
+      ],
+      "front_plinth_y": -1.8,
+      "centered_y": true,
+      "inner_clear_span_m": 26.1,
+      "overhead_clearance_m": 6.28
+    },
+    {
+      "id": "Aurora_Shopping_Mall",
+      "name": "Trung tâm thương mại Aurora Plaza",
+      "group": "building",
+      "file": "../../Assets/05_DiaHinh/Art/Aurora_Shopping_Mall.fbx",
+      "dimensions_m": [
+        46.0,
+        26.0,
+        16.82
+      ],
+      "vertices": 17744,
+      "triangles": 30592,
+      "materials": 19,
+      "category": "urban",
+      "min_xyz": [
+        -23.0,
+        -13.0,
+        0.0
+      ],
+      "max_xyz": [
+        23.0,
+        13.0,
+        16.8197
+      ],
+      "front_plinth_y": -13.0
+    },
+    {
+      "id": "Bay_Convention_Center",
+      "name": "Trung tâm hội nghị ven vịnh",
+      "group": "building",
+      "file": "../../Assets/05_DiaHinh/Art/Bay_Convention_Center.fbx",
+      "dimensions_m": [
+        44.0,
+        24.0,
+        15.2
+      ],
+      "vertices": 6361,
+      "triangles": 10459,
+      "materials": 16,
+      "category": "urban",
+      "min_xyz": [
+        -22.0,
+        -12.0,
+        0.0
+      ],
+      "max_xyz": [
+        22.0,
+        12.0,
+        15.2
+      ],
+      "front_plinth_y": -12.0
+    },
+    {
+      "id": "Coastal_Apartment_Tower",
+      "name": "Chung cư cao tầng ven vịnh",
+      "group": "building",
+      "file": "../../Assets/05_DiaHinh/Art/Coastal_Apartment_Tower.fbx",
+      "dimensions_m": [
+        22.0,
+        16.0,
+        31.5
+      ],
+      "vertices": 23957,
+      "triangles": 39901,
+      "materials": 19,
+      "category": "urban",
+      "min_xyz": [
+        -11.0,
+        -8.0,
+        0.0
+      ],
+      "max_xyz": [
+        11.0,
+        8.0,
+        31.5
+      ],
+      "front_plinth_y": -8.0
+    },
+    {
+      "id": "Office_Headquarters",
+      "name": "Tòa tháp văn phòng Aurora",
+      "group": "building",
+      "file": "../../Assets/05_DiaHinh/Art/Office_Headquarters.fbx",
+      "dimensions_m": [
+        24.0,
+        18.0,
+        27.5
+      ],
+      "vertices": 11626,
+      "triangles": 18842,
+      "materials": 16,
+      "category": "urban",
+      "min_xyz": [
+        -12.0,
+        -9.0,
+        0.0
+      ],
+      "max_xyz": [
+        12.0,
+        9.0,
+        27.5
+      ],
+      "front_plinth_y": -9.0
+    },
+    {
+      "id": "Harbour_Terminal",
+      "name": "Nhà ga bến cảng & Hải đăng",
+      "group": "building",
+      "file": "../../Assets/05_DiaHinh/Art/Harbour_Terminal.fbx",
+      "dimensions_m": [
+        36.0,
+        16.0,
+        19.5
+      ],
+      "vertices": 10759,
+      "triangles": 18353,
+      "materials": 20,
+      "category": "urban",
+      "min_xyz": [
+        -18.0,
+        -8.0,
+        0.0
+      ],
+      "max_xyz": [
+        18.0,
+        8.0,
+        19.5
+      ],
+      "front_plinth_y": -8.0
+    }
+  ]
+}
