@@ -660,17 +660,27 @@ namespace TeslaRoadster.EditorTools
 
             private void BuildMedian(Route route)
             {
+                const float top = .22f;
+                const float bottom = -.04f;
                 foreach (var span in MedianSpans(route))
                 {
-                    MedianLawn.Strip(route, span.Start, span.End, -MedianHalf, MedianHalf, .22f, 4f);
-                    for (float s = span.Start; s < span.End; s += 4f)
+                    // A closed route's wrap point is a join, so only round the visible ends.
+                    bool roundStart = !route.Closed || span.Start > .01f;
+                    bool roundEnd = !route.Closed || span.End < route.Distance - .01f;
+                    float radius = Mathf.Min(MedianHalf, (span.End - span.Start) * .45f);
+                    float start = span.Start + (roundStart ? radius : 0f);
+                    float end = span.End - (roundEnd ? radius : 0f);
+                    int sections = Mathf.Max(1, Mathf.CeilToInt((end - start) / 4f));
+                    for (int i = 0; i < sections; i++)
                     {
-                        float end = Mathf.Min(s + 4f, span.End);
-                        MedianCurbs.OuterCurb(route, -MedianHalf, s, end, -.04f, .22f);
-                        MedianCurbs.OuterCurb(route, MedianHalf, s, end, -.04f, .22f);
+                        float from = Mathf.Lerp(start, end, (float)i / sections);
+                        float to = Mathf.Lerp(start, end, (float)(i + 1) / sections);
+                        MedianLawn.Strip(route, from, to, -MedianHalf, MedianHalf, top, 4.01f);
+                        MedianCurbs.OuterCurb(route, -MedianHalf, from, to, bottom, top);
+                        MedianCurbs.OuterCurb(route, MedianHalf, from, to, bottom, top);
                     }
-                    Cap(span.Start, true);
-                    Cap(span.End, false);
+                    if (roundStart) RoundEnd(start, -radius);
+                    if (roundEnd) RoundEnd(end, radius);
                     foreach (float side in new[] { -1f, 1f })
                     {
                         float edge = side * (MedianHalf + .18f);
@@ -678,13 +688,26 @@ namespace TeslaRoadster.EditorTools
                     }
                 }
 
-                void Cap(float station, bool start)
+                void RoundEnd(float shoulder, float length)
                 {
-                    if (route.Closed && (station < .01f || station > route.Distance - .01f)) return;
-                    Vector3 p = route.At(station, out Vector3 right);
-                    Vector3 across = right * (start ? MedianHalf : -MedianHalf);
-                    MedianCurbs.WallQuad(p - across - Vector3.up * .04f, p + across - Vector3.up * .04f,
-                        p + across + Vector3.up * .22f, p - across + Vector3.up * .22f);
+                    const int steps = 16;
+                    Vector3 center = route.At(shoulder, out Vector3 right);
+                    Vector3 topOffset = Vector3.up * top;
+                    Vector3 bottomOffset = Vector3.up * bottom;
+                    Vector3 previous = center + right * MedianHalf;
+                    for (int i = 1; i <= steps; i++)
+                    {
+                        float angle = Mathf.PI * i / steps;
+                        Vector3 point = route.At(shoulder + Mathf.Sin(angle) * length, out Vector3 across);
+                        Vector3 next = i == steps ? center - right * MedianHalf : point + across * (Mathf.Cos(angle) * MedianHalf);
+                        EmitUpwardTriangle(MedianLawn, center + topOffset, previous + topOffset, next + topOffset);
+                        Vector3 outward = (previous + next) * .5f - center;
+                        bool reverse = Vector3.Dot(Vector3.Cross(next - previous, Vector3.up), outward) < 0f;
+                        Vector3 a = reverse ? next : previous;
+                        Vector3 b = reverse ? previous : next;
+                        MedianCurbs.WallQuad(a + bottomOffset, b + bottomOffset, b + topOffset, a + topOffset);
+                        previous = next;
+                    }
                 }
             }
 
