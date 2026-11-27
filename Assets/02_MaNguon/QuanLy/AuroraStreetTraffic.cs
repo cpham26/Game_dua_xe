@@ -179,6 +179,20 @@ namespace TeslaRoadster.UI
             laneAdjacencies.Clear();
         }
 
+        private void OnDestroy()
+        {
+            foreach (Actor actor in actors)
+            {
+                actor.visuals?.Dispose();
+                actor.visuals = null;
+            }
+            actors.Clear();
+            actorBodies.Clear();
+            cells.Clear();
+            laneAdjacencies.Clear();
+            neighbours.Clear();
+        }
+
         // Migrate legacy walking loops before measuring stations or spawning actors.
         public static void AlignSharedWalkingDirections(Lane[] paths)
         {

@@ -196,6 +196,7 @@ namespace TeslaRoadster.UI
         private Color baseAmbientSky = new Color(0.77f, 0.82f, 0.86f);
 
         private bool initialized;
+        private float dynamicEnvironmentRefreshTimer;
         private bool shuttingDown;
         private bool cleanedUp;
         private string boundSceneName = "AuroraIsland";
@@ -424,7 +425,16 @@ namespace TeslaRoadster.UI
             if (settings.DynamicTimeCycle)
             {
                 settings.TimeOfDayHours = Mathf.Repeat(settings.TimeOfDayHours + Time.deltaTime * 0.28f, 24f);
-                needsReapply = true;
+                dynamicEnvironmentRefreshTimer += Time.deltaTime;
+                if (dynamicEnvironmentRefreshTimer >= 0.1f)
+                {
+                    dynamicEnvironmentRefreshTimer = Mathf.Repeat(dynamicEnvironmentRefreshTimer, 0.1f);
+                    needsReapply = true;
+                }
+            }
+            else
+            {
+                dynamicEnvironmentRefreshTimer = 0f;
             }
 
             if (needsReapply)

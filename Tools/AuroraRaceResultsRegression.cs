@@ -511,25 +511,65 @@ namespace TeslaRoadster.EditorTools
         {
             game.StartMode(AuroraPlayMode.RaceStreet);
             SimulationMode simulation = Physics.simulationMode;
+            Rigidbody playerBody = driver.GetComponent<Rigidbody>();
+            RigidbodyInterpolation interpolation = playerBody.interpolation;
             Physics.simulationMode = SimulationMode.Script;
+            playerBody.interpolation = RigidbodyInterpolation.None;
             try
             {
                 object race = GetMember(game, "race");
                 Check(race != null, "Held finisher fixture creates a street race");
                 if (race == null) return;
                 MethodInfo fixedUpdate = FindMethod(typeof(AuroraGameModeController), "FixedUpdate", 0);
+                MethodInfo vehicleFixedUpdate = FindMethod(typeof(RoadsterIslandDrive), "FixedUpdate", 0);
                 MethodInfo pose = FindMethod(race.GetType(), "Pose", 4);
                 MethodInfo gapAhead = FindMethod(race.GetType(), "GapAhead", 3);
                 Array rivals = GetMember(race, "rivals") as Array;
-                Check(fixedUpdate != null && pose != null && gapAhead != null && rivals != null && rivals.Length > 0,
+                Check(fixedUpdate != null && vehicleFixedUpdate != null && pose != null && gapAhead != null && rivals != null && rivals.Length > 0,
                     "Held finisher fixture finds race simulation and rival avoidance");
-                if (fixedUpdate == null || pose == null || gapAhead == null || rivals == null || rivals.Length == 0) return;
+                if (fixedUpdate == null || vehicleFixedUpdate == null || pose == null || gapAhead == null || rivals == null || rivals.Length == 0) return;
 
                 float length = ReadFloat(race, "length");
                 float lane = ReadFloat(race, "lane");
+                PlaceAtRaceDistance(driver, race, length - .02f, pose);
+                driver.TeleportToPose(driver.transform.position, driver.transform.forward);
+                Vector3 placedPosition = playerBody.position;
+                WheelCollider[] wheels = driver.GetComponentsInChildren<WheelCollider>();
+                int stableSteps = 0, settleSteps = 0, contacts = 0;
+                int maxSettleSteps = Mathf.CeilToInt(3f / Time.fixedDeltaTime);
+                // Pose describes the road, not the resting height of a loaded suspension.
+                // Establish real wheel contacts before the synthetic four-centimetre finish trace.
+                for (; settleSteps < maxSettleSteps && stableSteps < 10; settleSteps++)
+                {
+                    Invoke(vehicleFixedUpdate, driver);
+                    Physics.Simulate(Time.fixedDeltaTime);
+                    contacts = 0;
+                    foreach (WheelCollider wheel in wheels)
+                        if (wheel.enabled && wheel.GetGroundHit(out _)) contacts++;
+                    stableSteps = contacts == 4 && playerBody.linearVelocity.sqrMagnitude < .0025f &&
+                        playerBody.angularVelocity.sqrMagnitude < .0025f ? stableSteps + 1 : 0;
+                }
+                Checks.Add($"DETAIL: Held finisher suspension: model={driver.VehicleModelIndex}, steps={settleSteps}, " +
+                    $"contacts={contacts}, settle={(playerBody.position - placedPosition):F3}, velocity={playerBody.linearVelocity:F3}.");
+                Check(wheels.Length == 4 && stableSteps == 10 && !playerBody.isKinematic &&
+                    ReadBool(driver, "raceStartHold"),
+                    "Held finisher fixture settles four real wheel contacts under production brakes before the finish crossing");
+                if (wheels.Length != 4 || stableSteps != 10) return;
+
+                void MoveSettledPlayer(float distance)
+                {
+                    object[] args = { distance, 0f, Vector3.zero, Quaternion.identity };
+                    pose.Invoke(race, args);
+                    Vector3 road = (Vector3)args[2];
+                    Vector3 position = new Vector3(road.x, playerBody.position.y, road.z);
+                    Quaternion heading = (Quaternion)args[3];
+                    driver.transform.SetPositionAndRotation(position, heading);
+                    playerBody.position = position;
+                    playerBody.rotation = heading;
+                    Physics.SyncTransforms();
+                }
                 SetMember(race, "Countdown", 0f);
                 Invoke(FindMethod(typeof(RoadsterIslandDrive), "SetRaceStartHold", 1), driver, false);
-                PlaceAtRaceDistance(driver, race, length - .02f, pose);
                 SetMember(race, "playerDistance", length - .02f);
                 SetMember(race, "lastGpsPosition", new Vector2(driver.transform.position.x, driver.transform.position.z));
                 for (int i = 0; i < rivals.Length; i++)
@@ -548,9 +588,12 @@ namespace TeslaRoadster.EditorTools
                     "An active centerline player remains an obstacle in both street lanes");
 
                 // A 4 cm crossing at a 20 ms fixed step is walking speed. Stop 10 cm past the line.
-                PlaceAtRaceDistance(driver, race, length + .02f, pose);
+                MoveSettledPlayer(length + .02f);
                 Invoke(fixedUpdate, game);
-                PlaceAtRaceDistance(driver, race, length + .1f, pose);
+                MoveSettledPlayer(length + .1f);
+                Checks.Add($"DETAIL: Held finisher crossing: length={length:F3}, distance={ReadFloat(race, "playerDistance"):F3}, " +
+                    $"finished={ReadBool(race, "Finished")}, results={ReadBool(game, "showRaceResults")}, " +
+                    $"held={ReadBool(driver, "raceStartHold")}, pose={driver.transform.position:F3}, body={playerBody.position:F3}.");
                 Check(ReadBool(race, "Finished") && ReadBool(game, "showRaceResults") && ReadBool(driver, "raceStartHold"),
                     "Walking across the street finish holds the player just beyond the line with results open");
                 if (!ReadBool(race, "Finished")) return;
@@ -576,6 +619,9 @@ namespace TeslaRoadster.EditorTools
                 int maxSteps = Mathf.CeilToInt(60f / Time.fixedDeltaTime);
                 for (int step = 0; step < maxSteps && !ReadBool(race, "ResultsReady"); step++)
                 {
+                    // Script simulation does not invoke MonoBehaviour.FixedUpdate. Exercise the
+                    // held car's production brakes and suspension as well as the rival controller.
+                    Invoke(vehicleFixedUpdate, driver);
                     Invoke(fixedUpdate, game);
                     Physics.Simulate(Time.fixedDeltaTime);
                 }
@@ -590,9 +636,14 @@ namespace TeslaRoadster.EditorTools
                 Check(ReadBool(game, "showRaceResults") && ReadBool(driver, "raceStartHold") &&
                     Vector3.ProjectOnPlane(drift, Vector3.up).magnitude < .08f && Mathf.Abs(drift.y) < .35f &&
                     ReadFloat(race, "Time") == finishTime && ReadInt(race, "Position") == finishPosition,
-                    "Classification requires neither Continue nor moving the held player and preserves the player's result");
+                    $"Classification requires neither Continue nor moving the held player and preserves the player's result (drift {drift:F3})");
             }
-            finally { Physics.simulationMode = simulation; game.OpenLobby(); }
+            finally
+            {
+                playerBody.interpolation = interpolation;
+                Physics.simulationMode = simulation;
+                game.OpenLobby();
+            }
         }
 
         private static void TestRaceContactAndRecovery(AuroraGameModeController game, RoadsterIslandDrive driver)

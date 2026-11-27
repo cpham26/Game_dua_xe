@@ -5,7 +5,7 @@ Bộ mô hình ngoại thất Blender dùng đơn vị **mét**. Sân bay nằm 
 ## Tệp làm việc
 
 - `Aurora-Airport.blend`: nguồn chỉnh sửa, thư viện từng công trình và các cảnh kiểm tra bằng camera.
-- `Island-Preview/`: ảnh chụp sân bay, nhà ga, đường băng, nút vào và khu phục vụ trong bản đồ đã ghép.
+- [Ảnh sân bay trong cảnh đảo hiện tại](../../../Assets/09_HinhAnh/Resources/AuroraMap/Airport.png). `Island-Preview/` chỉ giữ báo cáo kiểm tra lịch sử của bản tích hợp ngày 27/11/2026, trước các lần cập nhật bản đồ sau đó; sáu ảnh cũ đã được xóa.
 - `Preview/`: ảnh Blender ở nhiều góc. `Unity-Preview/`: ảnh và báo cáo khi kiểm tra prefab riêng.
 - `Airport-Catalog.json`: số tam giác, kích thước, SHA-256 và kết quả xuất/nhập lại FBX.
 - `Airport-Contact-Sheet.png`: bảng ghép sáu góc kiểm tra để xem nhanh.
@@ -35,7 +35,7 @@ Các prefab đã chuẩn bị nằm tại `Assets/05_DiaHinh/AuroraAirport/Prefa
 - `Aurora_Airliner.prefab`: mũi theo **Unity +Z**, đơn vị mét, LODGroup ba mức và collider đơn giản. Các điểm gắn `Socket_NoseTip`, `Socket_DoorLeft`, `Socket_EngineLeft`, `Socket_EngineRight` ở trong FBX con.
 - `Aurora_Airport.prefab`: bố trí toàn bộ sân bay với ba máy bay đỗ, collider bề mặt đường băng/đường lăn/sân đỗ và collider đơn giản cho công trình. Đường lăn, sân đỗ, đường phía nhà ga và sàn hangar dùng lưới va chạm liên tục trong `Collisions/`, chia ô tối đa 50 m; các khe bê tông chỉ nằm ở mô hình hiển thị.
 
-Cảnh chơi là `Assets/01_Canh/AuroraIsland.unity`. Tâm đường băng ở tọa độ Unity **(1350, 17,4, −2530)**. Ranh đất đã san rộng khoảng 775 m, dài khoảng 2.460 m, có dải chuyển độ cao ở mép. Đường vào hai làn kết nối với vành đai và bãi xe nhà ga. Trong chế độ **Khám phá**, bấm **M** và chọn **Sân bay Aurora** để lấy tuyến tới nhà ga.
+Cảnh chơi là `Assets/01_Canh/AuroraIsland.unity`. Tâm đường băng ở tọa độ Unity **(1350, 17,4, −2530)**. Ranh đất đã san rộng khoảng 775 m, dài khoảng 2.460 m, có dải chuyển độ cao ở mép. Đường vào kết nối với vành đai và bãi xe nhà ga. Trong chế độ **Khám phá**, bấm **M** và chọn **Sân bay Aurora** để lấy tuyến tới nhà ga.
 
 Dùng **Aurora → Airport → Build prepared prefabs and preview scene** để làm lại prefab và cảnh xem riêng `Assets/05_DiaHinh/AuroraAirport/Scenes/AuroraAirportPreview.unity`. **Aurora → Airport → Place airport into Aurora Island** dùng prefab đó để cập nhật một bản cảnh đảo chưa có sân bay. Bộ tạo dùng shader **Standard** của Built-in Render Pipeline.
 
@@ -57,6 +57,6 @@ Chỉ render lại một số góc mà không dựng lại:
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --threads 8 --python-exit-code 1 --python Tools/Blender/build_aurora_airport.py -- --render-only --views '03,04,08,11' --samples 48
 ```
 
-[Báo cáo bàn giao và ảnh kiểm tra](../../../Tools/Airport-Completion-Report.md)
+[Báo cáo bàn giao và kết quả kiểm tra lịch sử](../../../Tools/Airport-Completion-Report.md)
 
 Tham khảo tỷ lệ: [Airbus A320neo](https://www.aircraft.airbus.com/en/aircraft/a320-family/a320neo). Tham khảo ngôn ngữ vạch sơn: [FAA AIM — Airport Marking Aids and Signs](https://www.faa.gov/air_traffic/publications/aim_html/chap2_section_3.html). Vạch sơn được dựng để phục vụ game; bộ tài sản không phải bản thiết kế sân bay được chứng nhận.

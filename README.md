@@ -19,6 +19,8 @@ Mở **Tùy biến xe** ở sảnh để chỉnh Roadster Apex, Roadster Thrust,
 
 GPS theo dõi tiến độ dọc tuyến và hiển thị hướng đi, quãng đường còn lại và cờ đích trên bản đồ. Khi về đích, bảng kết quả hiện toàn bộ tay đua và cập nhật thời gian khi từng xe cán đích. Bấm **R** để dựng xe trong chặng. Xe rời đường đua được đưa về đoạn đường hợp lệ gần nhất. Nút **Đua lại** ở bảng kết quả bắt đầu lượt mới.
 
+HUD phía trên đổi theo chế độ: khi đua, thời gian/đếm ngược, thứ hạng và tiến độ nằm trong một cụm; thông tin địa điểm và thời tiết được thu gọn cùng cụm khi bật la bàn. Khi khám phá, cụm này hiển thị địa điểm, hướng đi và thời tiết. Tắt la bàn vẫn giữ thông tin cuộc đua.
+
 ## Chọn tay đua
 
 Sau khi chọn chế độ, chọn **Minh**, **Linh** hoặc **Khải** trên thẻ có mô hình 3D. Game nhớ tay đua dùng lần gần nhất. Trong xe, hai tay theo vô lăng, chân phải chuyển giữa ga và phanh, và tay phải gạt cần số khi xe đổi giữa P, D và R. Bấm **C** để đổi góc nhìn và xem tay đua từ trong cabin.
@@ -53,7 +55,7 @@ Mỗi mẫu xe có tiếng động cơ riêng, đổi cao độ và âm lượng
 
 Xem thêm [công cụ kiểm tra xe](Tools/README.md).
 
-[Báo cáo kiểm tra map, gameplay, xe và giao diện](Tools/Audit-Completion-Report.md) ghi các bản sửa, kết quả Unity và cách chạy lại.
+[Báo cáo tiếp tục sửa lỗi, tối ưu và gộp HUD](Tools/Audit-Continuation-Report.md) ghi các bản sửa, trạng thái kiểm tra Unity và cách chạy lại. [Báo cáo nghiệm thu snapshot cũ](Tools/Audit-Completion-Report.md) được giữ làm lịch sử.
 
 ## Sân bay Aurora
 
@@ -67,4 +69,4 @@ Sân bay nằm ở đồng bằng phía đông nam đảo, có đường băng 2
 
 Hệ thống giao thông & cư dân **vòng kín liên tục** (`AuroraStreetTraffic`, `AuroraTravellerVisuals`, `AuroraHarbourService`) giúp toàn bộ phương tiện đường bộ (xe đạp, xe tay ga, mô tô, sedan, SUV, taxi, xe cảnh sát, xe giao hàng, xe cứu thương, xe buýt, xe tải, xe cứu hỏa), người đi bộ (Duy, Lan, Khoa), phà khách vịnh, tàu cá và trực thăng tuần tra luôn duy trì hành trình khép kín suốt vòng đời cảnh **không biến mất giữa chừng**, tuân thủ đèn tín hiệu ở 5 giao lộ, nhường đường tại nút giao và vạch qua đường, dừng trả khách ở nhà chờ xe buýt và chủ động giữ khoảng cách với xe của người chơi.
 
-[Bộ tài sản 3D Đảo Aurora](Art/AuroraIsland/README.md) chứa các mẫu Blender và FBX. [Ảnh toàn đảo](Assets/09_HinhAnh/Resources/AuroraMap/Overview.png), [ảnh phố ven vịnh](Assets/09_HinhAnh/Resources/AuroraMap/Town.png), [ảnh tầm mắt lái](Art/AuroraIsland/Map-Preview/03-Tam-Mat-Lai.png), [ảnh đèo đất Rừng Thông](Assets/09_HinhAnh/Resources/AuroraMap/Pass.png), [ảnh trường đua](Assets/09_HinhAnh/Resources/AuroraMap/Circuit.png), [ảnh khu pit](Art/AuroraIsland/Map-Preview/06-Khu-Pit.png), [ảnh Aurora Plaza](Art/AuroraIsland/Map-Preview/12-Aurora-Plaza.png), [ảnh bến cảng](Assets/09_HinhAnh/Resources/AuroraMap/Harbour.png), [ảnh Công viên Trung tâm](Art/AuroraIsland/Map-Preview/14-Cong-Vien.png), [ảnh đường vành đai ven biển](Art/AuroraIsland/Map-Preview/15-Vanh-Dai.png) và [báo cáo dựng](Art/AuroraIsland/Map-Preview/Build-Report.txt) được tạo từ cảnh Unity.
+[Bộ tài sản 3D Đảo Aurora](Art/AuroraIsland/README.md) chứa các mẫu Blender và FBX. Ảnh dựng trong game: [toàn đảo](Assets/09_HinhAnh/Resources/AuroraMap/Overview.png), [phố ven vịnh](Assets/09_HinhAnh/Resources/AuroraMap/Town.png), [đèo đất Rừng Thông](Assets/09_HinhAnh/Resources/AuroraMap/Pass.png), [trường đua](Assets/09_HinhAnh/Resources/AuroraMap/Circuit.png) và [bến cảng](Assets/09_HinhAnh/Resources/AuroraMap/Harbour.png). [Báo cáo dựng map](Art/AuroraIsland/Map-Preview/Build-Report.txt) ghi lại hình học và các lượt kiểm tra.

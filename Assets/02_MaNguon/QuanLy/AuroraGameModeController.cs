@@ -1416,7 +1416,7 @@ namespace TeslaRoadster.UI
             }
         }
 
-        public bool DrawRaceTelemetryHud(float sw, float sh, float topY)
+        public bool DrawRaceTelemetryHud(float sw, float sh, AuroraIslandCamera.DriveTopHudLayout layout)
         {
             EnsureLocalStyles();
             if (showRaceResults && race != null && race.Finished)
@@ -1425,59 +1425,28 @@ namespace TeslaRoadster.UI
                 return true;
             }
 
-            AuroraGameSettings settings = AuroraGameSettings.Instance;
-            float dockTop = (settings != null && settings.ShowFps && settings.FpsCorner == 1) ? 52f : 14f;
-            float dockRight = 14f + Mathf.Min(416f, sw - 28f);
-            float dockBottom = dockTop + 88f;
-
-            float leftBound = (topY < dockBottom + 6f) ? (dockRight + 12f) : 16f;
-            float rightBound = sw - 16f;
-            if (settings != null && settings.ShowFps && settings.FpsCorner == 0 && topY < 50f)
+            if (race != null && layout.IsRace)
             {
-                float fpsW = settings.ShowDetailedMetrics ? 248f : 104f;
-                rightBound = sw - fpsW - 26f;
-            }
-
-            float cursorY = topY;
-            float availW = rightBound - leftBound;
-            if (availW < 340f)
-            {
-                cursorY = Mathf.Max(topY, dockBottom + 8f);
-                leftBound = 16f;
-                rightBound = sw - 16f;
-                availW = rightBound - leftBound;
-            }
-
-            float centerAnchorX(float w) => Mathf.Clamp((sw - w) * 0.5f, leftBound, Mathf.Max(leftBound, rightBound - w));
-
-            if (race != null)
-            {
-                float barW = Mathf.Min(availW, 490f);
-                Rect rect = new Rect(centerAnchorX(barW), cursorY, barW, 57f);
-                AuroraLiquidGlass.DrawGlassPanel(rect, 16f, .98f, highlighted: true);
                 Color accent = mode switch
                 {
                     AuroraPlayMode.RaceCircuit => new Color(.96f, .34f, .36f),
                     AuroraPlayMode.RaceDirtPass => new Color(.96f, .68f, .24f),
                     _ => new Color(.24f, .73f, .99f)
                 };
-                string status = race.Countdown > 0f ? $"Xuất phát sau {Mathf.CeilToInt(race.Countdown - .001f)}"
-                    : race.Finished ? $"Về đích · {FormatRaceTime(race.Time)}"
-                    : race.Time < 1.2f ? "XUẤT PHÁT!" : FormatRaceTime(race.Time);
-                float innerW = rect.width - 28f;
-                float sideW = innerW * .30f;
-                float rowY = rect.y + 9f;
-                AuroraLiquidGlass.DrawShadowedLabel(new Rect(rect.x + 14f, rowY, sideW, 22f),
-                    ActiveModeDisplayName, telemetryTitleStyle);
-                AuroraLiquidGlass.DrawShadowedLabel(new Rect(rect.x + 14f + sideW, rowY, innerW - sideW * 2f, 22f),
-                    status, centeredHeaderStyle);
-                AuroraLiquidGlass.DrawShadowedLabel(new Rect(rect.xMax - 14f - sideW, rowY, sideW, 22f),
+                AuroraLiquidGlass.DrawShadowedLabel(layout.Mode, ActiveModeDisplayName, telemetryTitleStyle);
+                AuroraLiquidGlass.DrawShadowedLabel(layout.Status,
+                    FormatRaceHudStatus(race.Countdown, race.Finished, race.Time), centeredHeaderStyle);
+                AuroraLiquidGlass.DrawShadowedLabel(layout.Rank,
                     $"Hạng {race.Position}/{race.FieldSize}", telemetryValueStyle);
-                AuroraLiquidGlass.DrawGlassProgressBar(new Rect(rect.x + 14f, rect.y + 37f, innerW, 9f),
-                    race.Progress, accent);
+                AuroraLiquidGlass.DrawGlassProgressBar(layout.Progress, race.Progress, accent);
             }
             return false;
         }
+
+        public static string FormatRaceHudStatus(float countdown, bool finished, float elapsed) =>
+            countdown > 0f ? $"Xuất phát sau {Mathf.Max(1, Mathf.CeilToInt(countdown - .001f))}"
+            : finished ? $"Về đích · {FormatRaceTime(elapsed)}"
+            : elapsed < 1.2f ? "XUẤT PHÁT!" : FormatRaceTime(elapsed);
 
         private void DrawRaceResultsPanel(float sw, float sh, AuroraRaceSession finishedRace)
         {

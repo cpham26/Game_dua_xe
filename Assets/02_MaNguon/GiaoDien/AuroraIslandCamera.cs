@@ -106,6 +106,9 @@ namespace TeslaRoadster.UI
         private float lobbyAutoOrbitPauseTimer;
         private bool lobbyOrbitDragging;
         private int lobbyOrbitControl;
+        private RaycastHit[] lobbySphereHits = new RaycastHit[32];
+        private RaycastHit[] lobbyGroundHits = new RaycastHit[32];
+        private const int MaxLobbyPhysicsHits = 512;
 
         // Cached local GUIStyle clones (never mutate shared AuroraLiquidGlass styles)
         private GUIStyle centeredHeaderStyle;
@@ -419,10 +422,9 @@ namespace TeslaRoadster.UI
             if (rayLen > 0.25f)
             {
                 Vector3 rayDir = rayVec / rayLen;
-                RaycastHit[] hits = Physics.SphereCastAll(carFocus, 0.24f, rayDir, rayLen,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                int hitCount = SphereCastLobby(carFocus, 0.24f, rayDir, rayLen, out RaycastHit[] hits);
                 float bestDist = rayLen;
-                for (int i = 0; i < hits.Length; i++)
+                for (int i = 0; i < hitCount; i++)
                 {
                     Collider col = hits[i].collider;
                     if (col == null || col.transform.IsChildOf(car) || hits[i].rigidbody != null) continue;
@@ -439,10 +441,10 @@ namespace TeslaRoadster.UI
 
             // Ground-clearance clamp so steep terrain (e.g. Dirt Mountain Pass) never clips lens
             float groundY = car.position.y;
-            RaycastHit[] downHits = Physics.RaycastAll(desiredPos + Vector3.up * 12f, Vector3.down, 40f,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            int downHitCount = RaycastLobby(desiredPos + Vector3.up * 12f, Vector3.down, 40f,
+                out RaycastHit[] downHits);
             float highestGround = float.NegativeInfinity;
-            for (int i = 0; i < downHits.Length; i++)
+            for (int i = 0; i < downHitCount; i++)
             {
                 Collider col = downHits[i].collider;
                 if (col == null || col.transform.IsChildOf(car) || downHits[i].rigidbody != null) continue;
@@ -464,6 +466,50 @@ namespace TeslaRoadster.UI
             Vector3 lookDir = target - desiredPos;
             if (lookDir.sqrMagnitude < 0.001f) lookDir = -direction;
             transform.SetPositionAndRotation(desiredPos, Quaternion.LookRotation(lookDir, Vector3.up));
+        }
+
+        private int SphereCastLobby(Vector3 origin, float radius, Vector3 direction, float distance, out RaycastHit[] hits)
+        {
+            int count = Physics.SphereCastNonAlloc(origin, radius, direction, lobbySphereHits, distance,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            while (count == lobbySphereHits.Length && lobbySphereHits.Length < MaxLobbyPhysicsHits)
+            {
+                System.Array.Resize(ref lobbySphereHits, Mathf.Min(MaxLobbyPhysicsHits, lobbySphereHits.Length * 2));
+                count = Physics.SphereCastNonAlloc(origin, radius, direction, lobbySphereHits, distance,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            }
+            // Preserve every hit in dense geometry, then leave spare capacity so an unchanged
+            // query does not fill the fallback array and allocate again on the next frame.
+            if (count == lobbySphereHits.Length && lobbySphereHits.Length >= MaxLobbyPhysicsHits)
+            {
+                lobbySphereHits = Physics.SphereCastAll(origin, radius, direction, distance,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                count = lobbySphereHits.Length;
+                System.Array.Resize(ref lobbySphereHits, Mathf.Max(MaxLobbyPhysicsHits * 2, count * 2));
+            }
+            hits = lobbySphereHits;
+            return count;
+        }
+
+        private int RaycastLobby(Vector3 origin, Vector3 direction, float distance, out RaycastHit[] hits)
+        {
+            int count = Physics.RaycastNonAlloc(origin, direction, lobbyGroundHits, distance,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            while (count == lobbyGroundHits.Length && lobbyGroundHits.Length < MaxLobbyPhysicsHits)
+            {
+                System.Array.Resize(ref lobbyGroundHits, Mathf.Min(MaxLobbyPhysicsHits, lobbyGroundHits.Length * 2));
+                count = Physics.RaycastNonAlloc(origin, direction, lobbyGroundHits, distance,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            }
+            if (count == lobbyGroundHits.Length && lobbyGroundHits.Length >= MaxLobbyPhysicsHits)
+            {
+                lobbyGroundHits = Physics.RaycastAll(origin, direction, distance,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                count = lobbyGroundHits.Length;
+                System.Array.Resize(ref lobbyGroundHits, Mathf.Max(MaxLobbyPhysicsHits * 2, count * 2));
+            }
+            hits = lobbyGroundHits;
+            return count;
         }
 
         private void FollowCar(bool snap)
@@ -727,6 +773,112 @@ namespace TeslaRoadster.UI
             return new Rect(x, y, pillW, pillH);
         }
 
+        // Pure geometry shared by rendering, pointer capture and the isolated HUD regression.
+        public readonly struct DriveTopHudLayout
+        {
+            public readonly bool IsRace;
+            public readonly Rect Panel, Mode, Status, Rank, Progress, Context, CameraToast, RecoveryWarning, Fps;
+
+            public DriveTopHudLayout(bool isRace, Rect panel, Rect mode, Rect status, Rect rank,
+                Rect progress, Rect context, Rect cameraToast, Rect recoveryWarning, Rect fps)
+            {
+                IsRace = isRace;
+                Panel = panel;
+                Mode = mode;
+                Status = status;
+                Rank = rank;
+                Progress = progress;
+                Context = context;
+                CameraToast = cameraToast;
+                RecoveryWarning = recoveryWarning;
+                Fps = fps;
+            }
+
+            public bool BlocksPointer(Vector2 pointer) =>
+                Panel.Contains(pointer) || CameraToast.Contains(pointer) ||
+                RecoveryWarning.Contains(pointer) || Fps.Contains(pointer);
+        }
+
+        public static DriveTopHudLayout ComputeDriveTopHudLayout(float sw, float sh, AuroraPlayMode mode,
+            bool showCompass, bool showFps, bool detailedMetrics, int fpsCorner,
+            bool showCameraToast, bool showRecoveryWarning)
+        {
+            bool isRace = mode == AuroraPlayMode.RaceCircuit || mode == AuroraPlayMode.RaceDirtPass ||
+                mode == AuroraPlayMode.RaceStreet;
+            if (!isRace && mode != AuroraPlayMode.FreeRoam) return default;
+
+            const float margin = 14f;
+            const float gap = 8f;
+            float usableWidth = Mathf.Max(1f, sw - margin * 2f);
+            float fpsWidth = detailedMetrics ? 248f : 104f;
+            Rect fps = showFps ? new Rect(fpsCorner == 0 || fpsCorner == 2 ? sw - fpsWidth - margin : margin,
+                fpsCorner == 2 || fpsCorner == 3 ? sh - 44f : margin, fpsWidth, 30f) : default;
+            float left = margin;
+            float right = sw - margin;
+            float top = margin;
+            if (showFps && fpsCorner == 0) right = fps.x - 12f;
+            if (showFps && fpsCorner == 1) left = fps.xMax + 12f;
+
+            Rect panel = default, title = default, status = default, rank = default;
+            Rect progress = default, context = default, toast = default, warning = default;
+            if (isRace || showCompass)
+            {
+                // A detailed corner counter must never squeeze out race time/rank or hide the compass.
+                if (right - left < Mathf.Min(usableWidth, isRace ? 460f : 430f))
+                {
+                    left = margin;
+                    right = sw - margin;
+                    top = fps.yMax + gap;
+                }
+                float width = Mathf.Min(right - left, isRace ? 660f : 516f);
+                panel = new Rect(Mathf.Clamp((sw - width) * .5f, left, right - width), top,
+                    width, isRace ? (showCompass ? 80f : 52f) : 56f);
+                if (isRace)
+                {
+                    float innerWidth = width - 28f;
+                    // Shared fractional edges can overlap under Mono's intermediate precision.
+                    // Whole-pixel columns and real gutters also keep neighboring labels visually separate.
+                    const float telemetryGap = 6f;
+                    float titleWidth = Mathf.Floor(innerWidth * .30f);
+                    float rankWidth = Mathf.Floor(innerWidth * .22f);
+                    title = new Rect(panel.x + 14f, top + 7f, titleWidth, 23f);
+                    rank = new Rect(panel.xMax - 14f - rankWidth, title.y, rankWidth, title.height);
+                    float statusLeft = title.xMax + telemetryGap;
+                    status = new Rect(statusLeft, title.y, rank.x - telemetryGap - statusLeft, title.height);
+                    progress = new Rect(title.x, top + 36f, innerWidth, 7f);
+                    if (showCompass) context = new Rect(title.x, top + 52f, innerWidth, 22f);
+                }
+                else context = panel;
+            }
+
+            // Both notices share one row so a 640x360 viewport retains clearance above the minimap.
+            if (showCameraToast || showRecoveryWarning)
+            {
+                float toastWidth = showCameraToast ? Mathf.Min(216f, usableWidth * (showRecoveryWarning ? .42f : 1f)) : 0f;
+                float warningWidth = showRecoveryWarning
+                    ? Mathf.Min(300f, usableWidth - toastWidth - (showCameraToast ? gap : 0f)) : 0f;
+                float noticeWidth = toastWidth + warningWidth + (showCameraToast && showRecoveryWarning ? gap : 0f);
+                float noticeTop = panel.height > 0f ? panel.yMax + gap : margin;
+                float noticeLeft = margin, noticeRight = sw - margin;
+                if (showFps && fpsCorner < 2 && noticeTop < fps.yMax + gap)
+                {
+                    noticeLeft = left;
+                    noticeRight = right;
+                    if (noticeRight - noticeLeft < noticeWidth)
+                    {
+                        noticeTop = fps.yMax + gap;
+                        noticeLeft = margin;
+                        noticeRight = sw - margin;
+                    }
+                }
+                float x = Mathf.Clamp((sw - noticeWidth) * .5f, noticeLeft, noticeRight - noticeWidth);
+                if (showCameraToast) toast = new Rect(x, noticeTop, toastWidth, 28f);
+                if (showRecoveryWarning) warning = new Rect(x + (showCameraToast ? toastWidth + gap : 0f),
+                    noticeTop, warningWidth, 28f);
+            }
+            return new DriveTopHudLayout(isRace, panel, title, status, rank, progress, context, toast, warning, fps);
+        }
+
         // ---- Liquid Glass IMGUI Rendering ----
 
         private void EnsureLocalStyles()
@@ -844,78 +996,34 @@ namespace TeslaRoadster.UI
             Color gearTint = driver.Reversing
                 ? new Color(1.00f, 0.45f, 0.42f, 1f)
                 : (isParked ? new Color(0.84f, 0.88f, 0.94f, 1f) : new Color(0.95f, 0.98f, 1.00f, 1f));
-            bool pointerBlocked = settings.ShowFps && GetFpsPillRect(settings, sw, sh).Contains(pointer);
-
-            // Top-center compass and zone bar
-            bool compassDrawn = false;
-            if (settings.ShowCompass)
+            DriveTopHudLayout topHud = ComputeDriveTopHudLayout(sw, sh,
+                modeController != null ? modeController.Mode : AuroraPlayMode.FreeRoam,
+                settings.ShowCompass, settings.ShowFps, settings.ShowDetailedMetrics, settings.FpsCorner,
+                cameraToastTimer > 0f && !string.IsNullOrEmpty(cameraToastLabel), driver.RecoveryBlocked);
+            bool pointerBlocked = topHud.BlocksPointer(pointer);
+            if (topHud.Panel.height > 0f && (modeController == null || !modeController.IsRaceResultsOpen))
+                AuroraLiquidGlass.DrawGlassPanel(topHud.Panel, 18f, highlighted: topHud.IsRace);
+            if (modeController != null && modeController.DrawRaceTelemetryHud(sw, sh, topHud))
             {
-                float leftBound = 14f;
-                float rightBound = sw - 14f;
-                if (settings.ShowFps)
-                {
-                    Rect fps = GetFpsPillRect(settings, sw, sh);
-                    if (settings.FpsCorner == 0) rightBound = fps.x - 12f;
-                    if (settings.FpsCorner == 1) leftBound = fps.xMax + 12f;
-                }
-                float availW = rightBound - leftBound;
-                if (availW >= 290f)
-                {
-                    float barW = Mathf.Clamp(availW, 290f, 516f);
-                    float centeredX = (sw - barW) * 0.5f;
-                    float barX = Mathf.Clamp(centeredX, leftBound, rightBound - barW);
-                    Rect compassRect = new Rect(barX, 14f, barW, 56f);
-                    pointerBlocked |= compassRect.Contains(pointer);
-                    AuroraLiquidGlass.DrawGlassPanel(compassRect, 18f);
-                    compassDrawn = true;
-
-                    ComputeCompass(driver.transform.forward, out string cardinal, out int headingDeg);
-                    string zoneName = DetectIslandZone(driver.transform.position, driver.OnDirtSurface);
-                    int altitude = Mathf.Max(0, Mathf.RoundToInt(driver.transform.position.y));
-                    string weatherChip = GetWeatherClockChipText(settings);
-
-                    float dirW = 94f;
-                    float chipW = barW >= 440f ? 166f : 132f;
-                    float zoneW = Mathf.Max(80f, barW - dirW - chipW - 32f);
-
-                    // Left: Compass direction & degrees pill
-                    Rect dirRect = new Rect(compassRect.x + 10f, compassRect.y + 10f, dirW, 36f);
-                    AuroraLiquidGlass.DrawGlassPill(dirRect, active: false);
-                    AuroraLiquidGlass.DrawShadowedLabel(dirRect, $"{cardinal} · {headingDeg:000}°", compassHeadingStyle);
-
-                    // Center: Zone title + altitude/camera subtitle
-                    Rect zoneTitleRect = new Rect(dirRect.xMax + 6f, compassRect.y + 7f, zoneW, 22f);
-                    Rect zoneSubRect = new Rect(dirRect.xMax + 6f, compassRect.y + 29f, zoneW, 18f);
-                    AuroraLiquidGlass.DrawShadowedLabel(zoneTitleRect, zoneName, centeredHeaderStyle);
-                    string subLine = $"Cao độ {altitude} m · {AuroraGameSettings.GetCameraDisplayName(settings.DriveCamera)}";
-                    AuroraLiquidGlass.DrawShadowedLabel(zoneSubRect, subLine, centeredMutedStyle);
-
-                    // Right: Clickable Weather & Clock chip -> opens Weather tab (2)
-                    Rect chipRect = new Rect(compassRect.xMax - chipW - 10f, compassRect.y + 10f, chipW, 36f);
-                    if (AuroraLiquidGlass.GlassButton(chipRect, weatherChip))
-                    {
-                        AuroraSettingsOverlay.Open(2);
-                        return;
-                    }
-                }
+                ReleaseDriveOrbitControl();
+                return;
             }
-
-            // Race Telemetry HUD directly beneath compass bar (or top-center if compass is hidden)
-            float raceHudTopY = compassDrawn ? 78f : 16f;
-            if (modeController != null)
+            if (topHud.Context.height > 0f && DrawDriveCompass(topHud, settings))
             {
-                if (modeController.DrawRaceTelemetryHud(sw, sh, raceHudTopY)) return;
+                ReleaseDriveOrbitControl();
+                return;
             }
-
-            // Keep the camera-mode label below race telemetry.
-            if (cameraToastTimer > 0f && !string.IsNullOrEmpty(cameraToastLabel))
+            if (topHud.CameraToast.height > 0f)
             {
-                float toastW = 216f;
-                float toastY = raceHudTopY;
-                if (AuroraGameModeController.IsRestrictedMode) toastY += 62f;
-                Rect toastRect = new Rect((sw - toastW) * 0.5f, toastY, toastW, 30f);
-                AuroraLiquidGlass.DrawGlassPill(toastRect, active: true);
-                AuroraLiquidGlass.DrawShadowedLabel(toastRect, $"Góc nhìn: {cameraToastLabel}", statusPillStyle);
+                AuroraLiquidGlass.DrawGlassPill(topHud.CameraToast, active: true);
+                AuroraLiquidGlass.DrawShadowedLabel(topHud.CameraToast, $"Góc nhìn: {cameraToastLabel}", statusPillStyle);
+            }
+            if (topHud.RecoveryWarning.height > 0f)
+            {
+                AuroraLiquidGlass.DrawGlassPill(topHud.RecoveryWarning, active: true,
+                    accent: new Color(.95f, .55f, .20f, 1f));
+                AuroraLiquidGlass.DrawShadowedLabel(topHud.RecoveryWarning,
+                    "Chỗ dựng xe bị chặn · đang thử lại", statusPillStyle);
             }
 
             float speedoBottom = (settings.ShowFps && settings.FpsCorner == 2) ? 52f : 16f;
@@ -943,6 +1051,40 @@ namespace TeslaRoadster.UI
             }
 
             HandleDriveOrbit(orbitControl, pointerBlocked);
+        }
+
+        private bool DrawDriveCompass(DriveTopHudLayout layout, AuroraGameSettings settings)
+        {
+            ComputeCompass(driver.transform.forward, out string cardinal, out int headingDeg);
+            string zoneName = DetectIslandZone(driver.transform.position, driver.OnDirtSurface);
+            Rect panel = layout.Panel;
+            Rect direction, zone, chip;
+            if (layout.IsRace)
+            {
+                Rect row = layout.Context;
+                AuroraLiquidGlass.DrawGlassDivider(new Rect(row.x, row.y - 3f, row.width, 1f));
+                float chipWidth = row.width >= 500f ? 166f : 146f;
+                direction = new Rect(row.x, row.y, 78f, row.height);
+                chip = new Rect(row.xMax - chipWidth, row.y, chipWidth, row.height);
+                zone = new Rect(direction.xMax + 6f, row.y, chip.x - direction.xMax - 12f, row.height);
+                AuroraLiquidGlass.DrawShadowedLabel(zone, zoneName, centeredMutedStyle);
+            }
+            else
+            {
+                float chipWidth = panel.width >= 440f ? 166f : 132f;
+                direction = new Rect(panel.x + 10f, panel.y + 10f, 94f, 36f);
+                chip = new Rect(panel.xMax - chipWidth - 10f, direction.y, chipWidth, 36f);
+                zone = new Rect(direction.xMax + 6f, panel.y + 7f, chip.x - direction.xMax - 12f, 22f);
+                AuroraLiquidGlass.DrawGlassPill(direction, active: false);
+                AuroraLiquidGlass.DrawShadowedLabel(zone, zoneName, centeredHeaderStyle);
+                int altitude = Mathf.Max(0, Mathf.RoundToInt(driver.transform.position.y));
+                AuroraLiquidGlass.DrawShadowedLabel(new Rect(zone.x, panel.y + 29f, zone.width, 18f),
+                    $"Cao độ {altitude} m · {AuroraGameSettings.GetCameraDisplayName(settings.DriveCamera)}", centeredMutedStyle);
+            }
+            AuroraLiquidGlass.DrawShadowedLabel(direction, $"{cardinal} · {headingDeg:000}°", compassHeadingStyle);
+            if (!AuroraLiquidGlass.GlassButton(chip, GetWeatherClockChipText(settings))) return false;
+            AuroraSettingsOverlay.Open(2);
+            return true;
         }
 
         private void DrawInstrumentCluster(Rect panel, AuroraGameSettings settings, string gear, Color gearTint,

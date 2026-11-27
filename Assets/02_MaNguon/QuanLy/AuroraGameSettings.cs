@@ -56,7 +56,7 @@ namespace TeslaRoadster.UI
         }
 
         // Graphics
-        private int qualityPreset = 3;
+        private int qualityPreset = DefaultQualityPreset(Application.isMobilePlatform);
         private AntiAliasingMode antiAliasing = AntiAliasingMode.Fxaa;
         private int shadowQuality = 3;
         private float shadowDistance = 180f;
@@ -417,6 +417,12 @@ namespace TeslaRoadster.UI
 
         public void ApplyQualityPreset(int preset)
         {
+            SetQualityPresetValues(preset);
+            ApplyAndSave();
+        }
+
+        private void SetQualityPresetValues(int preset)
+        {
             qualityPreset = Mathf.Clamp(preset, 0, 5);
             switch (qualityPreset)
             {
@@ -458,7 +464,22 @@ namespace TeslaRoadster.UI
                 default: // 5 = Tùy chỉnh (preserve individual choices)
                     break;
             }
-            ApplyAndSave();
+        }
+
+        internal static int DefaultQualityPreset(bool mobilePlatform) => mobilePlatform ? 1 : 3;
+
+        internal static int QualityLevelForPreset(int preset, int levelCount)
+        {
+            if (levelCount <= 0) return 0;
+            int requested = preset switch
+            {
+                0 => 1, // Low
+                1 => 2, // Medium
+                2 => 3, // High
+                3 => 4, // Very High
+                _ => 5, // Ultra/custom
+            };
+            return Mathf.Clamp(requested, 0, levelCount - 1);
         }
 
         public void SetTimePreset(TimePreset preset)
@@ -475,12 +496,12 @@ namespace TeslaRoadster.UI
 
         public void ResetToDefaults()
         {
-            qualityPreset = 3;
-            antiAliasing = AntiAliasingMode.Fxaa;
-            shadowQuality = 3;
-            shadowDistance = 180f;
-            drawDistanceScale = 1.0f;
-            terrainDetail = 2;
+            ResetToDefaultsForPlatform(Application.isMobilePlatform);
+        }
+
+        internal void ResetToDefaultsForPlatform(bool mobilePlatform)
+        {
+            SetQualityPresetValues(DefaultQualityPreset(mobilePlatform));
             vSync = true;
             targetFps = 0;
             displayMode = 0;
@@ -544,11 +565,7 @@ namespace TeslaRoadster.UI
             int levelCount = QualitySettings.names != null ? QualitySettings.names.Length : 0;
             if (levelCount > 0)
             {
-                int targetLevel = qualityPreset == 0 ? 1
-                    : qualityPreset == 1 ? 2
-                    : qualityPreset == 2 ? 3
-                    : levelCount - 1;
-                int clamped = Mathf.Clamp(targetLevel, 0, levelCount - 1);
+                int clamped = QualityLevelForPreset(qualityPreset, levelCount);
                 if (QualitySettings.GetQualityLevel() != clamped)
                 {
                     QualitySettings.SetQualityLevel(clamped, false);
@@ -569,7 +586,8 @@ namespace TeslaRoadster.UI
                 case 1:
                     QualitySettings.shadows = UnityEngine.ShadowQuality.HardOnly;
                     QualitySettings.shadowResolution = ShadowResolution.Low;
-                    QualitySettings.shadowCascades = 0;
+                    // Hard-only shadows do not use cascades; Unity normalizes the property to 1.
+                    QualitySettings.shadowCascades = 1;
                     break;
                 case 2:
                     QualitySettings.shadows = UnityEngine.ShadowQuality.All;
@@ -656,14 +674,24 @@ namespace TeslaRoadster.UI
 
         private void LoadFromPrefs()
         {
-            qualityPreset = Mathf.Clamp(PlayerPrefs.GetInt(PrefPrefix + "QualityPreset", 3), 0, 5);
+            LoadFromPrefsForPlatform(Application.isMobilePlatform);
+        }
+
+        internal void LoadFromPrefsForPlatform(bool mobilePlatform)
+        {
+            // Named saved profiles seed missing fields; custom profiles use platform defaults.
+            // Explicitly saved individual choices always win over either seed.
+            int platformPreset = DefaultQualityPreset(mobilePlatform);
+            int savedPreset = Mathf.Clamp(PlayerPrefs.GetInt(PrefPrefix + "QualityPreset", platformPreset), 0, 5);
+            SetQualityPresetValues(savedPreset < 5 ? savedPreset : platformPreset);
+            qualityPreset = savedPreset;
             antiAliasing = (AntiAliasingMode)Mathf.Clamp(
-                PlayerPrefs.GetInt(PrefPrefix + "AntiAliasing", (int)AntiAliasingMode.Fxaa),
+                PlayerPrefs.GetInt(PrefPrefix + "AntiAliasing", (int)antiAliasing),
                 0, (int)AntiAliasingMode.Msaa4xFxaa);
-            shadowQuality = Mathf.Clamp(PlayerPrefs.GetInt(PrefPrefix + "ShadowQuality", 3), 0, 4);
-            shadowDistance = Mathf.Clamp(PlayerPrefs.GetFloat(PrefPrefix + "ShadowDistance", 180f), 40f, 360f);
-            drawDistanceScale = Mathf.Clamp(PlayerPrefs.GetFloat(PrefPrefix + "DrawDistanceScale", 1.0f), 0.5f, 1.5f);
-            terrainDetail = Mathf.Clamp(PlayerPrefs.GetInt(PrefPrefix + "TerrainDetail", 2), 0, 2);
+            shadowQuality = Mathf.Clamp(PlayerPrefs.GetInt(PrefPrefix + "ShadowQuality", shadowQuality), 0, 4);
+            shadowDistance = Mathf.Clamp(PlayerPrefs.GetFloat(PrefPrefix + "ShadowDistance", shadowDistance), 40f, 360f);
+            drawDistanceScale = Mathf.Clamp(PlayerPrefs.GetFloat(PrefPrefix + "DrawDistanceScale", drawDistanceScale), 0.5f, 1.5f);
+            terrainDetail = Mathf.Clamp(PlayerPrefs.GetInt(PrefPrefix + "TerrainDetail", terrainDetail), 0, 2);
             vSync = PlayerPrefs.GetInt(PrefPrefix + "VSync", 1) != 0;
             targetFps = NormalizeTargetFps(PlayerPrefs.GetInt(PrefPrefix + "TargetFps", 0));
             displayMode = Mathf.Clamp(PlayerPrefs.GetInt(PrefPrefix + "DisplayMode", 0), 0, 2);

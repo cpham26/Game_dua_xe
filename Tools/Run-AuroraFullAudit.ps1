@@ -3,8 +3,8 @@ param(
     [string]$UnityEditor = 'C:\Program Files\Unity\Hub\Editor\6000.6.5f1\Editor\Unity.exe',
     [string]$FixtureDirectory,
     [switch]$ReuseFixture,
-    [ValidateSet('MapRepair', 'Map', 'Race', 'Audio', 'Traffic', 'TrafficLifecycle', 'UiLifecycle', 'Vehicle', 'Showroom', 'Build')]
-    [string[]]$Suites = @('Map', 'Race', 'Audio', 'Traffic', 'TrafficLifecycle', 'UiLifecycle', 'Vehicle', 'Showroom', 'Build'),
+    [ValidateSet('MapRepair', 'Map', 'Race', 'Audio', 'Traffic', 'TrafficLifecycle', 'UiLifecycle', 'Vehicle', 'Showroom', 'Hud', 'Build')]
+    [string[]]$Suites = @('Map', 'Race', 'Audio', 'Traffic', 'TrafficLifecycle', 'UiLifecycle', 'Vehicle', 'Showroom', 'Hud', 'Build'),
     [ValidateRange(120, 1800)]
     [int]$TimeoutSeconds = 900
 )
@@ -51,7 +51,7 @@ $settings = [regex]::Replace($settings, '(?m)^  productName:.*$', '  productName
 $packages = Join-Path $FixtureDirectory 'Packages'
 New-Item -Path $packages -ItemType Directory -Force | Out-Null
 $dependencies = @{}
-foreach ($module in @('animation', 'audio', 'imageconversion', 'imgui', 'physics', 'terrain', 'terrainphysics', 'ui', 'uielements', 'vehicles')) {
+foreach ($module in @('animation', 'audio', 'imageconversion', 'imgui', 'physics', 'screencapture', 'terrain', 'terrainphysics', 'ui', 'uielements', 'vehicles')) {
     $dependencies["com.unity.modules.$module"] = '1.0.0'
 }
 [IO.File]::WriteAllText((Join-Path $packages 'manifest.json'),
@@ -67,6 +67,7 @@ $definitions = @{
     UiLifecycle = @('AuroraUiLifecycleAuditRegression.cs', 'AuroraUiLifecycleAuditRegression', 'AuroraUiLifecycleAuditRegression.txt')
     Vehicle = @('AuroraVehiclePlayModeAudit.cs', 'AuroraVehiclePlayModeAudit', 'AuroraVehiclePlayModeAudit.txt')
     Showroom = @('', 'RoadsterShowroomValidation', 'Library\RoadsterShowroomValidation.txt')
+    Hud = @('AuroraHudVisualReview.cs', 'AuroraHudVisualReview', 'AuroraHudVisualReview.txt')
     Build = @('AuroraMapAudit.cs', 'AuroraMapAudit', 'AuroraBuildAudit.txt')
 }
 # Freeze test code alongside the runtime snapshot; edits during a long run must
@@ -76,6 +77,8 @@ New-Item -Path $toolSnapshot -ItemType Directory -Force | Out-Null
 $auditFiles = @($Suites | ForEach-Object { $definitions[$_][0] } | Where-Object { $_ })
 if ($Suites -contains 'Map' -or $Suites -contains 'Build') { $auditFiles += 'AuroraRoadbedCoverageRegression.cs' }
 if ($Suites -contains 'Map') { $auditFiles += 'AuroraPassJunctionRegression.cs' }
+if ($Suites -contains 'UiLifecycle') { $auditFiles += 'AuroraCameraQueryRegression.cs' }
+if ($Suites -contains 'UiLifecycle' -or $Suites -contains 'Hud') { $auditFiles += 'AuroraHudLayoutRegression.cs' }
 if ($Suites -contains 'MapRepair') { $auditFiles += 'AuroraRoadbedTerrainRepair.cs' }
 foreach ($file in ($auditFiles | Sort-Object -Unique)) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $toolSnapshot -Force
@@ -109,11 +112,20 @@ foreach ($suite in $Suites) {
     if ($suite -eq 'Map') {
         Copy-Item -LiteralPath (Join-Path $toolSnapshot 'AuroraPassJunctionRegression.cs') -Destination $junctionHarness -Force
     }
+    if ($suite -eq 'UiLifecycle') {
+        Copy-Item -LiteralPath (Join-Path $toolSnapshot 'AuroraCameraQueryRegression.cs') -Destination $companionHarness -Force
+        Copy-Item -LiteralPath (Join-Path $toolSnapshot 'AuroraHudLayoutRegression.cs') -Destination $junctionHarness -Force
+    }
+    if ($suite -eq 'Hud') {
+        Copy-Item -LiteralPath (Join-Path $toolSnapshot 'AuroraHudLayoutRegression.cs') -Destination $companionHarness -Force
+    }
     $report = Join-Path $FixtureDirectory $definition[2]
     if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report -Force }
     $log = Join-Path $FixtureDirectory ("audit-$suite.log")
     $method = if ($suite -eq 'Build') { 'RunBuildBatch' } else { 'RunBatch' }
-    $arguments = "-batchmode -force-d3d11 -projectPath `"$FixtureDirectory`" -executeMethod TeslaRoadster.EditorTools.$($definition[1]).$method -logFile `"$log`""
+    # HUD acceptance needs a rendered GameView, including IMGUI, in a graphics-enabled editor.
+    $batchArgument = if ($suite -eq 'Hud') { '' } else { '-batchmode ' }
+    $arguments = "${batchArgument}-force-d3d11 -projectPath `"$FixtureDirectory`" -executeMethod TeslaRoadster.EditorTools.$($definition[1]).$method -logFile `"$log`""
     Write-Output "Running $suite..."
     $process = Start-Process -FilePath $UnityEditor -ArgumentList $arguments -WindowStyle Hidden -PassThru
     $null = $process.Handle

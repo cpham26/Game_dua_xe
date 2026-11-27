@@ -62,18 +62,54 @@ namespace TeslaRoadster.UI
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetResources()
         {
+            ReleaseResources();
+            Application.quitting -= HandleApplicationQuitting;
+            Application.quitting += HandleApplicationQuitting;
+        }
+
+#if UNITY_EDITOR
+        [UnityEditor.InitializeOnLoadMethod]
+        private static void RegisterEditorLifecycle()
+        {
+            UnityEditor.EditorApplication.playModeStateChanged -= HandleEditorPlayModeChanged;
+            UnityEditor.EditorApplication.playModeStateChanged += HandleEditorPlayModeChanged;
+        }
+
+        private static void HandleEditorPlayModeChanged(UnityEditor.PlayModeStateChange state)
+        {
+            if (state == UnityEditor.PlayModeStateChange.ExitingPlayMode ||
+                state == UnityEditor.PlayModeStateChange.EnteredEditMode)
+                ReleaseResources();
+        }
+#endif
+
+        private static void HandleApplicationQuitting() => ReleaseResources();
+
+        internal static void ReleaseResources()
+        {
+            DestroyOwned(glassMaterial);
+            DestroyOwned(whiteTex);
+            DestroyOwned(dividerTex);
+            glassMaterial = null;
+            whiteTex = null;
+            dividerTex = null;
+            initialized = false;
+            titleStyle = heroStyle = subtitleStyle = headerStyle = labelStyle = null;
+            mutedStyle = valueStyle = speedStyle = badgeStyle = keycapStyle = null;
+            buttonLabelStyle = buttonSubLabelStyle = segmentedLabelStyle = swatchLabelStyle = null;
+
             MatrixStack.Clear();
             RootOriginStack.Clear();
             Controls.Clear();
             IdleControls.Clear();
             nextMotionCleanup = 0;
-            initialized = false;
-            glassMaterial = null;
-            whiteTex = null;
-            dividerTex = null;
-            titleStyle = heroStyle = subtitleStyle = headerStyle = labelStyle = null;
-            mutedStyle = valueStyle = speedStyle = badgeStyle = keycapStyle = null;
-            buttonLabelStyle = buttonSubLabelStyle = segmentedLabelStyle = swatchLabelStyle = null;
+        }
+
+        private static void DestroyOwned(Object resource)
+        {
+            if (resource == null) return;
+            if (Application.isPlaying) Object.Destroy(resource);
+            else Object.DestroyImmediate(resource);
         }
 
         private static float SafeUiScale =>

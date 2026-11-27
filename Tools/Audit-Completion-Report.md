@@ -2,6 +2,8 @@
 
 Ngày cập nhật: 27/11/2026. Unity: 6000.6.5f1.
 
+> Báo cáo này ghi lượt nghiệm thu trước khi nâng cấp mạng đường lên 68 tuyến và trước các bản sửa camera, hồi xe, tài nguyên UI/NPC cùng HUD theo chế độ. Các số liệu và hash bên dưới thuộc snapshot cũ, không xác nhận nguồn hiện tại. Xem [báo cáo đợt tiếp tục](Audit-Continuation-Report.md) để biết trạng thái nguồn mới.
+
 ## Các lỗi đã xử lý
 
 - Hai đầu đèo đất giao với trục Bắc–Nam có mặt đường chồng cao, lề chắn làn và địa hình trồi. Tính lại cao độ sau bước ghép vành đai, tạo vùng giao phẳng, sửa có giới hạn chín mesh/terrain bake hiện có sau khi kiểm hash trên fixture. Giữ GUID, mesh fileID và scene.
@@ -20,7 +22,7 @@ Ngày cập nhật: 27/11/2026. Unity: 6000.6.5f1.
 
 ## Kết quả đã xác minh
 
-Lượt kiểm tra tổng cuối đã hoàn tất: cả 9/9 suite Map, Race, Audio, Traffic, TrafficLifecycle, UiLifecycle, Vehicle, Showroom và Build đều PASS, mã thoát 0 và không timeout. Đối chiếu lại ngày 27/11/2026 xác nhận toàn bộ 46 tệp mã production và chín harness hiện tại trùng hash với snapshot đã kiểm thử; bản Windows cũng trùng hash với tệp đã được kiểm tra khởi động.
+Lượt kiểm tra của snapshot cũ đã hoàn tất: cả 9/9 suite Map, Race, Audio, Traffic, TrafficLifecycle, UiLifecycle, Vehicle, Showroom và Build đều PASS, mã thoát 0 và không timeout. Đối chiếu tại thời điểm nghiệm thu ngày 27/11/2026 xác nhận 46 tệp mã production và chín harness của snapshot đó trùng hash với nguồn lúc ấy; bản Windows cũng trùng hash với tệp đã được kiểm tra khởi động.
 
 | Phạm vi | Kết quả |
 | --- | --- |
@@ -50,7 +52,7 @@ Bằng chứng traffic riêng đã đạt nằm trong `Focused-Traffic-Passing/`
 
 Nhánh bắc cách tâm 1,45 m, lớn hơn tổng hai envelope bảo thủ `(0,60 + 0,08) × 2 = 1,36 m` đúng 0,09 m; nhánh nam giữ 1,70 m. Trong 24 pha nhập tuyến, quãng đi thấp nhất của mười giây cuối là 13,578 m; sáu người trên tuyến trường đi ít nhất 13,200 m trong cùng khoảng cuối. Đây là kiểm tra chuyển động bằng mã production với scenery probe tách riêng; quét collider native là kiểm tra độc lập, không phải bằng chứng lái/chạy xuyên suốt hai tuyến bằng đầu vào người thật.
 
-`FinalSourceVerification.json` đối chiếu 711 tệp asset/settings ban đầu: chỉ hai tệp mã traffic/authoring được sửa trong vòng tiếp tục này; scene, metadata, mesh, prefab và thiết lập khác giữ nguyên. Toàn bộ 46 tệp production và chín harness trong snapshot tổng trùng hash với nguồn cuối.
+`FinalSourceVerification.json` của snapshot cũ đối chiếu 711 tệp asset/settings ban đầu: chỉ hai tệp mã traffic/authoring được sửa trong vòng tiếp tục lúc đó; scene, metadata, mesh, prefab và thiết lập khác giữ nguyên. Toàn bộ 46 tệp production và chín harness trong snapshot tổng trùng hash với nguồn tại thời điểm nghiệm thu đó.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Tools\Run-AuroraFullAudit.ps1

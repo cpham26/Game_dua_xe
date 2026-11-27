@@ -8,6 +8,7 @@ Nếu PowerShell báo không cho chạy script, gọi bằng `powershell -NoProf
 .\Tools\Audit-UnityProject.ps1
 python .\Tools\Audit-AuroraReferences.py
 .\Tools\Run-AuroraFullAudit.ps1
+.\Tools\Run-AuroraFullAudit.ps1 -Suites @('Race','UiLifecycle')
 .\Tools\Validate-Project.ps1
 .\Tools\Review-Roadster.ps1 -GraphicsApi d3d11
 .\Tools\Run-AuroraAudioRegression.ps1
@@ -21,8 +22,9 @@ python .\Tools\Build-Roadster2026.py --check
 
 - **Audit** kiểm tra cấu trúc, metadata Unity và liên kết nội bộ.
 - **Audit-AuroraReferences** đối chiếu GUID trong các tệp Unity đã tuần tự hóa với metadata của tài sản và package, để phát hiện tham chiếu bị mất. Chỉ đọc dự án.
-- **Run-AuroraFullAudit** tạo một bản sao Unity riêng dưới `%LOCALAPPDATA%\Temp\opencode`, chạy lần lượt kiểm tra map, cuộc đua, âm thanh, giao thông, xe và build Windows. Quét map kiểm tra script/mesh/vật liệu, va chạm địa hình, vòng đường, độ dốc và ba vị trí ngang đường tại các điểm lấy mẫu; đây là kiểm tra lấy mẫu, không thay thế lái thử toàn đảo. `-Suites MapRepair,Map` sửa có giới hạn trên fixture rồi kiểm chứng toàn bộ tuyến đường; MapRepair không ghi lên source project. Chỉ chép các asset hiện có được báo cáo `CHANGED_ASSET` về source sau khi đối chiếu hash `SOURCE_ASSET`, hash trước/sau và xác nhận `Outcome: PASS`. `-Suites Map` chỉ kiểm tra. Có thể kiểm tra lại cùng fixture bằng `-FixtureDirectory <đường-dẫn> -ReuseFixture`; script cập nhật bản sao từ nguồn, giữ cache và lưu log/báo cáo. Mã game và mã kiểm tra được chụp lại ở đầu lượt để việc chỉnh nguồn trong khi chạy không làm trộn phiên bản. Mỗi lượt chỉ cài một harness Play Mode để tránh các bài kiểm tra chạy chồng nhau.
+- **Run-AuroraFullAudit** tạo một bản sao Unity riêng dưới `%LOCALAPPDATA%\Temp\opencode`, chạy lần lượt mười suite: map, cuộc đua, âm thanh, giao thông, vòng đời giao thông, vòng đời UI, xe, showroom, HUD và build Windows. Quét map kiểm tra script/mesh/vật liệu, va chạm địa hình, vòng đường, độ dốc và ba vị trí ngang đường tại các điểm lấy mẫu; đây là kiểm tra lấy mẫu, không thay thế lái thử toàn đảo. `-Suites MapRepair,Map` sửa có giới hạn trên fixture rồi kiểm chứng toàn bộ tuyến đường; MapRepair không ghi lên source project. Chỉ chép các asset hiện có được báo cáo `CHANGED_ASSET` về source sau khi đối chiếu hash `SOURCE_ASSET`, hash trước/sau và xác nhận `Outcome: PASS`. `-Suites Map` chỉ kiểm tra. Có thể kiểm tra lại cùng fixture bằng `-FixtureDirectory <đường-dẫn> -ReuseFixture`; script cập nhật bản sao từ nguồn, giữ cache và lưu log/báo cáo. Mã game và mã kiểm tra được chụp lại ở đầu lượt để việc chỉnh nguồn trong khi chạy không làm trộn phiên bản. Mỗi lượt chỉ cài một harness Play Mode để tránh các bài kiểm tra chạy chồng nhau.
 - **Suites Traffic/TrafficLifecycle** kiểm tra riêng tránh vật cản trong cảnh thật và chuyển động/khởi tạo lại tuyến. Traffic quét hai vòng trường học/thư viện bằng probe thực của cả ba NPC; TrafficLifecycle đo bề rộng model nhập, thử các pha gặp nhau với footprint bảo thủ, giữ control tái hiện kẹt trước sửa và xác nhận cổng qua đường, dân số, tuyến tùy chỉnh cùng tính idempotent. Các bài thử chuyển động và quét scenery là hai phép kiểm tra riêng. `AuroraFullAudit.json` chỉ chứa các suite của lần gọi gần nhất; lưu lại trước khi chạy riêng một nhóm nếu cần giữ báo cáo tổng cũ.
+- **Suite Hud** chụp GameView có giao diện thật trên fixture, kiểm tra cụm HUD theo chế độ và lưu báo cáo `AuroraHudVisualReview.txt`. Suite này mở Unity có đồ họa để ảnh bao gồm IMGUI; các suite còn lại chạy batch. **UiLifecycle** có thêm kiểm tra bố cục HUD, bộ đệm camera ở 512/600 va chạm và preset đồ họa mobile/desktop, gồm tùy chọn đã lưu một phần.
 - **Validate** mở bản sao `MainScene` trong Play Mode và kiểm tra năm mẫu xe, góc lái theo thông số từng xe, vật liệu sơn và mâm, gai lốp địa hình, cửa/cánh gió Thrust, cùng âm thanh và listener.
 - **Review** kiểm tra model, vật liệu, khe hở và chuyển động cửa trong Unity, rồi lưu ảnh xe trong thư mục thử nghiệm.
 - **Aurora Audio Regression** tạo bản sao cô lập dưới `%LOCALAPPDATA%\Temp\opencode`, khởi chạy `MainScene` trong Play Mode và kiểm tra bốn chế độ đảo, audio signals, pause/map/settings, mưa/bão, xe, traffic và dọn dẹp. Kết quả cùng log giữ lại trong fixture. Kiểm tra tín hiệu không thay thế việc nghe thực tế; bộ chạy batch không giả lập thao tác chuột/scroll UI.
@@ -38,6 +40,12 @@ python .\Tools\Build-Roadster2026.py --check
 
 Validate và Review dùng thư mục Unity riêng và in đường dẫn kết quả khi chạy.
 
+Khi gọi nhiều suite từ một tiến trình PowerShell mới, dùng `-Command` để truyền đúng mảng; ví dụ:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& '.\Tools\Run-AuroraFullAudit.ps1' -Suites @('Race','UiLifecycle')"
+```
+
 Tiến độ, kết quả nghiệm thu và giới hạn kiểm tra âm thanh được ghi tại [báo cáo bàn giao](Audio-Completion-Report.md).
 
-Kết quả kiểm tra map, cuộc đua, giao thông, xe, UI và build được ghi tại [báo cáo tổng](Audit-Completion-Report.md).
+Kết quả kiểm tra map, cuộc đua, giao thông, xe, UI và build được ghi tại [báo cáo đợt tiếp tục](Audit-Continuation-Report.md); [báo cáo snapshot cũ](Audit-Completion-Report.md) được giữ làm lịch sử.

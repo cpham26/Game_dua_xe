@@ -16,6 +16,8 @@ namespace TeslaRoadster.Vehicle
         public static readonly Vector2 TownRoadsideSpawn = new Vector2(2595f, -223.175f);
         private static readonly float[] RecoveryLaneOffsets = { 13.175f, 10f, 7f, 3.7f, 2.5f };
         private static readonly float[] RecoveryStationOffsets = { 0f, 11f, -11f, 22f, -22f, 33f, -33f };
+        private static readonly float[] SpawnFallbackStationOffsets =
+            { 44f, -44f, 55f, -55f, 66f, -66f, 77f, -77f, 88f, -88f, 99f, -99f, 110f, -110f };
 
         private const float TurnSignalFlashHz = 1.8f;
         private const float TurnCancelArmSteer = 0.42f;
@@ -25,6 +27,7 @@ namespace TeslaRoadster.Vehicle
 
         private const float ReverseTopSpeedMs = 12f;       // ~43 km/h reverse
         private const float SpeedTorqueFalloff = 0.0135f;  // Smooth electric pull to top speed
+        private const float RecoveryRetryInterval = 1f;
 
         // Braking & 4-channel ABS tuning
         private const float FootBrakeTorqueNm = 3100f;
@@ -59,6 +62,10 @@ namespace TeslaRoadster.Vehicle
         private Collider dirt;
         private AuroraNavigationMap recoveryMap;
         private float nextDirtLookupTime;
+        private float nextRecoveryAttemptTime;
+        private bool pendingSpawnRetry;
+        private SpawnZone pendingSpawnZone;
+        private bool pendingSpawnParkForShowcase;
 
         private bool lights;
         private bool garagePreferredLights;
@@ -114,6 +121,8 @@ namespace TeslaRoadster.Vehicle
         public bool Reversing { get; private set; }
         public bool Braking { get; private set; }
         public bool OnDirtSurface { get; private set; }
+        /// <summary>True while the last spawn/recovery could not find an unoccupied supported road slot.</summary>
+        public bool RecoveryBlocked { get; private set; }
         public int GroundedWheelCount { get; private set; }
         public bool HeadlightsOn => lights;
         public bool IsWetSurface { get; private set; }
@@ -454,23 +463,46 @@ namespace TeslaRoadster.Vehicle
 
         public void SpawnAt(SpawnZone zone, bool parkForShowcase)
         {
+            if (RecoveryBlocked && Time.unscaledTime < nextRecoveryAttemptTime)
+            {
+                pendingSpawnZone = zone;
+                pendingSpawnParkForShowcase = parkForShowcase;
+                return;
+            }
+
             GetSpawnOrigin(zone, out Vector3 origin, out Vector3 heading);
 
             RaycastHit ground = default;
             foreach (float offset in RecoveryStationOffsets)
             {
                 RaycastHit candidate = FindGroundHit(origin + heading * offset);
-                if (candidate.collider == null || (zone == SpawnZone.Town && !IsRecoveryRoad(candidate.collider)) ||
+                if (!IsSupportedSpawnSurface(candidate.collider, zone) || candidate.normal.y < .76f ||
                     IsSpawnOccupied(candidate.point, heading)) continue;
                 ground = candidate;
                 break;
             }
-            if (ground.collider == null) return;
+            if (ground.collider == null)
+            {
+                foreach (float offset in SpawnFallbackStationOffsets)
+                {
+                    RaycastHit candidate = FindGroundHit(origin + heading * offset);
+                    if (!IsSupportedSpawnSurface(candidate.collider, zone) || candidate.normal.y < .76f ||
+                        IsSpawnOccupied(candidate.point, heading)) continue;
+                    ground = candidate;
+                    break;
+                }
+            }
+            if (ground.collider == null)
+            {
+                MarkRecoveryBlocked(zone, parkForShowcase);
+                return;
+            }
 
             CurrentZone = zone;
             ApplyGroundedPose(ground, heading, keepSpeed: false, showcaseHeight: parkForShowcase);
             RefillNitro();
             SetShowcaseParked(parkForShowcase);
+            ClearRecoveryBlocked();
         }
 
         public void TeleportToPose(Vector3 position, Vector3 heading, bool keepSpeed = false) =>
@@ -524,14 +556,59 @@ namespace TeslaRoadster.Vehicle
 
         private void RequestRecovery(bool automatic)
         {
-            if (OnResetRequested != null && OnResetRequested(automatic)) return;
+            if (RecoveryBlocked && Time.unscaledTime < nextRecoveryAttemptTime) return;
+            if (OnResetRequested != null && OnResetRequested(automatic))
+            {
+                ClearRecoveryBlocked();
+                return;
+            }
             if (CurrentZone == SpawnZone.Town && !automatic)
             {
-                if (TryRecoverOnRoad()) return;
+                if (TryRecoverOnRoad())
+                {
+                    ClearRecoveryBlocked();
+                    return;
+                }
                 Restart();
             }
             else if (automatic) Restart();
-            else TeleportToPose(transform.position, transform.forward, keepSpeed: false, preferRoadHeight: true);
+            else
+            {
+                TeleportToPose(transform.position, transform.forward, keepSpeed: false, preferRoadHeight: true);
+                ClearRecoveryBlocked();
+            }
+        }
+
+        private void MarkRecoveryBlocked(SpawnZone zone, bool parkForShowcase)
+        {
+            RecoveryBlocked = true;
+            pendingSpawnRetry = true;
+            pendingSpawnZone = zone;
+            pendingSpawnParkForShowcase = parkForShowcase;
+            nextRecoveryAttemptTime = Time.unscaledTime + RecoveryRetryInterval;
+        }
+
+        private void ClearRecoveryBlocked()
+        {
+            RecoveryBlocked = false;
+            pendingSpawnRetry = false;
+            nextRecoveryAttemptTime = 0f;
+        }
+
+        private static bool IsSupportedSpawnSurface(Collider surface, SpawnZone zone)
+        {
+            if (surface == null) return false;
+            switch (zone)
+            {
+                case SpawnZone.Town:
+                    return IsRecoveryRoad(surface);
+                case SpawnZone.Pass:
+                    return surface.name == "Mặt đèo đất nện";
+                case SpawnZone.Circuit:
+                    return surface.name == "Mặt nhựa và nút giao";
+                default:
+                    return false;
+            }
         }
 
         private bool TryRecoverOnRoad()
@@ -645,6 +722,7 @@ namespace TeslaRoadster.Vehicle
             EnsureDirtCollider(force: true);
             OnDirtSurface = IsLooseSurface(ground.collider);
             if (showcaseHeight) SnapHubsToRestPose();
+            ClearRecoveryBlocked();
         }
 
         private void EnsureDirtCollider(bool force)
@@ -756,7 +834,10 @@ namespace TeslaRoadster.Vehicle
         {
             Vector3 fwd = new Vector3(heading.x, 0f, heading.z);
             fwd = fwd.sqrMagnitude > 0.01f ? fwd.normalized : Vector3.forward;
-            Collider[] hits = Physics.OverlapBox(point + Vector3.up * 1.15f, new Vector3(1.45f, 1.0f, 3.6f),
+            Vector3 modelSize = VehicleModel.Size;
+            Vector3 halfExtents = new Vector3(Mathf.Max(1.45f, modelSize.x * .5f + .18f),
+                Mathf.Max(1.0f, modelSize.y * .5f), Mathf.Max(3.6f, modelSize.z * .5f + .30f));
+            Collider[] hits = Physics.OverlapBox(point + Vector3.up * halfExtents.y, halfExtents,
                 Quaternion.LookRotation(fwd, Vector3.up), ~0, QueryTriggerInteraction.Ignore);
             foreach (var hit in hits)
             {
@@ -815,11 +896,16 @@ namespace TeslaRoadster.Vehicle
                 }
             }
 
-            if (AuroraSettingsOverlay.IsOpen || Time.timeScale == 0f || IsShowcaseParked || raceStartHold)
+            // A failed spawn remains observable and retries at a fixed unscaled interval. This also
+            // covers one-shot manual resets when the car is not falling and no further input arrives.
+            if (RecoveryBlocked && pendingSpawnRetry && Time.unscaledTime >= nextRecoveryAttemptTime)
+                SpawnAt(pendingSpawnZone, pendingSpawnParkForShowcase);
+
+            if (AuroraSettingsOverlay.IsOpen || Time.timeScale == 0f || IsShowcaseParked || raceStartHold || RecoveryBlocked)
             {
                 pedal = 0f;
                 steering = 0f;
-                brake = raceStartHold;
+                brake = raceStartHold || RecoveryBlocked;
                 nitroRequested = false;
                 UpdateTurnSignalBlink(Time.unscaledDeltaTime, allowAutoCancel: false);
                 return;
@@ -911,6 +997,16 @@ namespace TeslaRoadster.Vehicle
             if (body.position.y < -0.8f)
             {
                 RequestRecovery(automatic: true);
+                if (RecoveryBlocked)
+                {
+                    // This early return bypasses normal wheel/nitro processing, including on
+                    // throttled retries. Clear stale commands and enforce the blocked hold here.
+                    ResetDynamicTransientState(keepSpeed: false);
+                    brake = true;
+                    Braking = true;
+                    foreach (WheelCollider wheel in wheels)
+                        if (wheel != null) wheel.brakeTorque = FullBrakeTorqueNm;
+                }
                 return;
             }
 
@@ -928,9 +1024,9 @@ namespace TeslaRoadster.Vehicle
             IsWetSurface = wetGrip < 0.96f;
 
             // FixedUpdate can run before the next Update after a recovery or countdown transition.
-            float activePedal = raceStartHold ? 0f : pedal;
-            float activeSteering = raceStartHold ? 0f : steering;
-            bool activeBrake = raceStartHold || brake;
+            float activePedal = raceStartHold || RecoveryBlocked ? 0f : pedal;
+            float activeSteering = raceStartHold || RecoveryBlocked ? 0f : steering;
+            bool activeBrake = raceStartHold || RecoveryBlocked || brake;
 
             Vector3 velocity = body.linearVelocity;
             float forward = Vector3.Dot(velocity, transform.forward);
@@ -1016,7 +1112,7 @@ namespace TeslaRoadster.Vehicle
             if (wheels[3] != null) wheels[3].steerAngle = angles.RearRight;
 
             // Update Shift Nitro boost resource state
-            UpdateNitroState(dt, !raceStartHold && nitroRequested, activePedal, forward, speed);
+            UpdateNitroState(dt, !raceStartHold && !RecoveryBlocked && nitroRequested, activePedal, forward, speed);
 
             // Natural & Nitro-boosted speed caps + fast electric AWD torque curve
             bool thrust = IsThrustModel;

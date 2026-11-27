@@ -42,13 +42,22 @@ namespace TeslaRoadster.UI
         private static Mesh sharedCubeMesh;
         private static Material sharedBrakeMaterial;
         private static Material sharedSignalMaterial;
+        private static readonly HashSet<AuroraTravellerVisuals> IndicatorOwners = new HashSet<AuroraTravellerVisuals>();
+        private static int indicatorAssetGeneration;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
-            sharedCubeMesh = null;
+            foreach (AuroraTravellerVisuals owner in IndicatorOwners) owner.OnIndicatorAssetsReset();
+            IndicatorOwners.Clear();
+            Material brake = sharedBrakeMaterial;
+            Material signal = sharedSignalMaterial;
             sharedBrakeMaterial = null;
             sharedSignalMaterial = null;
+            DestroySharedMaterial(brake);
+            DestroySharedMaterial(signal);
+            sharedCubeMesh = null;
+            indicatorAssetGeneration++;
         }
 
         private readonly Transform modelRoot;
@@ -60,6 +69,8 @@ namespace TeslaRoadster.UI
         private float strideCycle = 1.40f;
         private MeshRenderer brakeLeft, brakeRight, signalLeft, signalRight;
         private bool lastBrakeLit, lastLeftLit, lastRightLit, indicatorsVisible;
+        private bool ownsIndicatorAssets;
+        private int ownedIndicatorGeneration = -1;
 
         internal AuroraTravellerVisuals(Transform root, Transform model, bool walking)
         {
@@ -158,9 +169,13 @@ namespace TeslaRoadster.UI
 
         internal void InitVehicleIndicators(Transform root, Vector3 boxCenter, float halfWidth, float halfLength, float height)
         {
-            if (root == null || brakeLeft != null) return;
-            EnsureSharedIndicatorAssets();
-            if (sharedCubeMesh == null || sharedBrakeMaterial == null || sharedSignalMaterial == null) return;
+            if (root == null) return;
+            if (brakeLeft != null)
+            {
+                EnsureCurrentIndicatorAssets();
+                return;
+            }
+            if (!EnsureSharedIndicatorAssets()) return;
 
             float rearZ = boxCenter.z - halfLength * .94f;
             float tailY = Mathf.Max(.40f, boxCenter.y - height * .06f);
@@ -177,11 +192,13 @@ namespace TeslaRoadster.UI
                 new Vector3(signalWidth, .09f, .05f), sharedSignalMaterial);
             signalRight = CreateIndicatorPart(root, "TurnSignal_R", new Vector3(signalX, tailY, rearZ),
                 new Vector3(signalWidth, .09f, .05f), sharedSignalMaterial);
+            RegisterIndicatorOwner();
         }
 
         internal void UpdateIndicators(bool braking, int turnSignal, bool visible, float time)
         {
             if (brakeLeft == null) return;
+            EnsureCurrentIndicatorAssets();
             if (!visible)
             {
                 if (!indicatorsVisible) return;
@@ -222,6 +239,85 @@ namespace TeslaRoadster.UI
             if (renderer != null && renderer.enabled != active) renderer.enabled = active;
         }
 
+        internal void Dispose()
+        {
+            DetachIndicatorMaterials();
+            if (!ownsIndicatorAssets) return;
+            ownsIndicatorAssets = false;
+            if (ownedIndicatorGeneration != indicatorAssetGeneration)
+            {
+                ownedIndicatorGeneration = -1;
+                return;
+            }
+            ownedIndicatorGeneration = -1;
+            IndicatorOwners.Remove(this);
+            if (IndicatorOwners.Count == 0) ReleaseSharedIndicatorMaterials();
+        }
+
+        private void EnsureCurrentIndicatorAssets()
+        {
+            if (ownsIndicatorAssets && ownedIndicatorGeneration == indicatorAssetGeneration) return;
+            if (!EnsureSharedIndicatorAssets()) return;
+            RegisterIndicatorOwner();
+            if (brakeLeft != null) brakeLeft.sharedMaterial = sharedBrakeMaterial;
+            if (brakeRight != null) brakeRight.sharedMaterial = sharedBrakeMaterial;
+            if (signalLeft != null) signalLeft.sharedMaterial = sharedSignalMaterial;
+            if (signalRight != null) signalRight.sharedMaterial = sharedSignalMaterial;
+            lastBrakeLit = lastLeftLit = lastRightLit = false;
+        }
+
+        private void RegisterIndicatorOwner()
+        {
+            if (ownsIndicatorAssets && ownedIndicatorGeneration == indicatorAssetGeneration) return;
+            IndicatorOwners.Add(this);
+            ownsIndicatorAssets = true;
+            ownedIndicatorGeneration = indicatorAssetGeneration;
+        }
+
+        private void OnIndicatorAssetsReset()
+        {
+            ownsIndicatorAssets = false;
+            ownedIndicatorGeneration = -1;
+            indicatorsVisible = false;
+            lastBrakeLit = lastLeftLit = lastRightLit = false;
+            SetRendererActive(brakeLeft, false);
+            SetRendererActive(brakeRight, false);
+            SetRendererActive(signalLeft, false);
+            SetRendererActive(signalRight, false);
+            DetachIndicatorMaterials();
+        }
+
+        private void DetachIndicatorMaterials()
+        {
+            if (brakeLeft != null) brakeLeft.sharedMaterial = null;
+            if (brakeRight != null) brakeRight.sharedMaterial = null;
+            if (signalLeft != null) signalLeft.sharedMaterial = null;
+            if (signalRight != null) signalRight.sharedMaterial = null;
+        }
+
+        private static bool EnsureSharedIndicatorAssets()
+        {
+            EnsureSharedIndicatorAssetsCreated();
+            return sharedCubeMesh != null && sharedBrakeMaterial != null && sharedSignalMaterial != null;
+        }
+
+        private static void ReleaseSharedIndicatorMaterials()
+        {
+            Material brake = sharedBrakeMaterial;
+            Material signal = sharedSignalMaterial;
+            sharedBrakeMaterial = null;
+            sharedSignalMaterial = null;
+            DestroySharedMaterial(brake);
+            DestroySharedMaterial(signal);
+        }
+
+        private static void DestroySharedMaterial(Material material)
+        {
+            if (material == null) return;
+            if (Application.isPlaying) UnityEngine.Object.Destroy(material);
+            else UnityEngine.Object.DestroyImmediate(material);
+        }
+
         private static MeshRenderer CreateIndicatorPart(Transform parent, string name, Vector3 localPos, Vector3 localScale, Material mat)
         {
             var go = new GameObject(name);
@@ -238,7 +334,7 @@ namespace TeslaRoadster.UI
             return mr;
         }
 
-        private static void EnsureSharedIndicatorAssets()
+        private static void EnsureSharedIndicatorAssetsCreated()
         {
             if (sharedCubeMesh == null)
             {

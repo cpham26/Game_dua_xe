@@ -190,6 +190,7 @@ namespace TeslaRoadster.EditorTools
                 yield return TestDisableAndReenable();
                 yield return TestMissingWheelSlot();
                 TestManualRecoveryBelowRoof();
+                yield return TestBlockedSpawnRecovery();
                 yield return TestDecorativeColliders();
                 Check(simulatedSteps > 20, "Audit exercised native physics (" + simulatedSteps + " controlled simulation steps)");
             }
@@ -517,22 +518,212 @@ namespace TeslaRoadster.EditorTools
             var roof = roofObject.AddComponent<BoxCollider>();
             roof.size = new Vector3(12f, .5f, 12f);
             Func<bool, bool> resetHook = driver.OnResetRequested;
+            string originalSurfaceName = asphalt.name;
             try
             {
                 driver.OnResetRequested = null;
+                Note("Manual-recovery pad before configuration: name='" + originalSurfaceName +
+                    "', acceptedRoad=" + (bool)Invoke(driver, "IsRecoveryRoad", asphalt));
+                // Generic contact-test pads are not recovery roads. Match the runtime road
+                // classification for this fixture rather than changing production eligibility.
+                asphalt.name = "Mặt nhựa và nút giao";
+                Require(driver.CurrentZone == RoadsterIslandDrive.SpawnZone.Town && !driver.RecoveryBlocked &&
+                    (bool)Invoke(driver, "IsRecoveryRoad", asphalt),
+                    "Manual recovery runs unblocked in Town on a supported recovery-road fixture");
                 MoveBody(AsphaltTop + Vector3.up * .8f, Quaternion.AngleAxis(180f, Vector3.forward));
                 Physics.SyncTransforms();
                 RaycastHit[] hits = Physics.RaycastAll(AsphaltTop + Vector3.up * 14f, Vector3.down, 20f,
                     ~0, QueryTriggerInteraction.Ignore);
                 bool sawRoad = false, sawRoof = false;
-                foreach (RaycastHit hit in hits) { sawRoad |= hit.collider == asphalt; sawRoof |= hit.collider == roof; }
+                var hitDetails = new List<string>();
+                foreach (RaycastHit hit in hits)
+                {
+                    sawRoad |= hit.collider == asphalt;
+                    sawRoof |= hit.collider == roof;
+                    hitDetails.Add(hit.collider.name + " at " + hit.point.ToString("F3"));
+                }
+                RaycastHit preferred = (RaycastHit)Invoke(driver, "FindGroundHitNear", body.position, true);
+                Note("Manual-recovery candidates: " + string.Join("; ", hitDetails) +
+                    "; preferred=" + (preferred.collider != null ? preferred.collider.name : "<none>") +
+                    " at " + preferred.point.ToString("F3") + "; pre-reset pose=" + body.position.ToString("F3"));
                 Require(sawRoad && sawRoof, "Recovery fixture has both real road and overhead gantry ray hits at the same coordinates");
+                object[] recoveryArgs = { body.position, Vector3.forward, null };
+                bool supported = (bool)Invoke(driver, "TryRecoveryGround", recoveryArgs);
+                RaycastHit supportedGround = (RaycastHit)recoveryArgs[2];
+                Require(preferred.collider == asphalt && supported && supportedGround.collider == asphalt,
+                    "The road below the gantry wins height selection, passes cross-track support checks, and has an unoccupied vehicle-sized recovery box");
                 Invoke(driver, "RequestRecovery", false);
+                Note("Manual-recovery outcome: expected=" + (AsphaltTop + Vector3.up * .14f).ToString("F3") +
+                    "; actual=" + body.position.ToString("F3") + "; upright=" +
+                    Vector3.Dot(driver.transform.up, Vector3.up).ToString("F4") +
+                    "; zone=" + driver.CurrentZone + "; blocked=" + driver.RecoveryBlocked);
                 Check(Mathf.Abs(body.position.y - (AsphaltTop.y + .14f)) < .04f &&
+                    Vector2.Distance(new Vector2(body.position.x, body.position.z),
+                        new Vector2(AsphaltTop.x, AsphaltTop.z)) < .04f &&
                     Vector3.Dot(driver.transform.up, Vector3.up) > .99f,
                     "Manual recovery rights the car onto the nearby road instead of the higher gantry roof");
             }
-            finally { driver.OnResetRequested = resetHook; roof.enabled = false; UnityEngine.Object.Destroy(roofObject); }
+            finally
+            {
+                asphalt.name = originalSurfaceName;
+                driver.OnResetRequested = resetHook;
+                roof.enabled = false;
+                UnityEngine.Object.Destroy(roofObject);
+            }
+        }
+
+        private static IEnumerator TestBlockedSpawnRecovery()
+        {
+            const float townY = 900f;
+            float[] originalOffsets = { 0f, 11f, -11f, 22f, -22f, 33f, -33f };
+            float[] fallbackOffsets = { 44f, -44f, 55f, -55f, 66f, -66f, 77f, -77f,
+                88f, -88f, 99f, -99f, 110f, -110f };
+            Vector3 origin = new Vector3(RoadsterIslandDrive.TownRoadsideSpawn.x, townY,
+                RoadsterIslandDrive.TownRoadsideSpawn.y);
+            Vector3 heading = Vector3.right;
+            var blockers = new List<GameObject>();
+            Func<bool, bool> resetHook = driver.OnResetRequested;
+            try
+            {
+                driver.OnResetRequested = null;
+                yield return SettleOn(asphalt, AsphaltTop, "Blocked-spawn setup contact");
+
+                int originalRoadCount = 0;
+                foreach (float offset in originalOffsets)
+                {
+                    RaycastHit hit = SpawnGroundAt(origin, heading, offset);
+                    if (hit.collider != null && (bool)Invoke(driver, "IsRecoveryRoad", hit.collider)) originalRoadCount++;
+                }
+                int fallbackRoadCount = 0;
+                foreach (float offset in fallbackOffsets)
+                {
+                    RaycastHit hit = SpawnGroundAt(origin, heading, offset);
+                    if (hit.collider != null && (bool)Invoke(driver, "IsSupportedSpawnSurface", hit.collider,
+                        RoadsterIslandDrive.SpawnZone.Town)) fallbackRoadCount++;
+                }
+                Require(originalRoadCount == originalOffsets.Length && fallbackRoadCount > 0,
+                    "Native town-road raycasts expose all seven original spawn slots and at least one supported fallback slot " +
+                    "(original=" + originalRoadCount + ", fallback=" + fallbackRoadCount + ")");
+
+                foreach (float offset in originalOffsets)
+                    blockers.Add(CreateSpawnBlocker(origin, heading, offset, "Original slot blocker"));
+                Physics.SyncTransforms();
+                driver.SpawnAt(RoadsterIslandDrive.SpawnZone.Town, parkForShowcase: false);
+                Vector2 firstFallback = new Vector2(body.position.x - origin.x, body.position.z - origin.z);
+                Check(!driver.RecoveryBlocked && firstFallback.magnitude > 33f && firstFallback.magnitude <= 112f &&
+                    (bool)Invoke(driver, "IsSupportedSpawnSurface",
+                        ((RaycastHit)Invoke(driver, "FindGroundHitNear", body.position, true)).collider,
+                        RoadsterIslandDrive.SpawnZone.Town),
+                    "Blocking the original seven native spawn boxes places the vehicle on a farther supported road slot");
+
+                foreach (GameObject blocker in blockers) blocker.SetActive(false);
+                blockers.Clear();
+                foreach (float offset in originalOffsets)
+                    blockers.Add(CreateSpawnBlocker(origin, heading, offset, "Exhausted original slot blocker"));
+                foreach (float offset in fallbackOffsets)
+                {
+                    RaycastHit hit = SpawnGroundAt(origin, heading, offset);
+                    if (hit.collider != null && (bool)Invoke(driver, "IsSupportedSpawnSurface", hit.collider,
+                        RoadsterIslandDrive.SpawnZone.Town))
+                        blockers.Add(CreateSpawnBlocker(origin, heading, offset, "Exhausted fallback slot blocker"));
+                }
+                Physics.SyncTransforms();
+
+                Vector3 beforeFailure = body.position;
+                driver.SpawnAt(RoadsterIslandDrive.SpawnZone.Town, parkForShowcase: false);
+                Check(driver.RecoveryBlocked && Vector3.Distance(body.position, beforeFailure) < .02f,
+                    "When every supported native spawn slot is blocked, spawn leaves the car in place and exposes RecoveryBlocked");
+
+                Tick(1f, 1f, false, true);
+                bool safelyHeld = driver.Braking && !driver.NitroActive;
+                foreach (WheelCollider wheel in wheels)
+                    safelyHeld &= Mathf.Abs(wheel.motorTorque) < Epsilon &&
+                        Mathf.Abs(wheel.steerAngle) < Epsilon && wheel.brakeTorque > 100f;
+                Check(safelyHeld,
+                    "A blocked recovery applies brakes and suppresses throttle, steering, and nitro until a safe slot opens");
+
+                yield return SettleOn(asphalt, AsphaltTop, "Falling blocked-recovery setup contact");
+                ArmBoostAndSpin("Falling blocked-recovery precondition");
+                Vector3 fallenPosition = new Vector3(AsphaltTop.x, -2f, AsphaltTop.z);
+                MoveBody(fallenPosition, Quaternion.identity);
+                Require(driver.CurrentZone == RoadsterIslandDrive.SpawnZone.Town &&
+                    body.position.y < -.8f && !driver.RecoveryBlocked && driver.NitroActive &&
+                    wheels[0].motorTorque > 0f && Mathf.Abs(wheels[0].steerAngle) > .1f && VfxVisible(),
+                    "The falling fixture retains prior active native wheel actuation, nitro, and VFX below the recovery plane while town spawn candidates remain blocked");
+
+                float nitroBeforeFailure = driver.NitroLevel;
+                int stepBeforeFailure = simulatedSteps, frameBeforeFailure = Time.frameCount;
+                Tick(1f, 1f, false, true);
+                Check(BlockedRecoveryHeld() && Vector3.Distance(body.position, fallenPosition) < .02f &&
+                    Near(driver.NitroLevel, nitroBeforeFailure, .0001f) &&
+                    simulatedSteps == stepBeforeFailure && Time.frameCount == frameBeforeFailure,
+                    "A failed falling recovery immediately clears prior throttle/steering/nitro/VFX and applies wheel brakes before Update or another native physics step");
+
+                float retryAt = Convert.ToSingle(GetMember(driver, "nextRecoveryAttemptTime"));
+                Tick(1f, 1f, false, true);
+                Check(BlockedRecoveryHeld() && Mathf.Approximately(retryAt,
+                    Convert.ToSingle(GetMember(driver, "nextRecoveryAttemptTime"))) &&
+                    Near(driver.NitroLevel, nitroBeforeFailure, .0001f),
+                    "A throttled falling recovery continues rejecting held throttle/steering/nitro and holding native wheel brakes without draining boost");
+                Invoke(driver, "RequestRecovery", true);
+                Check(driver.RecoveryBlocked && Mathf.Approximately(retryAt,
+                    Convert.ToSingle(GetMember(driver, "nextRecoveryAttemptTime"))),
+                    "Repeated automatic recovery within the retry window is throttled");
+
+                yield return WaitUntil(() => Time.unscaledTime >= retryAt, 5f,
+                    "The bounded recovery retry delay elapses while the fixture holds timeScale at zero");
+                Invoke(driver, "RequestRecovery", true);
+                float nextRetryAt = Convert.ToSingle(GetMember(driver, "nextRecoveryAttemptTime"));
+                Check(driver.RecoveryBlocked && nextRetryAt > retryAt,
+                    "An exhausted retry remains observable and schedules only the next bounded retry");
+
+                foreach (GameObject blocker in blockers) if (blocker != null) blocker.SetActive(false);
+                Physics.SyncTransforms();
+                yield return WaitUntil(() => !driver.RecoveryBlocked &&
+                    Vector3.Distance(body.position, beforeFailure) > 10f, 5f,
+                    "A bounded automatic retry recovers after spawn space clears");
+                RaycastHit recoveredGround = (RaycastHit)Invoke(driver, "FindGroundHitNear", body.position, true);
+                Check(!driver.RecoveryBlocked && recoveredGround.collider != null &&
+                    (bool)Invoke(driver, "IsSupportedSpawnSurface", recoveredGround.collider,
+                        RoadsterIslandDrive.SpawnZone.Town) && Vector3.Distance(body.position, beforeFailure) > 10f,
+                    "The throttled retry clears RecoveryBlocked after blockers are removed and returns to supported road");
+            }
+            finally
+            {
+                driver.OnResetRequested = resetHook;
+                foreach (GameObject blocker in blockers) if (blocker != null) blocker.SetActive(false);
+                Physics.SyncTransforms();
+                driver.TeleportToPose(AsphaltTop, Vector3.forward);
+            }
+        }
+
+        private static bool BlockedRecoveryHeld()
+        {
+            bool held = driver.RecoveryBlocked && driver.Braking && !driver.NitroActive &&
+                !driver.NitroRecharging && !ReadBool(driver, "nitroRequested") && VfxOff();
+            foreach (WheelCollider wheel in wheels)
+                held &= wheel != null && Mathf.Abs(wheel.motorTorque) < Epsilon &&
+                    Mathf.Abs(wheel.steerAngle) < Epsilon && wheel.brakeTorque > 100f;
+            return held;
+        }
+
+        private static RaycastHit SpawnGroundAt(Vector3 origin, Vector3 heading, float station) =>
+            (RaycastHit)Invoke(driver, "FindGroundHit", origin + heading * station);
+
+        private static GameObject CreateSpawnBlocker(Vector3 origin, Vector3 heading, float station, string label)
+        {
+            RaycastHit ground = SpawnGroundAt(origin, heading, station);
+            if (ground.collider == null) throw new InvalidOperationException("No native road under spawn fixture at station " + station);
+            var blocker = new GameObject(label + " " + station.ToString("F0"));
+            blocker.transform.SetParent(fixtureRoot.transform, false);
+            blocker.transform.SetPositionAndRotation(ground.point + Vector3.up * 1.15f,
+                Quaternion.LookRotation(heading, Vector3.up));
+            var collider = blocker.AddComponent<BoxCollider>();
+            collider.size = new Vector3(3.4f, 2.3f, 7.8f);
+            var blockerBody = blocker.AddComponent<Rigidbody>();
+            blockerBody.isKinematic = true;
+            blockerBody.useGravity = false;
+            return blocker;
         }
 
         private static IEnumerator TestDecorativeColliders()
@@ -764,11 +955,11 @@ namespace TeslaRoadster.EditorTools
             Type type = target.GetType();
             for (Type current = type; current != null; current = current.BaseType)
             {
-                foreach (MethodInfo method in current.GetMethods(BindingFlags.Instance | BindingFlags.Public |
+                foreach (MethodInfo method in current.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public |
                     BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
                 {
                     if (method.Name != name || method.GetParameters().Length != args.Length) continue;
-                    try { return method.Invoke(target, args); }
+                    try { return method.Invoke(method.IsStatic ? null : target, args); }
                     catch (TargetInvocationException error) { throw new InvalidOperationException(type.Name + "." + name + " failed", error.InnerException ?? error); }
                 }
             }

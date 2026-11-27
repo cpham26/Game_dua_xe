@@ -222,12 +222,7 @@ namespace TeslaRoadster.EditorTools
 
             // Exercise the ordinary scene transition a second time from the live island, then
             // confirm persistent runtime services survive while scene-owned objects are replaced.
-            SceneManager.LoadScene("MainScene", LoadSceneMode.Single);
-            yield return WaitUntil(() => SceneManager.GetActiveScene().name == "AuroraIsland" &&
-                UnityEngine.Object.FindAnyObjectByType<AuroraIslandCamera>() != null &&
-                UnityEngine.Object.FindAnyObjectByType<RoadsterIslandDrive>() != null, 100f,
-                "AuroraIsland -> MainScene -> AuroraIsland scene round trip");
-            yield return WaitFrames(3);
+            yield return ReloadIslandViaEntryScene("AuroraIsland -> MainScene -> AuroraIsland scene round trip");
             AuroraAudioSystem reloadedAudio = AuroraAudioSystem.Instance;
             Check(reloadedAudio != null && ReferenceEquals(audio, reloadedAudio),
                 "Audio singleton survives island/main-scene round trip without duplication");
@@ -248,12 +243,7 @@ namespace TeslaRoadster.EditorTools
             Check(userOwnedListener != null && !userOwnedListener.enabled && AuroraAudioSystem.ActiveListenerCount == 1,
                 "Audio bootstrap disables a second user-owned listener while preserving the active-camera listener");
 
-            SceneManager.LoadScene("MainScene", LoadSceneMode.Single);
-            yield return WaitUntil(() => SceneManager.GetActiveScene().name == "AuroraIsland" &&
-                UnityEngine.Object.FindAnyObjectByType<AuroraIslandCamera>() != null &&
-                UnityEngine.Object.FindAnyObjectByType<RoadsterIslandDrive>() != null, 100f,
-                "Scene transition retains and suppresses the user-owned secondary listener");
-            yield return WaitFrames(3);
+            yield return ReloadIslandViaEntryScene("Scene transition retains and suppresses the user-owned secondary listener");
             Check(userOwnedListener != null && !userOwnedListener.enabled && AuroraAudioSystem.ActiveListenerCount == 1,
                 "Only the active scene camera listens after a scene round trip");
 
@@ -1656,6 +1646,42 @@ namespace TeslaRoadster.EditorTools
 
         private static RoadsterHUD FindHud(AuroraGameModeController game) => GetField(game, "hud") as RoadsterHUD;
         private static object GetRace(AuroraGameModeController game) => GetField(game, "race");
+
+        private static IEnumerator ReloadIslandViaEntryScene(string description)
+        {
+            Scene previousIsland = SceneManager.GetActiveScene();
+            Scene nextIsland = default(Scene);
+            bool entryLoaded = false;
+            UnityEngine.Events.UnityAction<Scene, LoadSceneMode> onLoaded = (scene, mode) =>
+            {
+                if (mode != LoadSceneMode.Single) return;
+                if (scene.name == "MainScene") entryLoaded = true;
+                else if (entryLoaded && scene.name == "AuroraIsland" && scene.handle != previousIsland.handle)
+                    nextIsland = scene;
+            };
+            SceneManager.sceneLoaded += onLoaded;
+            try
+            {
+                // LoadScene completes on a later player frame. Until then the outgoing island
+                // still satisfies name/object predicates, even while the editor pumps updates
+                // during loading. Charge that work to the scene-load deadline, not WaitFrames.
+                SceneManager.LoadScene("MainScene", LoadSceneMode.Single);
+                yield return WaitUntil(() =>
+                {
+                    if (!entryLoaded || !nextIsland.IsValid() || !nextIsland.isLoaded ||
+                        SceneManager.GetActiveScene().handle != nextIsland.handle) return false;
+                    AuroraIslandCamera camera = UnityEngine.Object.FindAnyObjectByType<AuroraIslandCamera>();
+                    RoadsterIslandDrive player = UnityEngine.Object.FindAnyObjectByType<RoadsterIslandDrive>();
+                    return camera != null && camera.gameObject.scene.handle == nextIsland.handle &&
+                        player != null && player.gameObject.scene.handle == nextIsland.handle;
+                }, 100f, description);
+            }
+            finally
+            {
+                SceneManager.sceneLoaded -= onLoaded;
+            }
+            yield return WaitFrames(3);
+        }
 
         private static IEnumerator WaitUntil(Func<bool> predicate, float seconds, string description)
         {

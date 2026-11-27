@@ -1,6 +1,6 @@
 # Bàn giao sân bay Aurora trong bản đồ đảo
 
-Bản tích hợp được kiểm tra ngày 27/11/2026 với Blender 5.3.0 và Unity 6000.6.5f1.
+Báo cáo lịch sử của bản tích hợp được kiểm tra ngày 27/11/2026 với Blender 5.3.0 và Unity 6000.6.5f1, trước các lần cập nhật bản đồ sau đó. Các số liệu bố trí, tuyến đường và kết quả kiểm tra bên dưới thuộc bản bàn giao đó; chúng không xác nhận lại trạng thái cảnh hiện tại. [Ảnh sân bay trong cảnh đảo hiện tại](../Assets/09_HinhAnh/Resources/AuroraMap/Airport.png).
 
 ## Vị trí và cách tới
 
@@ -19,22 +19,17 @@ Vào **Khám phá**, bấm **M**, rồi chọn **Sân bay Aurora**. GPS dẫn xe
 
 Bố cục tách đường băng, đường lăn, sân đỗ và khu công cộng tham khảo tài liệu thiết kế sân bay dân dụng. Đây là bố cục cho đảo hư cấu. [FAA Airport Design AC 150/5300-13B](https://www.faa.gov/airports/resources/advisory_circulars/index.cfm/go/document.current/documentNumber/150_5300-13B)
 
-## Kiểm tra và tài sản
+## Kết quả kiểm tra và tài sản lịch sử
 
 - Blender xuất và nhập lại 8 FBX. Kiểm tra kích thước, lưới, UV và hướng mặt vạch sơn đạt. Máy bay có ba LOD với 67.110, 41.070 và 17.028 tam giác.
 - Unity kiểm tra prefab riêng đạt 17/17 điểm trên mặt đường. Cảnh đảo đạt 243 điểm trên các mặt sân bay, 832 điểm đỡ bánh ở hai làn đường vào và 30 điểm cao độ nền sân bay. Ảnh đường vào được kiểm tra thêm độ tương phản giữa nhựa và cỏ.
-- Unity Play Mode đạt 295/295 mục. GPS tìm tuyến dài 4.693 m từ phố ven vịnh đến nhà ga, và xe chạy qua đoạn nối vào cổng với bánh bám mặt đường. [Kết quả Play Mode](../Art/AuroraIsland/Airport/Island-Preview/Airport-PlayMode-Validation.txt)
+- Unity Play Mode đạt 295/295 mục. GPS tìm tuyến dài 4.693 m từ phố ven vịnh đến nhà ga, và xe chạy qua đoạn nối vào cổng với bánh bám mặt đường. [Kết quả Play Mode lịch sử](../Art/AuroraIsland/Airport/Island-Preview/Airport-PlayMode-Validation.txt)
 - Phạm vi bàn giao là ngoại thất sân bay, đường bộ và máy bay đỗ. Vận hành bay và nội thất chi tiết nằm ngoài bản tích hợp này.
 
-[Cảnh AuroraIsland](../Assets/01_Canh/AuroraIsland.unity) · [Nguồn Blender](../Art/AuroraIsland/Airport/Aurora-Airport.blend) · [Danh mục mô hình](../Art/AuroraIsland/Airport/Airport-Catalog.json) · [Kết quả kiểm tra cảnh đảo](../Art/AuroraIsland/Airport/Island-Preview/Airport-Island-Validation.txt)
+[Cảnh AuroraIsland](../Assets/01_Canh/AuroraIsland.unity) · [Nguồn Blender](../Art/AuroraIsland/Airport/Aurora-Airport.blend) · [Danh mục mô hình](../Art/AuroraIsland/Airport/Airport-Catalog.json) · [Kết quả kiểm tra cảnh đảo lịch sử](../Art/AuroraIsland/Airport/Island-Preview/Airport-Island-Validation.txt)
 
-## Ảnh chụp từ Unity
+## Ảnh chụp cảnh hiện tại từ Unity
 
-- [Toàn cảnh và vị trí trên đảo](../Art/AuroraIsland/Airport/Island-Preview/01-Toan-canh-san-bay.png)
-- [Sân đỗ và cầu hành khách](../Art/AuroraIsland/Airport/Island-Preview/02-San-do-va-may-bay.png)
-- [Nhà ga và bãi xe](../Art/AuroraIsland/Airport/Island-Preview/03-Nha-ga-va-bai-xe.png)
-- [Đường băng và đèn biên](../Art/AuroraIsland/Airport/Island-Preview/04-Duong-bang.png)
-- [Đường vào sân bay](../Art/AuroraIsland/Airport/Island-Preview/05-Duong-vao-san-bay.png)
-- [Khu cứu hộ và hậu cần](../Art/AuroraIsland/Airport/Island-Preview/06-Khu-cuu-ho-va-hau-can.png)
+[Sân bay Aurora và đường vào nhà ga](../Assets/09_HinhAnh/Resources/AuroraMap/Airport.png). Sáu ảnh chụp bản đồ cũ đã được xóa; ảnh hiện tại không phải bằng chứng chạy lại các phép kiểm tra lịch sử ở trên.
 
 [Hướng dẫn làm lại prefab và cảnh](../Art/AuroraIsland/Airport/README.md)

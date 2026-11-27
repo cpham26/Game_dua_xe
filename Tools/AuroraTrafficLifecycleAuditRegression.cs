@@ -44,6 +44,7 @@ namespace TeslaRoadster.EditorTools
             Run("Harbour route initialization and reconfiguration", TestHarbourLifecycle);
             Run("Unique traffic priorities and detached player", TestTrafficLifecycle);
             Run("Destroyed visual wheel", TestDestroyedWheel);
+            Run("Shared NPC indicator material ownership and teardown/reset", TestNpcIndicatorMaterialLifecycle);
             Run("Measured shipped walker bodies fit the tested passing width", TestShippedWalkerWidths);
             Run("Cached highway alignment uses road mesh only and preserves stations", TestHighwayGroundAlignment);
             Run("Serialized northern traffic follows the repaired shipped asphalt", TestShippedHighwayGround);
@@ -204,6 +205,12 @@ namespace TeslaRoadster.EditorTools
 
         private static void TestTrafficLifecycle()
         {
+            int initialOwners = SnapshotIndicatorOwners().Count;
+            Type visualType = RuntimeType("AuroraTravellerVisuals");
+            Results.Add("DETAIL: Population fixture initial indicator owners=" + initialOwners + ".");
+            Require(initialOwners == 0 && ReadStatic(visualType, "sharedBrakeMaterial") == null &&
+                ReadStatic(visualType, "sharedSignalMaterial") == null,
+                "The isolated population fixture must start without prior indicator owners or materials.");
             var root = new GameObject("Traffic audit population");
             GameObject model = GameObject.CreatePrimitive(PrimitiveType.Cube);
             var detachedPlayer = new GameObject("Traffic audit detached player body");
@@ -228,7 +235,11 @@ namespace TeslaRoadster.EditorTools
                 Call(traffic, "HasExitSpace", walker, new AuroraStreetTraffic.Gate { entryPoint = 0, exitPoint = 1 });
                 traffic.SetPlayer(null);
             }
-            finally { Object.DestroyImmediate(root); Object.DestroyImmediate(model); Object.DestroyImmediate(detachedPlayer); }
+            finally
+            {
+                try { DestroyTrafficFixture(root); }
+                finally { Object.DestroyImmediate(model); Object.DestroyImmediate(detachedPlayer); }
+            }
         }
 
         private static AuroraStreetTraffic.Lane TestLane(bool walking)
@@ -256,6 +267,219 @@ namespace TeslaRoadster.EditorTools
                 Call(visuals, "Step", 1f, 1f, .02f, 0f);
             }
             finally { Object.DestroyImmediate(root); }
+        }
+
+        private static void TestNpcIndicatorMaterialLifecycle()
+        {
+            Type visualType = RuntimeType("AuroraTravellerVisuals");
+            HashSet<object> baselineOwners = SnapshotIndicatorOwners();
+            var baselineNames = new List<string>();
+            foreach (object owner in baselineOwners)
+            {
+                var modelRoot = (Transform)Read(owner, "modelRoot");
+                baselineNames.Add(modelRoot != null ? modelRoot.name : "<destroyed model>");
+            }
+            Results.Add("DETAIL: Indicator lifecycle fixture baseline owners=" + baselineOwners.Count +
+                "; models=[" + string.Join(", ", baselineNames) + "].");
+            Require(baselineOwners.Count == 0 && ReadStatic(visualType, "sharedBrakeMaterial") == null &&
+                ReadStatic(visualType, "sharedSignalMaterial") == null,
+                "The isolated indicator lifecycle fixture must start without prior owners or materials; earlier fixture leaks must not be reset away.");
+            GameObject model = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            model.name = "Sedan";
+            GameObject firstHost = null, secondHost = null, recreatedHost = null, preResetHost = null, postResetHost = null;
+            Mesh borrowedCube = null;
+            try
+            {
+                (GameObject host, object visual, MeshRenderer brake, MeshRenderer signal) CreateOwner(string name)
+                {
+                    var owner = new GameObject(name);
+                    try
+                    {
+                        var traffic = owner.AddComponent<AuroraStreetTraffic>();
+                        Call(traffic, "Spawn", TestLane(false), model, 10d, 0);
+                        object actor = ((IList)Read(traffic, "actors"))[0];
+                        object visuals = Read(actor, "visuals");
+                        Transform root = (Transform)Read(actor, "root");
+                        MeshRenderer brakeRenderer = Array.Find(root.GetComponentsInChildren<MeshRenderer>(),
+                            renderer => renderer.name == "BrakeLight_L");
+                        MeshRenderer signalRenderer = Array.Find(root.GetComponentsInChildren<MeshRenderer>(),
+                            renderer => renderer.name == "TurnSignal_L");
+                        Require(visuals != null && brakeRenderer != null && signalRenderer != null,
+                            "Each traffic owner must create its production vehicle indicator renderers.");
+                        return (owner, visuals, brakeRenderer, signalRenderer);
+                    }
+                    catch
+                    {
+                        DestroyTrafficFixture(owner);
+                        throw;
+                    }
+                }
+
+                var first = CreateOwner("Traffic indicator owner A");
+                firstHost = first.host;
+                Material firstBrake = first.brake.sharedMaterial;
+                Material firstSignal = first.signal.sharedMaterial;
+                borrowedCube = first.brake.GetComponent<MeshFilter>().sharedMesh;
+                Require(firstBrake != null && firstSignal != null && borrowedCube != null,
+                    "Indicator materials and the borrowed built-in cube must initialize.");
+
+                var second = CreateOwner("Traffic indicator owner B");
+                secondHost = second.host;
+                Require(second.brake.sharedMaterial == firstBrake && second.signal.sharedMaterial == firstSignal,
+                    "Independent traffic owners must share the same two native indicator materials.");
+                Require(second.brake.GetComponent<MeshFilter>().sharedMesh == borrowedCube,
+                    "Indicator geometry must use the shared borrowed built-in cube mesh.");
+
+                DestroyTrafficFixture(firstHost);
+                firstHost = null;
+                Require(firstBrake != null && firstSignal != null &&
+                    second.brake.sharedMaterial == firstBrake && second.signal.sharedMaterial == firstSignal,
+                    "Destroying one traffic owner must not release materials still used by another owner.");
+
+                DestroyTrafficFixture(secondHost);
+                secondHost = null;
+                Require(ReadStatic(visualType, "sharedBrakeMaterial") == null &&
+                    ReadStatic(visualType, "sharedSignalMaterial") == null,
+                    "The final traffic owner must clear the static references to both native materials.");
+                if (!Application.isPlaying)
+                    Require(firstBrake == null && firstSignal == null,
+                        "The final edit-mode owner must immediately destroy both native materials.");
+                Require(borrowedCube != null, "Releasing indicator materials must never destroy the borrowed cube mesh.");
+
+                var recreated = CreateOwner("Traffic indicator recreated owner");
+                recreatedHost = recreated.host;
+                Material recreatedBrake = recreated.brake.sharedMaterial;
+                Material recreatedSignal = recreated.signal.sharedMaterial;
+                Require(recreatedBrake != null && recreatedSignal != null &&
+                    !ReferenceEquals(recreatedBrake, firstBrake) && !ReferenceEquals(recreatedSignal, firstSignal),
+                    "Creating traffic after last-owner teardown must allocate a fresh material generation.");
+
+                var preReset = CreateOwner("Traffic indicator pre-reset owner");
+                preResetHost = preReset.host;
+                Material preResetBrake = preReset.brake.sharedMaterial;
+                Material preResetSignal = preReset.signal.sharedMaterial;
+                var survivingBrakeRight = (MeshRenderer)Read(recreated.visual, "brakeRight");
+                var survivingSignalRight = (MeshRenderer)Read(recreated.visual, "signalRight");
+                Call(recreated.visual, "UpdateIndicators", true, -1, true, .10f);
+                Require(recreated.brake.enabled && survivingBrakeRight.enabled &&
+                    recreated.signal.enabled && !survivingSignalRight.enabled,
+                    "The reset-surviving owner must start with both brake lights and its left signal lit.");
+                MethodInfo reset = visualType.GetMethod("ResetStatics", Members);
+                Require(reset != null, "The indicator subsystem reset hook must be available for lifecycle testing.");
+                reset.Invoke(null, null);
+                Require(ReadStatic(visualType, "sharedBrakeMaterial") == null &&
+                    ReadStatic(visualType, "sharedSignalMaterial") == null,
+                    "Subsystem reset must drop references to the prior native material generation.");
+                Require(!recreated.brake.enabled && !survivingBrakeRight.enabled &&
+                    !recreated.signal.enabled && !survivingSignalRight.enabled &&
+                    recreated.brake.sharedMaterial == null && survivingBrakeRight.sharedMaterial == null &&
+                    recreated.signal.sharedMaterial == null && survivingSignalRight.sharedMaterial == null,
+                    "Subsystem reset must disable surviving indicators and detach every prior-generation material.");
+                if (!Application.isPlaying)
+                    Require(preResetBrake == null && preResetSignal == null,
+                        "Subsystem reset must destroy the old native materials in edit mode.");
+                Require(borrowedCube != null, "Subsystem reset must not destroy the borrowed built-in cube mesh.");
+
+                var postReset = CreateOwner("Traffic indicator post-reset owner");
+                postResetHost = postReset.host;
+                Material postResetBrake = postReset.brake.sharedMaterial;
+                Material postResetSignal = postReset.signal.sharedMaterial;
+                Require(postResetBrake != null && postResetSignal != null &&
+                    !ReferenceEquals(postResetBrake, preResetBrake) && !ReferenceEquals(postResetSignal, preResetSignal),
+                    "A post-reset traffic owner must create a fresh material generation.");
+
+                Call(recreated.visual, "UpdateIndicators", true, -1, true, .10f);
+                Require(recreated.brake.sharedMaterial == postResetBrake && survivingBrakeRight.sharedMaterial == postResetBrake &&
+                    recreated.signal.sharedMaterial == postResetSignal && survivingSignalRight.sharedMaterial == postResetSignal &&
+                    recreated.brake.enabled && survivingBrakeRight.enabled &&
+                    recreated.signal.enabled && !survivingSignalRight.enabled,
+                    "Updating a surviving owner with unchanged lit inputs must rebind all materials and restore its lights.");
+                Call(recreated.visual, "UpdateIndicators", false, 1, true, .10f);
+                Require(!recreated.brake.enabled && !survivingBrakeRight.enabled &&
+                    !recreated.signal.enabled && survivingSignalRight.enabled,
+                    "Brake and turn state transitions must still work after a surviving owner rebinds.");
+                Call(recreated.visual, "UpdateIndicators", false, 1, false, .10f);
+                Require(!recreated.brake.enabled && !survivingBrakeRight.enabled &&
+                    !recreated.signal.enabled && !survivingSignalRight.enabled,
+                    "Hiding rebound indicators must disable every renderer without releasing shared ownership.");
+
+                DestroyTrafficFixture(preResetHost);
+                preResetHost = null;
+                Require(ReferenceEquals(ReadStatic(visualType, "sharedBrakeMaterial"), postResetBrake) &&
+                    ReferenceEquals(ReadStatic(visualType, "sharedSignalMaterial"), postResetSignal) &&
+                    postResetBrake != null && postResetSignal != null,
+                    "Tearing down a pre-reset traffic owner must not release assets owned by the new generation.");
+
+                DestroyTrafficFixture(postResetHost);
+                postResetHost = null;
+                Require(ReferenceEquals(ReadStatic(visualType, "sharedBrakeMaterial"), postResetBrake) &&
+                    ReferenceEquals(ReadStatic(visualType, "sharedSignalMaterial"), postResetSignal) &&
+                    postResetBrake != null && postResetSignal != null,
+                    "The rebound surviving owner must retain shared materials after the newly created owner exits.");
+                DestroyTrafficFixture(recreatedHost);
+                recreatedHost = null;
+                Require(ReadStatic(visualType, "sharedBrakeMaterial") == null &&
+                    ReadStatic(visualType, "sharedSignalMaterial") == null,
+                    "The recreated generation must also release both materials after its last owner exits.");
+                if (!Application.isPlaying)
+                    Require(postResetBrake == null && postResetSignal == null,
+                        "The final rebound edit-mode owner must immediately destroy both native materials.");
+                Require(borrowedCube != null, "No owner teardown or subsystem reset may destroy the borrowed cube mesh.");
+            }
+            finally
+            {
+                try
+                {
+                    foreach (GameObject host in new[] { firstHost, secondHost, recreatedHost, preResetHost, postResetHost })
+                    {
+                        try { DestroyTrafficFixture(host); }
+                        catch (Exception cleanup) { failures++; Results.Add("FAIL: Indicator fixture cleanup: " + cleanup); }
+                    }
+                }
+                finally { Object.DestroyImmediate(model); }
+            }
+        }
+
+        private static object ReadStatic(Type type, string name) => type.GetField(name, Members).GetValue(null);
+
+        private static HashSet<object> SnapshotIndicatorOwners()
+        {
+            var owners = new HashSet<object>();
+            foreach (object owner in (IEnumerable)ReadStatic(RuntimeType("AuroraTravellerVisuals"), "IndicatorOwners"))
+                owners.Add(owner);
+            return owners;
+        }
+
+        private static void DestroyTrafficFixture(GameObject host)
+        {
+            if (host == null) return;
+            var traffic = host.GetComponent<AuroraStreetTraffic>();
+            if (traffic == null) { Object.DestroyImmediate(host); return; }
+
+            string name = host.name;
+            bool active = host.activeInHierarchy, awakened = traffic.didAwake;
+            bool explicitEditTeardown = !Application.isPlaying && !awakened;
+            var actors = (IList)Read(traffic, "actors");
+            HashSet<object> before = SnapshotIndicatorOwners();
+            var expected = new HashSet<object>(before);
+            foreach (object actor in actors) expected.Remove(Read(actor, "visuals"));
+            try
+            {
+                // These Edit Mode fixtures call Spawn reflectively without awakening the runtime
+                // MonoBehaviour. Exercise its real teardown callback explicitly only in that case;
+                // awakened components must still receive OnDestroy from Unity itself.
+                if (explicitEditTeardown) Call(traffic, "OnDestroy");
+            }
+            finally { Object.DestroyImmediate(host); }
+
+            HashSet<object> after = SnapshotIndicatorOwners();
+            if (before.Count != expected.Count || !after.SetEquals(expected))
+                Results.Add("DETAIL: Traffic teardown '" + name + "': active=" + active + ", didAwake=" + awakened +
+                    ", callback=" + (explicitEditTeardown ? "explicit Edit Mode OnDestroy" : "Unity OnDestroy") +
+                    ", owners=" + before.Count + " -> " + after.Count + ", expected=" + expected.Count + ".");
+            Require(actors.Count == 0, "Traffic teardown must clear its actor list: " + name);
+            Require(after.SetEquals(expected),
+                "Traffic teardown must remove exactly its registered indicator owners and preserve all other owners: " + name);
         }
 
         private static void AlignHighwayGround(AuroraStreetTraffic.Lane[] lanes, MeshCollider[] surfaces) =>
@@ -739,7 +963,11 @@ namespace TeslaRoadster.EditorTools
                 Require(Mathf.Abs(routeGap - (3f - 2f * .24f - probePadding - comfort)) < .001f,
                     "An obstacle on the same track must retain the full .40 m production stopping comfort beyond the padded footprint.");
             }
-            finally { Object.DestroyImmediate(root); Object.DestroyImmediate(model); }
+            finally
+            {
+                try { DestroyTrafficFixture(root); }
+                finally { Object.DestroyImmediate(model); }
+            }
         }
 
         private static void TestSchoolCirculation()
@@ -804,7 +1032,12 @@ namespace TeslaRoadster.EditorTools
                 Require(actors.Count == school.population && minimumTravel > 20f && minimumFinalTen > 7f,
                     "All six persistent school walkers must sustain movement through both turns and crossings.");
             }
-            finally { Time.fixedDeltaTime = oldDt; Object.DestroyImmediate(root); Object.DestroyImmediate(model); }
+            finally
+            {
+                Time.fixedDeltaTime = oldDt;
+                try { DestroyTrafficFixture(root); }
+                finally { Object.DestroyImmediate(model); }
+            }
         }
 
         private static bool PaddedWalkingFootprintsOverlap(object a, object b)
@@ -887,7 +1120,11 @@ namespace TeslaRoadster.EditorTools
                     (float)((double)Read(actors[1], "distance") - atTwentySeconds[1]), minimumSeparation,
                     probeOverlap ? 1f : 0f };
             }
-            finally { Object.DestroyImmediate(root); Object.DestroyImmediate(model); }
+            finally
+            {
+                try { DestroyTrafficFixture(root); }
+                finally { Object.DestroyImmediate(model); }
+            }
         }
 
         private static float WalkingApproachY(AuroraStreetTraffic.Lane lane, float x, float z)
@@ -1001,7 +1238,7 @@ namespace TeslaRoadster.EditorTools
                 Time.fixedDeltaTime = oldDt;
                 Object.DestroyImmediate(barrier);
                 Object.DestroyImmediate(model);
-                Object.DestroyImmediate(root);
+                DestroyTrafficFixture(root);
             }
         }
 
@@ -1088,7 +1325,7 @@ namespace TeslaRoadster.EditorTools
                 Time.fixedDeltaTime = oldDt;
                 Object.DestroyImmediate(barrier);
                 Object.DestroyImmediate(model);
-                Object.DestroyImmediate(root);
+                DestroyTrafficFixture(root);
             }
         }
 
@@ -1140,7 +1377,7 @@ namespace TeslaRoadster.EditorTools
             finally
             {
                 Object.DestroyImmediate(model);
-                Object.DestroyImmediate(root);
+                DestroyTrafficFixture(root);
             }
         }
 
