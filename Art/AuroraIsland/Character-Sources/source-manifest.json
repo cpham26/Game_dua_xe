@@ -1,0 +1,19 @@
+{
+  "bundle": "Blender Human Base Meshes v1.4.1",
+  "objects": [
+    {
+      "object": "GEO-head_animation_realistic",
+      "author": "",
+      "license": "",
+      "copyright": "",
+      "description": ""
+    },
+    {
+      "object": "Hand  - Realistic",
+      "author": "Dan Ulrich",
+      "license": "CC0",
+      "copyright": "",
+      "description": "Realistic scan data model with multiresolution details"
+    }
+  ]
+}

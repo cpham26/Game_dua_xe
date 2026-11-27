@@ -1,0 +1,7 @@
+Sân bay Aurora · kiểm tra tích hợp trong bản đồ
+Runway origin 1350, 17.4, -2530; airport access 2077 m.
+Cleared 0 old props; public zone has 20 parked vehicles and 54 trees.
+PASS · 243 runway, taxiway and landside collision probes.
+PASS · 832 wheel-height probes along both access road lanes, through the coastal junction.
+PASS · 30 grade probes around the site.
+PASS · Airport prefab, parked aircraft and public road connected to AuroraIsland.

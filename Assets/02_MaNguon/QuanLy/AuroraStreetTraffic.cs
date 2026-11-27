@@ -28,10 +28,12 @@ namespace TeslaRoadster.UI
             public float speed;
             [NonSerialized] public float[] stations;
             [NonSerialized] public int[] gateUids;
+            [NonSerialized] public float[] roadHeights;
             public float Length => stations[stations.Length - 1];
 
             public void Measure()
             {
+                roadHeights = null;
                 stations = new float[points.Length + 1];
                 for (int i = 0; i < points.Length; i++)
                     stations[i + 1] = stations[i] + Vector3.Distance(points[i], points[(i + 1) % points.Length]);
@@ -51,7 +53,20 @@ namespace TeslaRoadster.UI
                 Vector3 delta = points[(lo + 1) % points.Length] - points[lo];
                 float length = stations[lo + 1] - stations[lo];
                 tangent = length > 1e-5f ? delta / length : Vector3.forward;
-                return points[lo] + tangent * (s - stations[lo]);
+                Vector3 position = points[lo] + tangent * (s - stations[lo]);
+                if (roadHeights != null)
+                {
+                    float sample = s * (roadHeights.Length - 1) / Length;
+                    int index = Mathf.Min(Mathf.FloorToInt(sample), roadHeights.Length - 2);
+                    float a = roadHeights[index], b = roadHeights[index + 1];
+                    if (!float.IsNaN(a) && !float.IsNaN(b))
+                    {
+                        position.y = Mathf.Lerp(a, b, sample - index);
+                        tangent.y = (b - a) * (roadHeights.Length - 1) / Length;
+                        tangent.Normalize();
+                    }
+                }
+                return position;
             }
         }
 
@@ -77,6 +92,10 @@ namespace TeslaRoadster.UI
             internal Vector3 position, forward;
             internal double distance, gateDistance;
             internal float speed, cruise, halfLength, halfWidth, dwellUntil;
+            internal Vector3 probeCenter, probeHalfExtents;
+            internal double obstacleStation = double.PositiveInfinity;
+            internal float nextObstacleCheck, yieldUntil;
+            internal int priority;
             internal int gateIndex, pendingGateUid;
             internal long ticket;
             internal bool isBus, dwelling;
@@ -86,6 +105,8 @@ namespace TeslaRoadster.UI
         [SerializeField] private Lane[] lanes;
         [SerializeField] private GameObject[] vehicles, people;
         private readonly List<Actor> actors = new List<Actor>();
+        private readonly HashSet<Rigidbody> actorBodies = new HashSet<Rigidbody>();
+        private readonly AuroraTrafficAvoidance avoidance = new AuroraTrafficAvoidance();
         private const float CellSize = 72f;
         private readonly Dictionary<Vector2Int, List<Actor>> cells = new Dictionary<Vector2Int, List<Actor>>();
         private readonly List<Actor> neighbours = new List<Actor>();
@@ -96,6 +117,7 @@ namespace TeslaRoadster.UI
         private long nextTicket;
         private RoadsterIslandDrive player;
         private Rigidbody playerBody;
+        private BoxCollider playerChassis;
         private bool raceClosed;
 
         public void SetRaceClosed(bool closed)
@@ -108,7 +130,8 @@ namespace TeslaRoadster.UI
         public void SetPlayer(RoadsterIslandDrive driver)
         {
             player = driver;
-            playerBody = driver.GetComponent<Rigidbody>();
+            playerBody = driver != null ? driver.GetComponent<Rigidbody>() : null;
+            playerChassis = driver != null ? driver.GetComponent<BoxCollider>() : null;
         }
 
         public void Configure(Lane[] paths, GameObject[] roadModels, GameObject[] pedestrianModels)
@@ -116,6 +139,278 @@ namespace TeslaRoadster.UI
             lanes = paths;
             vehicles = roadModels;
             people = pedestrianModels;
+        }
+
+        // Migrate legacy walking loops before measuring stations or spawning actors.
+        public static void AlignSharedWalkingDirections(Lane[] paths)
+        {
+            if (paths == null) return;
+            SeparateSchoolLibraryApproach(paths);
+            foreach (Lane lane in paths)
+            {
+                if (lane == null || !lane.walking || lane.points == null || lane.points.Length < 2 ||
+                    (lane.gates != null && lane.gates.Length != 0)) continue;
+                bool same = false, opposite = false;
+                foreach (Lane other in paths)
+                {
+                    if (other == null || other == lane || !other.walking || other.points == null) continue;
+                    for (int i = 0; i < lane.points.Length && !(same && opposite); i++)
+                    for (int j = 0; j < other.points.Length && !(same && opposite); j++)
+                    {
+                        int direction = SharedWalkingDirection(lane.points[i], lane.points[(i + 1) % lane.points.Length],
+                            other.points[j], other.points[(j + 1) % other.points.Length]);
+                        same |= direction > 0;
+                        opposite |= direction < 0;
+                    }
+                    if (same && opposite) break;
+                }
+                // A mixed-direction route needs different geometry; reversing it would create another head-on segment.
+                if (!opposite || same) continue;
+                var reversed = (Vector3[])lane.points.Clone();
+                Array.Reverse(reversed, 1, reversed.Length - 1); // Keep the lap origin and every sidewalk point.
+                lane.points = reversed;
+                lane.stations = null;
+            }
+        }
+
+        private static int SharedWalkingDirection(Vector3 a, Vector3 aEnd, Vector3 b, Vector3 bEnd)
+        {
+            if (Mathf.Abs(a.y - b.y) > .20f || Mathf.Abs(aEnd.y - bEnd.y) > .20f) return 0;
+            Vector2 delta = new Vector2(aEnd.x - a.x, aEnd.z - a.z);
+            Vector2 other = new Vector2(bEnd.x - b.x, bEnd.z - b.z);
+            float length = delta.magnitude, otherLength = other.magnitude;
+            if (length < .10f || otherLength < .10f) return 0;
+            Vector2 forward = delta / length;
+            float alignment = Vector2.Dot(forward, other / otherLength);
+            if (Mathf.Abs(alignment) < .9999f) return 0;
+            Vector2 start = new Vector2(b.x - a.x, b.z - a.z);
+            Vector2 end = new Vector2(bEnd.x - a.x, bEnd.z - a.z);
+            if (Mathf.Abs(start.x * forward.y - start.y * forward.x) > .02f ||
+                Mathf.Abs(end.x * forward.y - end.y * forward.x) > .02f) return 0;
+            float from = Vector2.Dot(start, forward), to = Vector2.Dot(end, forward);
+            if (Mathf.Min(length, Mathf.Max(from, to)) - Mathf.Max(0f, Mathf.Min(from, to)) < .10f) return 0;
+            return alignment > 0f ? 1 : -1;
+        }
+
+        // Split the school's retraced sidewalk stubs into parallel legs with
+        // rounded ends. The eastbound north leg still shares the library's
+        // direction; its westbound return stays beside it on the same sidewalk.
+        private static void SeparateSchoolLibraryApproach(Lane[] paths)
+        {
+            Lane school = null, library = null;
+            foreach (Lane lane in paths)
+            {
+                if (lane == null || !lane.walking || lane.points == null) continue;
+                if (lane.label == "Đi bộ · Cổng Trường & Vạch qua đường")
+                {
+                    if (school != null) return;
+                    school = lane;
+                }
+                else if (lane.label == "Đi bộ · Thư viện & Plaza")
+                {
+                    if (library != null) return;
+                    library = lane;
+                }
+            }
+            if (!IsSchoolLibraryApproachCandidate(school, library)) return;
+
+            // Keep the north return clear of the school fence at z=-478.01.
+            // The 1.45 m separation clears two .60 m bodies plus predictive
+            // padding; both centres stay on the original sidewalk. The south
+            // stub has no fence, so retain its wider 1.70 m rounded return.
+            const float radius = .85f;
+            const float northOutbound = -.90f, northReturn = .55f;
+            const float northRadius = (northReturn - northOutbound) * .5f;
+            Vector3[] old = school.points;
+            var points = new List<Vector3>(24);
+            var indices = new int[old.Length];
+            points.Add(old[0] + new Vector3(northRadius, 0f, northOutbound));
+            void AddOriginal(int i, float dz = 0f)
+            {
+                indices[i] = points.Count;
+                points.Add(old[i] + Vector3.forward * dz);
+            }
+            AddOriginal(1, northOutbound);
+            for (int i = 2; i <= 6; i++) AddOriginal(i);
+            AddOriginal(7, radius);
+            Vector3 southTurn = old[8] - Vector3.right * radius;
+            points.Add(southTurn + Vector3.forward * radius);
+            for (int i = 1; i <= 4; i++)
+            {
+                float angle = i * Mathf.PI / 4f;
+                points.Add(southTurn + new Vector3(Mathf.Sin(angle) * radius, 0f, Mathf.Cos(angle) * radius));
+            }
+            AddOriginal(9, -radius);
+            for (int i = 10; i <= 14; i++) AddOriginal(i);
+            AddOriginal(15, northReturn);
+            Vector3 northTurn = old[0] + new Vector3(northRadius, 0f, (northOutbound + northReturn) * .5f);
+            points.Add(northTurn + Vector3.forward * northRadius);
+            for (int i = 1; i < 4; i++)
+            {
+                float angle = i * Mathf.PI / 4f;
+                points.Add(northTurn + new Vector3(-Mathf.Sin(angle) * northRadius, 0f, Mathf.Cos(angle) * northRadius));
+            }
+            RemapWalkingPoints(school, points, indices);
+
+            old = library.points;
+            points = new List<Vector3>(32);
+            indices = new int[old.Length];
+            void AddLibrary(int i, float dx = 0f, float dz = 0f)
+            {
+                indices[i] = points.Count;
+                points.Add(old[i] + new Vector3(dx, 0f, dz));
+            }
+            void AddApproach(float x, float dz)
+            {
+                int i = x <= old[1].x ? 0 : 1;
+                Vector3 p = Vector3.Lerp(old[i], old[i + 1], (x - old[i].x) / (old[i + 1].x - old[i].x));
+                p.z += dz;
+                points.Add(p);
+            }
+            AddLibrary(0);
+            // Only this short, lamp-free driveway frontage needs the offset.
+            AddApproach(2868f, 0f);
+            AddApproach(2874f, northOutbound);
+            AddLibrary(1, dz: northOutbound);
+            AddApproach(2910f, northOutbound);
+            AddApproach(2916f, 0f);
+            AddLibrary(2);
+
+            // Step inland across the paved corners, around each signal pole.
+            // Crossing endpoints and the entire gated crossing stay in place.
+            const float inland = 2.6f;
+            points.Add(new Vector3(old[3].x, old[3].y, -226f));
+            // The south corners have shop fronts immediately behind them.
+            // Stay beside the bookstore until its north facade is cleared.
+            points.Add(new Vector3(old[3].x - 1.4f, old[3].y, -219.15f));
+            AddLibrary(3, -1.4f, old[4].z - old[3].z);
+            for (int i = 4; i <= 8; i++) AddLibrary(i);
+            AddLibrary(9, -inland, old[8].z - old[9].z);
+            points.Add(new Vector3(old[9].x - inland, old[9].y, -198f));
+            points.Add(new Vector3(old[9].x, old[9].y, -194f));
+            for (int i = 10; i <= 12; i++) AddLibrary(i);
+            points.Add(new Vector3(old[13].x, old[13].y, -194f));
+            points.Add(new Vector3(old[13].x + inland, old[13].y, -198f));
+            AddLibrary(13, inland, old[14].z - old[13].z);
+            for (int i = 14; i <= 18; i++) AddLibrary(i);
+            AddLibrary(19, 2.2f, old[18].z - old[19].z);
+            points.Add(new Vector3(old[19].x + .9f, old[19].y, -219.1f));
+            points.Add(new Vector3(old[19].x, old[19].y, -226f));
+            RemapWalkingPoints(library, points, indices);
+        }
+
+        private static void RemapWalkingPoints(Lane lane, List<Vector3> points, int[] indices)
+        {
+            lane.points = points.ToArray();
+            for (int i = 0; i < lane.gates.Length; i++)
+            {
+                Gate gate = lane.gates[i];
+                gate.entryPoint = indices[gate.entryPoint];
+                gate.exitPoint = indices[gate.exitPoint];
+                lane.gates[i] = gate;
+            }
+            lane.stations = null;
+        }
+
+        private static bool IsSchoolLibraryApproachCandidate(Lane school, Lane library)
+        {
+            if (school == null || library == null || school.points.Length != 16 ||
+                library.points.Length != 20 || school.gates == null || school.gates.Length != 2 ||
+                library.gates == null || library.gates.Length != 2) return false;
+            if (school.gates[0].entryPoint != 2 || school.gates[0].exitPoint != 6 ||
+                school.gates[1].entryPoint != 10 || school.gates[1].exitPoint != 14 ||
+                school.gates[0].junction != 250 || school.gates[1].junction != 250) return false;
+            if (library.gates[0].entryPoint != 4 || library.gates[0].exitPoint != 8 ||
+                library.gates[1].entryPoint != 14 || library.gates[1].exitPoint != 18) return false;
+
+            int last = school.points.Length - 1;
+            Vector3 p0 = school.points[0], p1 = school.points[1], pLast = school.points[last];
+            // Match only the original straight shared approach. The offset
+            // breaks collinearity, so repeated initialization is idempotent.
+            if (Mathf.Abs(p0.x - 2877f) > .10f || Mathf.Abs(p1.x - 2904.1f) > .10f ||
+                Mathf.Abs(pLast.x - 2905.9f) > .10f || Mathf.Abs(p0.z + 479.35f) > .03f ||
+                Mathf.Abs(p0.z - p1.z) > .03f || Mathf.Abs(pLast.z - p0.z) > .03f ||
+                Mathf.Abs(p0.y - p1.y) > .20f || Mathf.Abs(pLast.y - p0.y) > .20f) return false;
+            for (int i = 0; i < 3; i++)
+                if (Mathf.Abs(library.points[i].z - p0.z) > .03f) return false;
+            if (Mathf.Abs(library.points[0].x - 2690.65f) > .10f ||
+                Mathf.Abs(library.points[1].x - 2880f) > .10f ||
+                Mathf.Abs(library.points[2].x - 3069.35f) > .10f ||
+                Mathf.Abs(school.points[7].z + 490.65f) > .03f ||
+                Mathf.Abs(school.points[8].x - 2937f) > .10f ||
+                Mathf.Abs(school.points[9].z + 490.65f) > .03f) return false;
+            float[] expectedZ = { -479.35f, -479.35f, -480.4f, -481.32f, -485f, -488.68f, -489.6f, -490.65f,
+                -490.65f, -490.65f, -489.6f, -488.68f, -485f, -481.32f, -480.4f, -479.35f };
+            for (int i = 0; i < school.points.Length; i++)
+            {
+                float x = i == 0 ? 2877f : i == 8 ? 2937f : i < 8 ? 2904.1f : 2905.9f;
+                if (Mathf.Abs(school.points[i].x - x) > .03f || Mathf.Abs(school.points[i].z - expectedZ[i]) > .03f)
+                    return false;
+            }
+            float[] libraryZ = { -479.35f, -479.35f, -479.35f, -219f, -217.95f, -216.36f, -210f,
+                -203.64f, -202.05f, -201f, 109.35f, 109.35f, 109.35f, -201f, -202.05f, -203.64f,
+                -210f, -216.36f, -217.95f, -219f };
+            for (int i = 0; i < library.points.Length; i++)
+            {
+                float x = i == 1 || i == 11 ? 2880f : i >= 2 && i <= 10 ? 3069.35f : 2690.65f;
+                if (Mathf.Abs(library.points[i].x - x) > .03f || Mathf.Abs(library.points[i].z - libraryZ[i]) > .03f)
+                    return false;
+            }
+            for (int j = 0; j < library.points.Length; j++)
+            {
+                Vector3 a = library.points[j], b = library.points[(j + 1) % library.points.Length];
+                if (SharedWalkingDirection(pLast, p0, a, b) < 0 || SharedWalkingDirection(p0, p1, a, b) < 0)
+                    return true;
+            }
+            return false;
+        }
+
+        // A repaired road mesh can have a newer grade than serialized traffic
+        // points. Cache its surface once, only for highway lanes with a measured
+        // mismatch. No terrain/props or per-frame physics queries affect height.
+        private static void AlignHighwayGround(Lane[] paths, MeshCollider[] surfaces)
+        {
+            if (paths == null || surfaces == null) return;
+            surfaces = Array.FindAll(surfaces, surface => surface != null && surface.enabled && !surface.isTrigger &&
+                surface.gameObject.activeInHierarchy && surface.sharedMesh != null && surface.sharedMesh.name == "AsphaltMesh");
+            if (surfaces.Length == 0) return;
+            foreach (Lane lane in paths)
+            {
+                if (lane == null || lane.walking || !lane.highway || lane.stations == null || lane.roadHeights != null) continue;
+                bool stale = false;
+                foreach (Vector3 point in lane.points)
+                    if (TryRoadHeight(point, surfaces, out float y) && Mathf.Abs(y - point.y) > .10f)
+                    { stale = true; break; }
+                if (!stale) continue;
+
+                int count = Mathf.CeilToInt(lane.Length / 3f);
+                var heights = new float[count + 1];
+                for (int i = 0; i < count; i++)
+                {
+                    Vector3 point = lane.At(lane.Length * ((double)i / count), out _);
+                    heights[i] = TryRoadHeight(point, surfaces, out float y) ? y : float.NaN;
+                }
+                heights[count] = heights[0];
+                lane.roadHeights = heights;
+            }
+        }
+
+        private static bool TryRoadHeight(Vector3 point, MeshCollider[] surfaces, out float height)
+        {
+            height = point.y;
+            float closest = float.PositiveInfinity;
+            var ray = new Ray(point + Vector3.up * 8f, Vector3.down);
+            foreach (MeshCollider surface in surfaces)
+            {
+                if (surface == null || !surface.enabled || surface.isTrigger || !surface.gameObject.activeInHierarchy ||
+                    surface.sharedMesh == null || surface.sharedMesh.name != "AsphaltMesh") continue;
+                if (!surface.Raycast(ray, out RaycastHit hit, 16f) || hit.normal.y < .80f) continue;
+                float delta = Mathf.Abs(hit.point.y - point.y);
+                if (delta >= closest) continue;
+                height = hit.point.y;
+                closest = delta;
+            }
+            return !float.IsPositiveInfinity(closest);
         }
 
         private void Start()
@@ -133,7 +428,9 @@ namespace TeslaRoadster.UI
                 if (highwayVehicles.Count == 0) highwayVehicles.AddRange(vehicles);
             }
 
+            AlignSharedWalkingDirections(lanes);
             foreach (Lane lane in lanes) lane.Measure();
+            AlignHighwayGround(lanes, FindObjectsByType<MeshCollider>());
             BuildGateConflictGraph();
 
             int urbanRoadIndex = 0, highwayRoadIndex = 0, personIndex = 0;
@@ -356,10 +653,18 @@ namespace TeslaRoadster.UI
             var box = root.AddComponent<BoxCollider>();
             box.center = bounds.center - root.transform.position;
             box.size = new Vector3(actor.halfWidth * 1.90f, Mathf.Max(.4f, bounds.size.y * .96f), actor.halfLength * 1.92f);
+            // Keep the probe above the supporting road/curb; preserve the model's full horizontal footprint.
+            float probeBottom = Mathf.Max(.35f, box.center.y - box.size.y * .5f + .12f);
+            float probeTop = Mathf.Max(probeBottom + .3f, box.center.y + box.size.y * .5f);
+            actor.probeCenter = new Vector3(box.center.x, (probeBottom + probeTop) * .5f, box.center.z);
+            actor.probeHalfExtents = new Vector3(actor.halfWidth + .08f, (probeTop - probeBottom) * .5f, actor.halfLength + .08f);
+            actor.priority = actors.Count;
+            actor.nextObstacleCheck = Time.time + (actor.priority % 10) * .02f;
             actor.body = root.AddComponent<Rigidbody>();
             actor.body.isKinematic = true;
             actor.body.useGravity = false;
             actor.body.interpolation = RigidbodyInterpolation.Interpolate;
+            actorBodies.Add(actor.body);
             actor.visuals = new AuroraTravellerVisuals(root.transform, visual.transform, lane.walking);
             actor.position = lane.At(distance, out actor.forward);
             actor.root.SetPositionAndRotation(actor.position, Quaternion.LookRotation(actor.forward));
@@ -493,6 +798,22 @@ namespace TeslaRoadster.UI
                 Vector3 offset = other.position - actor.position;
                 if (offset.sqrMagnitude > 72f * 72f || Mathf.Abs(offset.y) > 3.5f) continue;
 
+                // Exact station gaps also work on bends and across the closed-lane seam.
+                if (other.lane == actor.lane)
+                {
+                    float alongLane = Mathf.Repeat((float)((other.distance - actor.distance) % actor.lane.Length), actor.lane.Length);
+                    float laneSpace = alongLane - actor.halfLength - other.halfLength - (walking ? .35f : 2.1f);
+                    gap = Mathf.Min(gap, Mathf.Max(0f, laneSpace));
+                    if (laneSpace < actor.speed * .95f) target = Mathf.Min(target, other.speed);
+                    continue;
+                }
+
+                // Reservation holders keep priority. Physical occupancy remains a stop condition for everyone.
+                bool onRoad = !other.lane.walking || walking || other.position.y < actor.position.y + .095f;
+                if (onRoad)
+                    gap = Mathf.Min(gap, RouteObstacleGap(actor, other.position, other.forward, other.halfLength,
+                        other.halfWidth, other.forward * other.speed, ShouldYieldTo(actor, other)));
+
                 if (walking != other.lane.walking)
                 {
                     if (!walking && other.lane.walking)
@@ -518,8 +839,18 @@ namespace TeslaRoadster.UI
                 gap = Mathf.Min(gap, Mathf.Max(0f, space));
                 if (space < actor.speed * .95f) target = Mathf.Min(target, other.speed);
             }
-            if (playerBody != null && player.gameObject.activeInHierarchy)
+            if (player != null && playerBody != null && player.gameObject.activeInHierarchy)
                 gap = Mathf.Min(gap, PlayerGap(actor));
+
+            if (Time.time >= actor.nextObstacleCheck)
+            {
+                actor.nextObstacleCheck = Time.time + .20f;
+                actor.obstacleStation = actor.distance + StaticObstacleGap(actor);
+            }
+            float obstacleGap = Mathf.Max(0f, (float)(actor.obstacleStation - actor.distance));
+            gap = Mathf.Min(gap, obstacleGap);
+            if (obstacleGap < .05f) actor.yieldUntil = Time.time + .25f;
+            if (Time.time < actor.yieldUntil) gap = 0f;
 
             target = Mathf.Min(target, Mathf.Sqrt(2f * deceleration * gap));
             actor.speed = Mathf.MoveTowards(actor.speed, target, (target < actor.speed ? deceleration : walking ? 1.5f : 2.5f) * dt);
@@ -562,18 +893,75 @@ namespace TeslaRoadster.UI
 
         private float PlayerGap(Actor actor)
         {
-            Vector3 offset = playerBody.worldCenterOfMass - actor.position;
-            if (offset.sqrMagnitude > 70f * 70f || Mathf.Abs(offset.y) > 4f) return float.PositiveInfinity;
-            Vector3 forward = actor.forward;
-            Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
-            float side = Mathf.Abs(Vector3.Dot(offset, right));
-            float ahead = Vector3.Dot(offset, forward);
-            float alongPlayer = Mathf.Abs(Vector3.Dot(player.transform.forward, forward));
-            float crossPlayer = Mathf.Abs(Vector3.Dot(player.transform.forward, right));
-            float length = 2.45f * alongPlayer + 1.05f * crossPlayer;
-            float width = 1.05f * alongPlayer + 2.45f * crossPlayer;
-            if (ahead < 0f || side > width + actor.halfWidth + .25f) return float.PositiveInfinity;
-            return Mathf.Max(0f, ahead - length - actor.halfLength - (actor.lane.walking ? .65f : 2.1f));
+            Vector3 center = playerChassis != null ? playerChassis.transform.TransformPoint(playerChassis.center) : playerBody.worldCenterOfMass;
+            Vector3 size = playerChassis != null ? Vector3.Scale(playerChassis.size, playerChassis.transform.lossyScale) * .5f : new Vector3(1.05f, .8f, 2.45f);
+            return RouteObstacleGap(actor, center, player.transform.forward, Mathf.Abs(size.z), Mathf.Abs(size.x), playerBody.linearVelocity, true);
+        }
+
+        private static bool ShouldYieldTo(Actor actor, Actor other)
+        {
+            if (actor.lane.walking != other.lane.walking) return other.lane.walking;
+            if ((actor.reservations.Count != 0) != (other.reservations.Count != 0)) return other.reservations.Count != 0;
+            if (actor.ticket != 0 && other.ticket != 0) return other.ticket < actor.ticket;
+            return other.priority < actor.priority;
+        }
+
+        private static float LookAhead(Actor actor) =>
+            Mathf.Clamp(Mathf.Max(actor.speed, actor.cruise) * Mathf.Max(actor.speed, actor.cruise) /
+                (actor.lane.walking ? 6f : 9f) + Mathf.Max(actor.speed, actor.cruise) * .5f + 6f, 6f, 72f);
+
+        private static float RouteObstacleGap(Actor actor, Vector3 obstacle, Vector3 obstacleForward,
+            float halfLength, float halfWidth, Vector3 velocity, bool predict)
+        {
+            float range = LookAhead(actor);
+            if (!predict) range = Mathf.Min(range, actor.lane.walking ? .75f : 4f);
+            float reach = range + actor.halfLength + halfLength + (predict ? velocity.magnitude * 2.2f : 0f);
+            if ((obstacle - actor.position).sqrMagnitude > reach * reach || Mathf.Abs(obstacle.y - actor.position.y) > 3.5f)
+                return float.PositiveInfinity;
+            float comfort = actor.lane.walking ? .4f : 1.5f;
+            float segmentLength = actor.lane.walking ? .75f : 3f;
+            float predictionSpeed = Mathf.Max(.5f, actor.speed);
+            float gap = float.PositiveInfinity;
+            Vector3 start = actor.position;
+            for (float travelled = 0f; travelled < range; travelled += segmentLength)
+            {
+                float next = Mathf.Min(range, travelled + segmentLength);
+                Vector3 end = actor.lane.At(actor.distance + next, out _);
+                float local = AuroraTrafficAvoidance.FootprintGap(start, end, actor.halfLength + .08f, actor.halfWidth + .08f,
+                    obstacle, obstacleForward, halfLength, halfWidth, Vector3.zero);
+                gap = Mathf.Min(gap, travelled + local);
+                float time = travelled / predictionSpeed;
+                if (predict && time < 2.2f && velocity.sqrMagnitude > .01f)
+                {
+                    float duration = Mathf.Min((next - travelled) / predictionSpeed, 2.2f - time);
+                    Vector3 predictedEnd = Vector3.Lerp(start, end, duration * predictionSpeed / (next - travelled));
+                    local = AuroraTrafficAvoidance.FootprintGap(start, predictedEnd, actor.halfLength + .15f, actor.halfWidth + .15f,
+                        obstacle + velocity * time, obstacleForward, halfLength, halfWidth, velocity * duration);
+                    gap = Mathf.Min(gap, travelled + local);
+                }
+                if (gap <= next) break;
+                start = end;
+            }
+            return Mathf.Max(0f, gap - comfort);
+        }
+
+        private float StaticObstacleGap(Actor actor)
+        {
+            float range = LookAhead(actor);
+            Vector3 start = actor.position;
+            float spacing = actor.lane.walking ? 2f : 8f;
+            for (float travelled = 0f; travelled < range; travelled += spacing)
+            {
+                float next = Mathf.Min(range, travelled + spacing);
+                Vector3 end = actor.lane.At(actor.distance + next, out _);
+                Vector3 direction = end - start;
+                Quaternion rotation = Quaternion.LookRotation(direction.sqrMagnitude > .0001f ? direction : actor.forward);
+                float local = avoidance.ObstacleGap(actor.root, start + rotation * actor.probeCenter,
+                    actor.probeHalfExtents, rotation, direction, actorBodies, playerBody);
+                if (!float.IsPositiveInfinity(local)) return Mathf.Max(0f, travelled + local - (actor.lane.walking ? .4f : 1.5f));
+                start = end;
+            }
+            return float.PositiveInfinity;
         }
 
         private bool CanEnter(Actor actor, Gate gate, int gateUid, float toLine)
@@ -605,7 +993,7 @@ namespace TeslaRoadster.UI
         {
             Vector3 exit = actor.lane.points[gate.exitPoint];
             Vector3 start = actor.lane.points[gate.entryPoint];
-            if (playerBody != null && player.gameObject.activeInHierarchy)
+            if (player != null && playerBody != null && player.gameObject.activeInHierarchy)
             {
                 Vector3 p = playerBody.position, v = playerBody.linearVelocity;
                 Vector3 span = exit - start;

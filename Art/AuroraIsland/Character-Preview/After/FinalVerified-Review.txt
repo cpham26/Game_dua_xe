@@ -1,0 +1,256 @@
+Aurora character review: FinalVerified
+Unity 6000.6.5f1; NVIDIA GeForce RTX 3050 Ti Laptop GPU; Linear
+Actual imported FBX assets; production walking and cockpit code; fixed cameras and lighting for Before/After.
+Edit-mode regression: walking uses explicit dt; cockpit tests call production UpdatePose (Time.deltaTime may be zero).
+  Driver_Minh_Body: vertices=54761, bones=21, slots=17, max weight error=1.1921E-07
+  Driver_Minh_Head: vertices=18826, bones=21, slots=13, max weight error=0
+Driver_Minh: exact 21-bone hierarchy; vertices=73587; world bounds=Center: (0.00, 0.86, 0.04), Extents: (0.50, 0.85, 0.15)
+    Material Aurora · graphite trim · 060809; shader=Standard; rgba=RGBA(0.1718, 0.1931, 0.2029, 1.0000); metallic=0.0000; smoothness=0.3200; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · ivory jersey · b0a894; shader=Standard; rgba=RGBA(0.8489, 0.8323, 0.7858, 1.0000); metallic=0.0000; smoothness=0.0900; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · local cloth panels · 0a214b; shader=Standard; rgba=RGBA(0.2138, 0.3946, 0.5790, 1.0000); metallic=0.0000; smoothness=0.2200; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · local rib knit · 051635; shader=Standard; rgba=RGBA(0.1463, 0.3244, 0.4926, 1.0000); metallic=0.0000; smoothness=0.0900; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · local shoe leather · 5e5747; shader=Standard; rgba=RGBA(0.6422, 0.6180, 0.5657, 1.0000); metallic=0.0000; smoothness=0.3800; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · local shoe suede · 403b30; shader=Standard; rgba=RGBA(0.5371, 0.5169, 0.4731, 1.0000); metallic=0.0000; smoothness=0.1100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · local shoelace · b8b09e; shader=Standard; rgba=RGBA(0.8650, 0.8489, 0.8095, 1.0000); metallic=0.0000; smoothness=0.0800; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · local topstitch · 0b1e3e; shader=Standard; rgba=RGBA(0.2345, 0.3751, 0.5319, 1.0000); metallic=0.0000; smoothness=0.2200; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · local trouser stitch · 111a23; shader=Standard; rgba=RGBA(0.2860, 0.3540, 0.4061, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · local trouser welt · 060d14; shader=Standard; rgba=RGBA(0.1600, 0.2479, 0.3065, 1.0000); metallic=0.0000; smoothness=0.1100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · rubber outsole · 0a0b0b; shader=Standard; rgba=RGBA(0.2209, 0.2321, 0.2348, 1.0000); metallic=0.0000; smoothness=0.1000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · warm off white cupsole · a8a394; shader=Standard; rgba=RGBA(0.8323, 0.8210, 0.7858, 1.0000); metallic=0.0000; smoothness=0.1600; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_brow; shader=Standard; rgba=RGBA(0.1804, 0.1451, 0.1294, 1.0000); metallic=0.0000; smoothness=0.2400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_glint; shader=Standard; rgba=RGBA(0.9098, 0.8824, 0.8235, 1.0000); metallic=0.0000; smoothness=0.8500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair; shader=Standard; rgba=RGBA(0.0824, 0.0863, 0.0941, 1.0000); metallic=0.0000; smoothness=0.2200; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair_fibre; shader=Standard; rgba=RGBA(0.1608, 0.1451, 0.1451, 1.0000); metallic=0.0000; smoothness=0.5200; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair_soft; shader=Standard; rgba=RGBA(0.1098, 0.1059, 0.1137, 1.0000); metallic=0.0000; smoothness=0.2700; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_iris; shader=Standard; rgba=RGBA(0.2118, 0.1529, 0.1176, 1.0000); metallic=0.0000; smoothness=0.6400; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_iris_fibre; shader=Standard; rgba=RGBA(0.3137, 0.2314, 0.1569, 1.0000); metallic=0.0000; smoothness=0.6000; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_limbus; shader=Standard; rgba=RGBA(0.0980, 0.0824, 0.0627, 1.0000); metallic=0.0000; smoothness=0.6500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_lip_lower_local; shader=Standard; rgba=RGBA(0.7098, 0.5020, 0.4196, 1.0000); metallic=0.0000; smoothness=0.4700; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_lip_upper_local; shader=Standard; rgba=RGBA(0.6745, 0.4706, 0.3961, 1.0000); metallic=0.0000; smoothness=0.4000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_pupil; shader=Standard; rgba=RGBA(0.0314, 0.0314, 0.0275, 1.0000); metallic=0.0000; smoothness=0.7900; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_sclera; shader=Standard; rgba=RGBA(0.8353, 0.8000, 0.7529, 1.0000); metallic=0.0000; smoothness=0.7100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_skin_local; shader=Standard; rgba=RGBA(0.6980, 0.4863, 0.3882, 1.0000); metallic=0.0000; smoothness=0.4100; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Da nâu ấm; shader=Standard; rgba=RGBA(0.6980, 0.4863, 0.3882, 1.0000); metallic=0.0000; smoothness=0.3900; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Driver_Minh_Cloth; shader=Standard; rgba=RGBA(0.1843, 0.3961, 0.5961, 1.0000); metallic=0.0000; smoothness=0.2000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Driver_Minh_Patch; shader=Standard; rgba=RGBA(0.3686, 0.7451, 0.8196, 1.0000); metallic=0.0000; smoothness=0.3400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vạch và chữ trắng; shader=Standard; rgba=RGBA(0.9725, 0.9216, 0.8667, 1.0000); metallic=0.0000; smoothness=0.4700; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải denim đậm; shader=Standard; rgba=RGBA(0.2039, 0.3098, 0.3804, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+PASS: Driver_Minh import
+  Driver_Linh_Body: vertices=56862, bones=21, slots=17, max weight error=1.1921E-07
+  Driver_Linh_Head: vertices=26697, bones=21, slots=15, max weight error=0
+Driver_Linh: exact 21-bone hierarchy; vertices=83559; world bounds=Center: (0.00, 0.82, 0.04), Extents: (0.46, 0.81, 0.14)
+    Material Aurora · brushed nickel · 475254; shader=Standard; rgba=RGBA(0.5657, 0.6012, 0.6097, 1.0000); metallic=0.0000; smoothness=0.6800; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · graphite trim · 060809; shader=Standard; rgba=RGBA(0.1718, 0.1931, 0.2029, 1.0000); metallic=0.0000; smoothness=0.3200; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · ivory jersey · b0a894; shader=Standard; rgba=RGBA(0.8489, 0.8323, 0.7858, 1.0000); metallic=0.0000; smoothness=0.0900; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · rubber outsole · 0a0b0b; shader=Standard; rgba=RGBA(0.2209, 0.2321, 0.2348, 1.0000); metallic=0.0000; smoothness=0.1000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · visitor rib knit · 3f0807; shader=Standard; rgba=RGBA(0.5355, 0.1957, 0.1760, 1.0000); metallic=0.0000; smoothness=0.0900; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · visitor shoe leather · a8a191; shader=Standard; rgba=RGBA(0.8323, 0.8153, 0.7797, 1.0000); metallic=0.0000; smoothness=0.3800; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · visitor shoe suede · 756e66; shader=Standard; rgba=RGBA(0.7084, 0.6872, 0.6652, 1.0000); metallic=0.0000; smoothness=0.1100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · visitor shoelace · b8b09e; shader=Standard; rgba=RGBA(0.8650, 0.8489, 0.8095, 1.0000); metallic=0.0000; smoothness=0.0800; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · visitor topstitch · 4a0f0d; shader=Standard; rgba=RGBA(0.5734, 0.2688, 0.2545, 1.0000); metallic=0.0000; smoothness=0.2200; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · visitor trouser stitch · 172532; shader=Standard; rgba=RGBA(0.3350, 0.4182, 0.4808, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · visitor trouser welt · 0b151f; shader=Standard; rgba=RGBA(0.2251, 0.3195, 0.3847, 1.0000); metallic=0.0000; smoothness=0.1100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · warm off white cupsole · a8a394; shader=Standard; rgba=RGBA(0.8323, 0.8210, 0.7858, 1.0000); metallic=0.0000; smoothness=0.1600; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_brow; shader=Standard; rgba=RGBA(0.1804, 0.1451, 0.1294, 1.0000); metallic=0.0000; smoothness=0.2400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_glint; shader=Standard; rgba=RGBA(0.9098, 0.8824, 0.8235, 1.0000); metallic=0.0000; smoothness=0.8500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_gold; shader=Standard; rgba=RGBA(0.7647, 0.6353, 0.4510, 1.0000); metallic=0.0000; smoothness=0.6900; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair; shader=Standard; rgba=RGBA(0.0824, 0.0863, 0.0941, 1.0000); metallic=0.0000; smoothness=0.2200; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair_fibre; shader=Standard; rgba=RGBA(0.1608, 0.1451, 0.1451, 1.0000); metallic=0.0000; smoothness=0.5200; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair_light; shader=Standard; rgba=RGBA(0.1451, 0.1333, 0.1373, 1.0000); metallic=0.0000; smoothness=0.2400; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair_soft; shader=Standard; rgba=RGBA(0.1098, 0.1059, 0.1137, 1.0000); metallic=0.0000; smoothness=0.2700; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_iris; shader=Standard; rgba=RGBA(0.2118, 0.1529, 0.1176, 1.0000); metallic=0.0000; smoothness=0.6400; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_iris_fibre; shader=Standard; rgba=RGBA(0.3137, 0.2314, 0.1569, 1.0000); metallic=0.0000; smoothness=0.6000; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_limbus; shader=Standard; rgba=RGBA(0.0980, 0.0824, 0.0627, 1.0000); metallic=0.0000; smoothness=0.6500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_lip_lower_visitor; shader=Standard; rgba=RGBA(0.8078, 0.6039, 0.5412, 1.0000); metallic=0.0000; smoothness=0.4700; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_lip_upper_visitor; shader=Standard; rgba=RGBA(0.7686, 0.5647, 0.5294, 1.0000); metallic=0.0000; smoothness=0.4000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_pupil; shader=Standard; rgba=RGBA(0.0314, 0.0314, 0.0275, 1.0000); metallic=0.0000; smoothness=0.7900; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_sclera; shader=Standard; rgba=RGBA(0.8353, 0.8000, 0.7529, 1.0000); metallic=0.0000; smoothness=0.7100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_skin_visitor; shader=Standard; rgba=RGBA(0.8118, 0.6235, 0.5333, 1.0000); metallic=0.0000; smoothness=0.4100; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Da sáng ấm; shader=Standard; rgba=RGBA(0.8118, 0.6235, 0.5333, 1.0000); metallic=0.0000; smoothness=0.3900; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Driver_Linh_Cloth; shader=Standard; rgba=RGBA(0.6471, 0.2431, 0.2196, 1.0000); metallic=0.0000; smoothness=0.2000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Driver_Linh_Patch; shader=Standard; rgba=RGBA(0.9569, 0.6784, 0.4039, 1.0000); metallic=0.0000; smoothness=0.3400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vạch và chữ trắng; shader=Standard; rgba=RGBA(0.9725, 0.9216, 0.8667, 1.0000); metallic=0.0000; smoothness=0.4700; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải denim xanh; shader=Standard; rgba=RGBA(0.2824, 0.3961, 0.4745, 1.0000); metallic=0.0000; smoothness=0.1300; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+PASS: Driver_Linh import
+  Driver_Khai_Body: vertices=57103, bones=21, slots=16, max weight error=1.1921E-07
+  Driver_Khai_Head: vertices=19423, bones=21, slots=14, max weight error=0
+Driver_Khai: exact 21-bone hierarchy; vertices=76526; world bounds=Center: (0.00, 0.89, 0.04), Extents: (0.53, 0.89, 0.16)
+    Material Aurora · brushed nickel · 475254; shader=Standard; rgba=RGBA(0.5657, 0.6012, 0.6097, 1.0000); metallic=0.0000; smoothness=0.6800; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · graphite trim · 060809; shader=Standard; rgba=RGBA(0.1718, 0.1931, 0.2029, 1.0000); metallic=0.0000; smoothness=0.3200; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · marshal cloth panels · 0a1212; shader=Standard; rgba=RGBA(0.2199, 0.2974, 0.2907, 1.0000); metallic=0.0000; smoothness=0.2200; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · marshal rib knit · 050b0b; shader=Standard; rgba=RGBA(0.1529, 0.2320, 0.2254, 1.0000); metallic=0.0000; smoothness=0.0900; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · marshal shoe leather · 101312; shader=Standard; rgba=RGBA(0.2806, 0.2995, 0.2954, 1.0000); metallic=0.0000; smoothness=0.3800; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · marshal shoe suede · 0b0d0c; shader=Standard; rgba=RGBA(0.2348, 0.2528, 0.2453, 1.0000); metallic=0.0000; smoothness=0.1100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · marshal shoelace · 262b26; shader=Standard; rgba=RGBA(0.4236, 0.4492, 0.4236, 1.0000); metallic=0.0000; smoothness=0.0800; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · marshal topstitch · 0c1212; shader=Standard; rgba=RGBA(0.2388, 0.2967, 0.2915, 1.0000); metallic=0.0000; smoothness=0.2200; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · marshal trouser stitch · 121717; shader=Standard; rgba=RGBA(0.2974, 0.3350, 0.3297, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · marshal trouser welt · 070b0a; shader=Standard; rgba=RGBA(0.1763, 0.2251, 0.2186, 1.0000); metallic=0.0000; smoothness=0.1100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · rubber outsole · 0a0b0b; shader=Standard; rgba=RGBA(0.2209, 0.2321, 0.2348, 1.0000); metallic=0.0000; smoothness=0.1000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_brow; shader=Standard; rgba=RGBA(0.1804, 0.1451, 0.1294, 1.0000); metallic=0.0000; smoothness=0.2400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_glint; shader=Standard; rgba=RGBA(0.9098, 0.8824, 0.8235, 1.0000); metallic=0.0000; smoothness=0.8500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair; shader=Standard; rgba=RGBA(0.0824, 0.0863, 0.0941, 1.0000); metallic=0.0000; smoothness=0.2200; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair_fibre; shader=Standard; rgba=RGBA(0.1608, 0.1451, 0.1451, 1.0000); metallic=0.0000; smoothness=0.5200; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair_grey; shader=Standard; rgba=RGBA(0.3490, 0.3373, 0.3255, 1.0000); metallic=0.0000; smoothness=0.4200; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair_soft; shader=Standard; rgba=RGBA(0.1098, 0.1059, 0.1137, 1.0000); metallic=0.0000; smoothness=0.2700; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_iris; shader=Standard; rgba=RGBA(0.2118, 0.1529, 0.1176, 1.0000); metallic=0.0000; smoothness=0.6400; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_iris_fibre; shader=Standard; rgba=RGBA(0.3137, 0.2314, 0.1569, 1.0000); metallic=0.0000; smoothness=0.6000; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_limbus; shader=Standard; rgba=RGBA(0.0980, 0.0824, 0.0627, 1.0000); metallic=0.0000; smoothness=0.6500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_lip_lower_marshal; shader=Standard; rgba=RGBA(0.6196, 0.4235, 0.3451, 1.0000); metallic=0.0000; smoothness=0.4700; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_lip_upper_marshal; shader=Standard; rgba=RGBA(0.5725, 0.3882, 0.3098, 1.0000); metallic=0.0000; smoothness=0.4000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_pupil; shader=Standard; rgba=RGBA(0.0314, 0.0314, 0.0275, 1.0000); metallic=0.0000; smoothness=0.7900; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_sclera; shader=Standard; rgba=RGBA(0.8353, 0.8000, 0.7529, 1.0000); metallic=0.0000; smoothness=0.7100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_skin_marshal; shader=Standard; rgba=RGBA(0.6000, 0.4039, 0.3137, 1.0000); metallic=0.0000; smoothness=0.4100; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Da rám nắng; shader=Standard; rgba=RGBA(0.6000, 0.4039, 0.3137, 1.0000); metallic=0.0000; smoothness=0.3900; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Driver_Khai_Cloth; shader=Standard; rgba=RGBA(0.1922, 0.2863, 0.2784, 1.0000); metallic=0.0000; smoothness=0.2000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Driver_Khai_Patch; shader=Standard; rgba=RGBA(0.4745, 0.7804, 0.5020, 1.0000); metallic=0.0000; smoothness=0.3400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vạch và chữ trắng; shader=Standard; rgba=RGBA(0.9725, 0.9216, 0.8667, 1.0000); metallic=0.0000; smoothness=0.4700; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải đồng phục than; shader=Standard; rgba=RGBA(0.2235, 0.2824, 0.2745, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+PASS: Driver_Khai import
+  NPC_Duy · Mesh: vertices=73250, bones=21, slots=28, max weight error=1.1921E-07
+NPC_Duy: exact 21-bone hierarchy; vertices=73250; world bounds=Center: (0.00, 0.86, 0.04), Extents: (0.50, 0.85, 0.15)
+    Material Aurora · graphite trim · 060809; shader=Standard; rgba=RGBA(0.1718, 0.1931, 0.2029, 1.0000); metallic=0.0000; smoothness=0.3200; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · ivory jersey · b0a894; shader=Standard; rgba=RGBA(0.8489, 0.8323, 0.7858, 1.0000); metallic=0.0000; smoothness=0.0900; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · local cloth panels · 11342d; shader=Standard; rgba=RGBA(0.2873, 0.4879, 0.4554, 1.0000); metallic=0.0000; smoothness=0.2200; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · local rib knit · 0a241e; shader=Standard; rgba=RGBA(0.2221, 0.4101, 0.3804, 1.0000); metallic=0.0000; smoothness=0.0900; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · local shoe leather · 5e5747; shader=Standard; rgba=RGBA(0.6422, 0.6180, 0.5657, 1.0000); metallic=0.0000; smoothness=0.3800; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · local shoe suede · 403b30; shader=Standard; rgba=RGBA(0.5371, 0.5169, 0.4731, 1.0000); metallic=0.0000; smoothness=0.1100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · local shoelace · b8b09e; shader=Standard; rgba=RGBA(0.8650, 0.8489, 0.8095, 1.0000); metallic=0.0000; smoothness=0.0800; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · local topstitch · 112c27; shader=Standard; rgba=RGBA(0.2889, 0.4536, 0.4260, 1.0000); metallic=0.0000; smoothness=0.2200; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · local trouser stitch · 111a23; shader=Standard; rgba=RGBA(0.2860, 0.3540, 0.4061, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · local trouser welt · 060d14; shader=Standard; rgba=RGBA(0.1600, 0.2479, 0.3065, 1.0000); metallic=0.0000; smoothness=0.1100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · rubber outsole · 0a0b0b; shader=Standard; rgba=RGBA(0.2209, 0.2321, 0.2348, 1.0000); metallic=0.0000; smoothness=0.1000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · warm off white cupsole · a8a394; shader=Standard; rgba=RGBA(0.8323, 0.8210, 0.7858, 1.0000); metallic=0.0000; smoothness=0.1600; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_brow; shader=Standard; rgba=RGBA(0.1804, 0.1451, 0.1294, 1.0000); metallic=0.0000; smoothness=0.2400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_glint; shader=Standard; rgba=RGBA(0.9098, 0.8824, 0.8235, 1.0000); metallic=0.0000; smoothness=0.8500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair; shader=Standard; rgba=RGBA(0.0824, 0.0863, 0.0941, 1.0000); metallic=0.0000; smoothness=0.2200; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair_fibre; shader=Standard; rgba=RGBA(0.1608, 0.1451, 0.1451, 1.0000); metallic=0.0000; smoothness=0.5200; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair_soft; shader=Standard; rgba=RGBA(0.1098, 0.1059, 0.1137, 1.0000); metallic=0.0000; smoothness=0.2700; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_iris; shader=Standard; rgba=RGBA(0.2118, 0.1529, 0.1176, 1.0000); metallic=0.0000; smoothness=0.6400; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_iris_fibre; shader=Standard; rgba=RGBA(0.3137, 0.2314, 0.1569, 1.0000); metallic=0.0000; smoothness=0.6000; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_limbus; shader=Standard; rgba=RGBA(0.0980, 0.0824, 0.0627, 1.0000); metallic=0.0000; smoothness=0.6500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_lip_lower_local; shader=Standard; rgba=RGBA(0.7098, 0.5020, 0.4196, 1.0000); metallic=0.0000; smoothness=0.4700; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_lip_upper_local; shader=Standard; rgba=RGBA(0.6745, 0.4706, 0.3961, 1.0000); metallic=0.0000; smoothness=0.4000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_pupil; shader=Standard; rgba=RGBA(0.0314, 0.0314, 0.0275, 1.0000); metallic=0.0000; smoothness=0.7900; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_sclera; shader=Standard; rgba=RGBA(0.8353, 0.8000, 0.7529, 1.0000); metallic=0.0000; smoothness=0.7100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_skin_local; shader=Standard; rgba=RGBA(0.6980, 0.4863, 0.3882, 1.0000); metallic=0.0000; smoothness=0.4100; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Da nâu ấm; shader=Standard; rgba=RGBA(0.6980, 0.4863, 0.3882, 1.0000); metallic=0.0000; smoothness=0.3900; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải denim đậm; shader=Standard; rgba=RGBA(0.2039, 0.3098, 0.3804, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải polo xanh; shader=Standard; rgba=RGBA(0.2745, 0.4980, 0.4627, 1.0000); metallic=0.0000; smoothness=0.1400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+PASS: NPC_Duy import
+  NPC_Lan · Mesh: vertices=83077, bones=21, slots=30, max weight error=1.1921E-07
+NPC_Lan: exact 21-bone hierarchy; vertices=83077; world bounds=Center: (0.00, 0.82, 0.04), Extents: (0.46, 0.81, 0.14)
+    Material Aurora · brushed nickel · 475254; shader=Standard; rgba=RGBA(0.5657, 0.6012, 0.6097, 1.0000); metallic=0.0000; smoothness=0.6800; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · graphite trim · 060809; shader=Standard; rgba=RGBA(0.1718, 0.1931, 0.2029, 1.0000); metallic=0.0000; smoothness=0.3200; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · ivory jersey · b0a894; shader=Standard; rgba=RGBA(0.8489, 0.8323, 0.7858, 1.0000); metallic=0.0000; smoothness=0.0900; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · rubber outsole · 0a0b0b; shader=Standard; rgba=RGBA(0.2209, 0.2321, 0.2348, 1.0000); metallic=0.0000; smoothness=0.1000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · visitor rib knit · 55201f; shader=Standard; rgba=RGBA(0.6113, 0.3903, 0.3837, 1.0000); metallic=0.0000; smoothness=0.0900; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · visitor shoe leather · a8a191; shader=Standard; rgba=RGBA(0.8323, 0.8153, 0.7797, 1.0000); metallic=0.0000; smoothness=0.3800; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · visitor shoe suede · 756e66; shader=Standard; rgba=RGBA(0.7084, 0.6872, 0.6652, 1.0000); metallic=0.0000; smoothness=0.1100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · visitor shoelace · b8b09e; shader=Standard; rgba=RGBA(0.8650, 0.8489, 0.8095, 1.0000); metallic=0.0000; smoothness=0.0800; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · visitor topstitch · 602927; shader=Standard; rgba=RGBA(0.6476, 0.4351, 0.4290, 1.0000); metallic=0.0000; smoothness=0.2200; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · visitor trouser stitch · 172532; shader=Standard; rgba=RGBA(0.3350, 0.4182, 0.4808, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · visitor trouser welt · 0b151f; shader=Standard; rgba=RGBA(0.2251, 0.3195, 0.3847, 1.0000); metallic=0.0000; smoothness=0.1100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · warm off white cupsole · a8a394; shader=Standard; rgba=RGBA(0.8323, 0.8210, 0.7858, 1.0000); metallic=0.0000; smoothness=0.1600; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_brow; shader=Standard; rgba=RGBA(0.1804, 0.1451, 0.1294, 1.0000); metallic=0.0000; smoothness=0.2400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_glint; shader=Standard; rgba=RGBA(0.9098, 0.8824, 0.8235, 1.0000); metallic=0.0000; smoothness=0.8500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_gold; shader=Standard; rgba=RGBA(0.7647, 0.6353, 0.4510, 1.0000); metallic=0.0000; smoothness=0.6900; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair; shader=Standard; rgba=RGBA(0.0824, 0.0863, 0.0941, 1.0000); metallic=0.0000; smoothness=0.2200; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair_fibre; shader=Standard; rgba=RGBA(0.1608, 0.1451, 0.1451, 1.0000); metallic=0.0000; smoothness=0.5200; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair_light; shader=Standard; rgba=RGBA(0.1451, 0.1333, 0.1373, 1.0000); metallic=0.0000; smoothness=0.2400; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair_soft; shader=Standard; rgba=RGBA(0.1098, 0.1059, 0.1137, 1.0000); metallic=0.0000; smoothness=0.2700; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_iris; shader=Standard; rgba=RGBA(0.2118, 0.1529, 0.1176, 1.0000); metallic=0.0000; smoothness=0.6400; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_iris_fibre; shader=Standard; rgba=RGBA(0.3137, 0.2314, 0.1569, 1.0000); metallic=0.0000; smoothness=0.6000; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_limbus; shader=Standard; rgba=RGBA(0.0980, 0.0824, 0.0627, 1.0000); metallic=0.0000; smoothness=0.6500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_lip_lower_visitor; shader=Standard; rgba=RGBA(0.8078, 0.6039, 0.5412, 1.0000); metallic=0.0000; smoothness=0.4700; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_lip_upper_visitor; shader=Standard; rgba=RGBA(0.7686, 0.5647, 0.5294, 1.0000); metallic=0.0000; smoothness=0.4000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_pupil; shader=Standard; rgba=RGBA(0.0314, 0.0314, 0.0275, 1.0000); metallic=0.0000; smoothness=0.7900; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_sclera; shader=Standard; rgba=RGBA(0.8353, 0.8000, 0.7529, 1.0000); metallic=0.0000; smoothness=0.7100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_skin_visitor; shader=Standard; rgba=RGBA(0.8118, 0.6235, 0.5333, 1.0000); metallic=0.0000; smoothness=0.4100; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Da sáng ấm; shader=Standard; rgba=RGBA(0.8118, 0.6235, 0.5333, 1.0000); metallic=0.0000; smoothness=0.3900; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải denim xanh; shader=Standard; rgba=RGBA(0.2824, 0.3961, 0.4745, 1.0000); metallic=0.0000; smoothness=0.1300; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải khoác hồng đất; shader=Standard; rgba=RGBA(0.7373, 0.4745, 0.4667, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+PASS: NPC_Lan import
+  NPC_Khoa · Mesh: vertices=76878, bones=21, slots=28, max weight error=1.1921E-07
+NPC_Khoa: exact 21-bone hierarchy; vertices=76878; world bounds=Center: (0.00, 0.89, 0.04), Extents: (0.53, 0.89, 0.16)
+    Material Aurora · brushed nickel · 475254; shader=Standard; rgba=RGBA(0.5657, 0.6012, 0.6097, 1.0000); metallic=0.0000; smoothness=0.6800; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · graphite trim · 060809; shader=Standard; rgba=RGBA(0.1718, 0.1931, 0.2029, 1.0000); metallic=0.0000; smoothness=0.3200; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · marshal cloth panels · 0c1211; shader=Standard; rgba=RGBA(0.2448, 0.2940, 0.2873, 1.0000); metallic=0.0000; smoothness=0.2200; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · marshal shoe leather · 101312; shader=Standard; rgba=RGBA(0.2806, 0.2995, 0.2954, 1.0000); metallic=0.0000; smoothness=0.3800; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · marshal shoe suede · 0b0d0c; shader=Standard; rgba=RGBA(0.2348, 0.2528, 0.2453, 1.0000); metallic=0.0000; smoothness=0.1100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · marshal shoelace · 262b26; shader=Standard; rgba=RGBA(0.4236, 0.4492, 0.4236, 1.0000); metallic=0.0000; smoothness=0.0800; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · marshal topstitch · 0e1211; shader=Standard; rgba=RGBA(0.2568, 0.2941, 0.2889, 1.0000); metallic=0.0000; smoothness=0.2200; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · marshal trouser stitch · 121717; shader=Standard; rgba=RGBA(0.2974, 0.3350, 0.3297, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · marshal trouser welt · 070b0a; shader=Standard; rgba=RGBA(0.1763, 0.2251, 0.2186, 1.0000); metallic=0.0000; smoothness=0.1100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · pit saffron fabric · a88f10; shader=Standard; rgba=RGBA(0.8323, 0.7736, 0.2806, 1.0000); metallic=0.0000; smoothness=0.2100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · rubber outsole · 0a0b0b; shader=Standard; rgba=RGBA(0.2209, 0.2321, 0.2348, 1.0000); metallic=0.0000; smoothness=0.1000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora · silver safety tape · 879991; shader=Standard; rgba=RGBA(0.7548, 0.7977, 0.7797, 1.0000); metallic=0.0000; smoothness=0.6000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_brow; shader=Standard; rgba=RGBA(0.1804, 0.1451, 0.1294, 1.0000); metallic=0.0000; smoothness=0.2400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_glint; shader=Standard; rgba=RGBA(0.9098, 0.8824, 0.8235, 1.0000); metallic=0.0000; smoothness=0.8500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair; shader=Standard; rgba=RGBA(0.0824, 0.0863, 0.0941, 1.0000); metallic=0.0000; smoothness=0.2200; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair_fibre; shader=Standard; rgba=RGBA(0.1608, 0.1451, 0.1451, 1.0000); metallic=0.0000; smoothness=0.5200; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair_grey; shader=Standard; rgba=RGBA(0.3490, 0.3373, 0.3255, 1.0000); metallic=0.0000; smoothness=0.4200; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_hair_soft; shader=Standard; rgba=RGBA(0.1098, 0.1059, 0.1137, 1.0000); metallic=0.0000; smoothness=0.2700; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_iris; shader=Standard; rgba=RGBA(0.2118, 0.1529, 0.1176, 1.0000); metallic=0.0000; smoothness=0.6400; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_iris_fibre; shader=Standard; rgba=RGBA(0.3137, 0.2314, 0.1569, 1.0000); metallic=0.0000; smoothness=0.6000; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_limbus; shader=Standard; rgba=RGBA(0.0980, 0.0824, 0.0627, 1.0000); metallic=0.0000; smoothness=0.6500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_lip_lower_marshal; shader=Standard; rgba=RGBA(0.6196, 0.4235, 0.3451, 1.0000); metallic=0.0000; smoothness=0.4700; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_lip_upper_marshal; shader=Standard; rgba=RGBA(0.5725, 0.3882, 0.3098, 1.0000); metallic=0.0000; smoothness=0.4000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_pupil; shader=Standard; rgba=RGBA(0.0314, 0.0314, 0.0275, 1.0000); metallic=0.0000; smoothness=0.7900; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_sclera; shader=Standard; rgba=RGBA(0.8353, 0.8000, 0.7529, 1.0000); metallic=0.0000; smoothness=0.7100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Aurora Portrait · portrait_skin_marshal; shader=Standard; rgba=RGBA(0.6000, 0.4039, 0.3137, 1.0000); metallic=0.0000; smoothness=0.4100; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Da rám nắng; shader=Standard; rgba=RGBA(0.6000, 0.4039, 0.3137, 1.0000); metallic=0.0000; smoothness=0.3900; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải đồng phục than; shader=Standard; rgba=RGBA(0.2235, 0.2824, 0.2745, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+PASS: NPC_Khoa import
+Capture: FinalVerified-Driver_Minh-Portrait.png; camera=(0.105, 1.592, 1.095); target=(0.000, 1.557, -0.005); fov=26; 1440x1800
+Capture: FinalVerified-Driver_Minh-FullBody.png; camera=(1.400, 1.070, 3.700); target=(0.000, 0.880, 0.000); fov=31; 1440x1800
+Capture: FinalVerified-Driver_Minh-HandDetail.png; camera=(-0.020, 0.919, 0.431); target=(-0.190, 0.859, 0.001); fov=33; 1440x1440
+Capture: FinalVerified-Driver_Minh-ShoeDetail.png; camera=(0.430, 0.310, 0.750); target=(0.000, 0.090, 0.040); fov=35; 1440x1100
+  PASS walking: Driver_Minh; 70 explicit-dt steps, 5 baked poses/skin, motion=34.00 degrees.
+PASS: Driver_Minh walking
+Capture: FinalVerified-Driver_Linh-Portrait.png; camera=(0.105, 1.519, 1.095); target=(0.000, 1.484, -0.005); fov=26; 1440x1800
+Capture: FinalVerified-Driver_Linh-FullBody.png; camera=(1.400, 1.070, 3.700); target=(0.000, 0.880, 0.000); fov=31; 1440x1800
+Capture: FinalVerified-Driver_Linh-HandDetail.png; camera=(-0.005, 0.877, 0.431); target=(-0.175, 0.817, 0.001); fov=33; 1440x1440
+Capture: FinalVerified-Driver_Linh-ShoeDetail.png; camera=(0.430, 0.310, 0.750); target=(0.000, 0.090, 0.040); fov=35; 1440x1100
+  PASS walking: Driver_Linh; 70 explicit-dt steps, 5 baked poses/skin, motion=34.00 degrees.
+PASS: Driver_Linh walking
+Capture: FinalVerified-Driver_Khai-Portrait.png; camera=(0.105, 1.651, 1.095); target=(0.000, 1.616, -0.005); fov=26; 1440x1800
+Capture: FinalVerified-Driver_Khai-FullBody.png; camera=(1.400, 1.070, 3.700); target=(0.000, 0.880, 0.000); fov=31; 1440x1800
+Capture: FinalVerified-Driver_Khai-HandDetail.png; camera=(-0.030, 0.955, 0.431); target=(-0.200, 0.895, 0.001); fov=33; 1440x1440
+Capture: FinalVerified-Driver_Khai-ShoeDetail.png; camera=(0.430, 0.310, 0.750); target=(0.000, 0.090, 0.040); fov=35; 1440x1100
+  PASS walking: Driver_Khai; 70 explicit-dt steps, 5 baked poses/skin, motion=34.00 degrees.
+PASS: Driver_Khai walking
+Capture: FinalVerified-NPC_Duy-Portrait.png; camera=(0.105, 1.592, 1.095); target=(0.000, 1.557, -0.005); fov=26; 1440x1800
+Capture: FinalVerified-NPC_Duy-FullBody.png; camera=(1.400, 1.070, 3.700); target=(0.000, 0.880, 0.000); fov=31; 1440x1800
+Capture: FinalVerified-NPC_Duy-HandDetail.png; camera=(-0.020, 0.919, 0.431); target=(-0.190, 0.859, 0.001); fov=33; 1440x1440
+Capture: FinalVerified-NPC_Duy-ShoeDetail.png; camera=(0.430, 0.310, 0.750); target=(0.000, 0.090, 0.040); fov=35; 1440x1100
+  PASS walking: NPC_Duy; 70 explicit-dt steps, 5 baked poses/skin, motion=34.00 degrees.
+PASS: NPC_Duy walking
+Capture: FinalVerified-NPC_Lan-Portrait.png; camera=(0.105, 1.519, 1.095); target=(0.000, 1.484, -0.005); fov=26; 1440x1800
+Capture: FinalVerified-NPC_Lan-FullBody.png; camera=(1.400, 1.070, 3.700); target=(0.000, 0.880, 0.000); fov=31; 1440x1800
+Capture: FinalVerified-NPC_Lan-HandDetail.png; camera=(-0.005, 0.877, 0.431); target=(-0.175, 0.817, 0.001); fov=33; 1440x1440
+Capture: FinalVerified-NPC_Lan-ShoeDetail.png; camera=(0.430, 0.310, 0.750); target=(0.000, 0.090, 0.040); fov=35; 1440x1100
+  PASS walking: NPC_Lan; 70 explicit-dt steps, 5 baked poses/skin, motion=34.00 degrees.
+PASS: NPC_Lan walking
+Capture: FinalVerified-NPC_Khoa-Portrait.png; camera=(0.105, 1.651, 1.095); target=(0.000, 1.616, -0.005); fov=26; 1440x1800
+Capture: FinalVerified-NPC_Khoa-FullBody.png; camera=(1.400, 1.070, 3.700); target=(0.000, 0.880, 0.000); fov=31; 1440x1800
+Capture: FinalVerified-NPC_Khoa-HandDetail.png; camera=(-0.030, 0.955, 0.431); target=(-0.200, 0.895, 0.001); fov=33; 1440x1440
+Capture: FinalVerified-NPC_Khoa-ShoeDetail.png; camera=(0.430, 0.310, 0.750); target=(0.000, 0.090, 0.040); fov=35; 1440x1100
+  PASS walking: NPC_Khoa; 70 explicit-dt steps, 5 baked poses/skin, motion=34.00 degrees.
+PASS: NPC_Khoa walking
+Capture: FinalVerified-Drivers-Lineup.png; camera=(0.100, 1.120, 5.300); target=(0.000, 0.880, 0.000); fov=31; 2400x1500
+Capture: FinalVerified-NPCs-Lineup.png; camera=(0.100, 1.120, 5.300); target=(0.000, 0.880, 0.000); fov=31; 2400x1500
+Capture: FinalVerified-Drivers-Walking-Lineup.png; camera=(0.100, 1.120, 5.300); target=(0.000, 0.880, 0.000); fov=31; 2400x1500
+Capture: FinalVerified-NPCs-Walking-Lineup.png; camera=(0.100, 1.120, 5.300); target=(0.000, 0.880, 0.000); fov=31; 2400x1500
+Cockpit captures instantiate the production RoadsterCabinDetail (Thrust selection); exterior shell omitted to show the actor.
+Capture: FinalVerified-Driver_Minh-SeatedCockpit.png; camera=(-1.550, 1.250, 1.350); target=(-0.300, 0.860, 0.020); fov=39; 1920x1440
+Capture: FinalVerified-Driver_Minh-SteeringHands.png; camera=(-0.960, 1.120, 0.960); target=(-0.360, 0.870, 0.380); fov=40; 1920x1440
+Capture: FinalVerified-Driver-FirstPerson-HeadHidden.png; camera=(-0.360, 1.005, -0.130); target=(-0.360, 0.765, 2.870); fov=73; 1920x1200
+  PASS cockpit: Driver_Minh; select/reselect, seat anchor, 9 steering/gear + 3 selector-reach poses, head hide/restore and hidden-head swap.
+Capture: FinalVerified-Driver_Linh-SeatedCockpit.png; camera=(-1.550, 1.250, 1.350); target=(-0.300, 0.860, 0.020); fov=39; 1920x1440
+Capture: FinalVerified-Driver_Linh-SteeringHands.png; camera=(-0.960, 1.120, 0.960); target=(-0.360, 0.870, 0.380); fov=40; 1920x1440
+  PASS cockpit: Driver_Linh; select/reselect, seat anchor, 9 steering/gear + 3 selector-reach poses, head hide/restore and hidden-head swap.
+Capture: FinalVerified-Driver_Khai-SeatedCockpit.png; camera=(-1.550, 1.250, 1.350); target=(-0.300, 0.860, 0.020); fov=39; 1920x1440
+Capture: FinalVerified-Driver_Khai-SteeringHands.png; camera=(-0.960, 1.120, 0.960); target=(-0.360, 0.870, 0.380); fov=40; 1920x1440
+  PASS cockpit: Driver_Khai; select/reselect, seat anchor, 9 steering/gear + 3 selector-reach poses, head hide/restore and hidden-head swap.
+PASS: Production roster and seated cockpit
+RESULT: PASS; failures=0

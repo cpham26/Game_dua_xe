@@ -1,0 +1,190 @@
+﻿{
+    "SourceScriptCount":  44,
+    "SourceUnchanged":  true,
+    "FixtureMatchesSource":  true,
+    "SourceDifferences":  [
+
+                          ],
+    "FixtureDifferences":  [
+
+                           ],
+    "ProductionScripts":  [
+                              {
+                                  "Path":  "Assets/02_MaNguon/AmThanh/AuroraAudioSystem.cs",
+                                  "SHA256":  "654B758B0F711B9A3B82963C11D09C2663F2AD1726F28FE0F1FE306A4935EA82"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/DiaHinh/AuroraEnvironmentController.cs",
+                                  "SHA256":  "E549D0FF291AABD75CC96EA62121D02E47AB1441E84A8232AE8CC89D1FC9DEC4"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/DiaHinh/AuroraNavigationMap.cs",
+                                  "SHA256":  "B779B66DDE8EB9A989F3D27C9EE843DE3842696FAA196A1C01F86FA4343CE3E0"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/DiaHinh/Editor/AuroraHarbourAuthoring.cs",
+                                  "SHA256":  "8AA2E0F7E2F83AF377AAD23EF8C0FCF54B308D5F672E152F9ECD5CD4A07B7B05"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/DiaHinh/Editor/AuroraIslandAuthoring.cs",
+                                  "SHA256":  "D4EC9F7DC987AB2641825404CFE8F6FA46E822A2FFF8308E7CF3304F54094846"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/DiaHinh/Editor/AuroraIslandPlan.cs",
+                                  "SHA256":  "B8753BFA5C5870DB379CEAE52A562F2939F4A99FD37B534048EB00789274C1F4"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/DiaHinh/Editor/AuroraIslandRoadMesh.cs",
+                                  "SHA256":  "DCDDB7A4970E4AF7CE07162A29F94F8EAE064FFFA238C78550033CE7DEB5F63B"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/DiaHinh/Editor/AuroraIslandScenicUpgrade.cs",
+                                  "SHA256":  "D86586A17D7A855DC115BAD405027AF2523E16957C14A981D973FC9EBF077508"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/DiaHinh/Editor/AuroraNavigationBake.cs",
+                                  "SHA256":  "A2CE4D71DAC105A3C110CF3458FFE1A59F5A6E3C48D0D2FEB4F84EE347C29AAD"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/DiaHinh/Editor/AuroraSceneryImporter.cs",
+                                  "SHA256":  "EB546C32DAF352CB6D01838524277FBBDAF3066AE89C07AFC2740EC29C7305B4"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/DiaHinh/Editor/AuroraTownTrafficAuthoring.cs",
+                                  "SHA256":  "20B19AE495C8F9622225E221BC03C14130C3EA735A2376CE7575DE3A45F5A910"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/DiaHinh/Editor/AuroraWestDistrictAuthoring.cs",
+                                  "SHA256":  "21F3033955B9BC0748B3E8B31ECB047D5FE948573909EE235A514A068D0D7696"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/GiaoDien/AuroraCarPreview.cs",
+                                  "SHA256":  "9E7ADC15B6E4380DC5341E6E627B9D28D08EDCE80005515EB01CD4B425D12822"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/GiaoDien/AuroraDashboardIcons.cs",
+                                  "SHA256":  "E94A396468344DF2C9B0037CCE8FDBAADF04C49BD066267022BF59CD77ACC99F"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/GiaoDien/AuroraDriverPreview.cs",
+                                  "SHA256":  "67B4F82E4944A4D8ECEEDBAA0C8CF533F8234A5B810499069498C10315C69DB6"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/GiaoDien/AuroraGarageStage.cs",
+                                  "SHA256":  "2CE9205F6B46FBB2131A70B7EEB081E1B6D5C6CBACD85AF2B9F30CF268532707"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/GiaoDien/AuroraGlassBackdrop.cs",
+                                  "SHA256":  "69901E12527F6886E11FC202183AC9063E621B7AB038CC1ECA8E99C2C7C36616"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/GiaoDien/AuroraIslandCamera.cs",
+                                  "SHA256":  "31B937EDDAB91DB6D9ED340E78F03A845F47FE5989D90FDCC6D4828120FCB87E"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/GiaoDien/AuroraLiquidGlass.cs",
+                                  "SHA256":  "585AF6BAE340FF9E22724BE1F5240C28953645C4610835219A96031B1BC13E4D"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/GiaoDien/AuroraNavigationHud.cs",
+                                  "SHA256":  "0772BC84F223D753EE92F99DD007A787A42BCFBCBD3CCB075EE65268B07A680B"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/GiaoDien/AuroraScreenFX.cs",
+                                  "SHA256":  "7B0C813E5667D43BC1E3A9F1CBA6EF1B0C45FD1210D5CD37D749832AAEA39447"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/GiaoDien/AuroraSettingsOverlay.cs",
+                                  "SHA256":  "DD1365B38C09C762F492104CB022FE24CF6EB200592897CEB3E11FC38C639865"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/GiaoDien/RoadsterHUD.cs",
+                                  "SHA256":  "4773D9064345FBB8161366AB3A67FA730C0C7235960055EC521B9790A73C7288"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/NhanVat/AuroraDriverRoster.cs",
+                                  "SHA256":  "B52BA9A97C07006728DDDCC9195BAABD1698E77F199FF7EA5D32B2DF35609B31"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/NhanVat/AuroraTravellerVisuals.cs",
+                                  "SHA256":  "2A99CD06FAD37C35388440F7B137CC2F818B62B7500604D5B1373C76ABDAEBA4"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/NhanVat/RoadsterDriverAvatar.cs",
+                                  "SHA256":  "C72A98392825E1F83150FD23DCD3A100E552E22D28C9AFB8C92F95F38ABDAAEF"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/QuanLy/AuroraGameModeController.cs",
+                                  "SHA256":  "DD5F30916DE4BC04CED5BE5BCAF045F234939215EADC55BFB84E894B36797554"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/QuanLy/AuroraGameSettings.cs",
+                                  "SHA256":  "35FC0C35AABD6BE3E39FEC7689CF3CA5CC5CEC94747B55ED7F1DF7E75F1A9288"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/QuanLy/AuroraHarbourService.cs",
+                                  "SHA256":  "DEA25224CE1574A836426B8FC9718632D47613BE6D7B5F6BC6CAD8FC948B5F9C"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/QuanLy/AuroraRaceSession.cs",
+                                  "SHA256":  "E76882984DA14D7CC46E40A9667D0B4D71FCF3EA17728F1C401A131CD8158715"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/QuanLy/AuroraStreetTraffic.cs",
+                                  "SHA256":  "088B51A7B29415A588040DAF8E0FFA71A3A1D30B3CAD6095C0A499A1216C3990"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/QuanLy/AuroraTrafficAvoidance.cs",
+                                  "SHA256":  "7E18255D4A479359F5F39BFACAE2CFCF829B36FF46954976D4DDBD03B0CF872F"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/QuanLy/AuroraTrafficSignal.cs",
+                                  "SHA256":  "013FDEEEB351E660F58D1913585D83BF0F43CC134E6F7A020815DA5BA6344A19"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/Xe/AuroraPlayerCars.cs",
+                                  "SHA256":  "C1745F13F6830FFF87EDF0C3914DC373C18C7DF479326DC1B7CA08C17EE9F3E4"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/Xe/Editor/RoadsterModelImporter.cs",
+                                  "SHA256":  "1495738C5ACAE332CADDC3F56E11BEE223804D491C98D549946E4937515F5D37"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/Xe/Editor/RoadsterShowroomValidation.cs",
+                                  "SHA256":  "9BEE466CC4B9A172EF107F4CECFD64612E8B9396ADB18A627DAA1ADEB983BDD4"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/Xe/RoadsterActiveAero.cs",
+                                  "SHA256":  "E2DF1F57A4D51BD1AD915943151E40CBDD41AD5974D1B0FC50C832B9B1DF3A28"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/Xe/RoadsterCabinDetail.cs",
+                                  "SHA256":  "745DAFDB4B5EE938C9FD2375DD8318510DFB82B9C0DA434E95F0BFDDD81915E8"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/Xe/RoadsterColorCustomizer.cs",
+                                  "SHA256":  "D425CBA70AE9B2A38B1CA6E55555143F0219E22D71E10C22C8B5C2B43EA5FBB1"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/Xe/RoadsterDoor.cs",
+                                  "SHA256":  "ADFEFD8E535A42D1149429BCF0CF2B3470633DB4F7C20C87769DAA5EC5562129"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/Xe/RoadsterIslandDrive.cs",
+                                  "SHA256":  "6EF5DDC268B7486D03C33EE39CFC6A40E45B496F2FFE89DA45458A8BE4D09D09"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/Xe/RoadsterQuickSetup.cs",
+                                  "SHA256":  "DB2E3E73597C478D0071DF1F20EDD6D094405C2FE04DC29332DFB8FE0DF7419D"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/Xe/RoadsterTireDynamics.cs",
+                                  "SHA256":  "1A4CCEB3D2365CA2F58B0A7F939C66C5187BBB0B63BAF1FB0F4092129EFEE211"
+                              },
+                              {
+                                  "Path":  "Assets/02_MaNguon/Xe/RoadsterWheelVisuals.cs",
+                                  "SHA256":  "040BF5607195C6199642A96539C8101A8A1A6D76AEDB75CE62DAA9B929A11111"
+                              }
+                          ],
+    "HarnessSHA256":  "B8E7E668C965D3F4FE1F10D7D3332D67CE11C257FC125741C792E275F0D86D2C"
+}

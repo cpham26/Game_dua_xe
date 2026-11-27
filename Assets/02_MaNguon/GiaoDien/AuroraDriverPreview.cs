@@ -12,6 +12,7 @@ namespace TeslaRoadster.UI
         private readonly RenderTexture[] portraits;
         private readonly Material plinthMaterial;
         private float nextFrame;
+        private bool disposed;
 
         public AuroraDriverPreview()
         {
@@ -70,11 +71,11 @@ namespace TeslaRoadster.UI
             }
         }
 
-        public Texture GetPortrait(int index) => portraits[index];
+        public Texture GetPortrait(int index) => !disposed && index >= 0 && index < portraits.Length ? portraits[index] : null;
 
         public void Render()
         {
-            if (Time.unscaledTime < nextFrame) return;
+            if (disposed || camera == null || root == null || Time.unscaledTime < nextFrame) return;
             nextFrame = Time.unscaledTime + 1f / 18f;
             for (int i = 0; i < models.Length; i++)
             {
@@ -105,7 +106,10 @@ namespace TeslaRoadster.UI
 
         public void Dispose()
         {
-            root.SetActive(false);
+            if (disposed) return;
+            disposed = true;
+            if (root != null) root.SetActive(false);
+            if (camera != null) camera.targetTexture = null;
             foreach (RenderTexture portrait in portraits)
             {
                 if (portrait == null) continue;

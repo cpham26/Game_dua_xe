@@ -60,22 +60,39 @@ namespace TeslaRoadster.UI
 
         internal AuroraNavigationMap(TextAsset graph)
         {
-            using var reader = new BinaryReader(new MemoryStream(graph.bytes, false));
+            if (graph == null) throw new ArgumentNullException(nameof(graph));
+            byte[] data = graph.bytes;
+            if (data.Length < 12) throw new InvalidDataException("Incomplete Aurora road graph header.");
+            using var reader = new BinaryReader(new MemoryStream(data, false));
             if (reader.ReadInt32() != GraphVersion) throw new InvalidDataException("Unexpected Aurora road graph version.");
-            points = new Vector2[reader.ReadInt32()];
+            int pointCount = reader.ReadInt32();
+            if (pointCount < 2 || pointCount > (data.Length - 12) / 8)
+                throw new InvalidDataException("Invalid Aurora road graph node count.");
+            points = new Vector2[pointCount];
             neighbors = new List<int>[points.Length];
             for (int i = 0; i < points.Length; i++)
             {
                 points[i] = new Vector2(reader.ReadSingle(), reader.ReadSingle());
+                if (!IsFinite(points[i])) throw new InvalidDataException("Invalid Aurora road graph coordinates.");
                 neighbors[i] = new List<int>(3);
             }
 
-            edges = new Edge[reader.ReadInt32()];
+            int edgeCount = reader.ReadInt32();
+            if (edgeCount < 1 || reader.BaseStream.Length - reader.BaseStream.Position != edgeCount * 8L)
+                throw new InvalidDataException("Invalid Aurora road graph edge count.");
+            edges = new Edge[edgeCount];
+            var uniqueEdges = new HashSet<(int a, int b)>();
             for (int i = 0; i < edges.Length; i++)
             {
                 int a = reader.ReadInt32();
                 int b = reader.ReadInt32();
-                edges[i] = new Edge(a, b, Vector2.Distance(points[a], points[b]));
+                if (a < 0 || a >= points.Length || b < 0 || b >= points.Length || a == b ||
+                    !uniqueEdges.Add((Mathf.Min(a, b), Mathf.Max(a, b))))
+                    throw new InvalidDataException("Invalid Aurora road graph edge endpoints.");
+                float length = Vector2.Distance(points[a], points[b]);
+                if (length <= 0f || float.IsInfinity(length))
+                    throw new InvalidDataException("Invalid Aurora road graph edge length.");
+                edges[i] = new Edge(a, b, length);
                 neighbors[a].Add(i);
                 neighbors[b].Add(i);
             }
@@ -98,6 +115,10 @@ namespace TeslaRoadster.UI
         {
             HasDestination = Arrived = false;
             path.Clear();
+            junctions.Clear();
+            Distance = float.PositiveInfinity;
+            TurnDistance = 0f;
+            TurnDirection = 0;
         }
 
         internal void UpdatePosition(Vector2 car, bool immediately = false)
@@ -107,6 +128,7 @@ namespace TeslaRoadster.UI
             path.Clear();
             junctions.Clear();
             TurnDirection = 0;
+            TurnDistance = 0f;
             Distance = float.PositiveInfinity;
             if (!FindRoad(car, 150f, out RoadPosition start)) return;
 
@@ -118,7 +140,8 @@ namespace TeslaRoadster.UI
             float roadDistance = Mathf.Min(direct, viaNodes);
             if (float.IsPositiveInfinity(roadDistance)) return;
 
-            Distance = roadDistance + Vector2.Distance(car, start.Point);
+            float approachDistance = Vector2.Distance(car, start.Point);
+            Distance = roadDistance + approachDistance;
             if (Distance < 23f)
             {
                 Arrived = true;
@@ -135,12 +158,13 @@ namespace TeslaRoadster.UI
                 }
             }
             path.Add(target.Point);
-            FindNextTurn();
+            FindNextTurn(approachDistance);
         }
 
         private bool FindRoad(Vector2 point, float range, out RoadPosition result)
         {
             result = default;
+            if (!IsFinite(point) || float.IsNaN(range) || float.IsInfinity(range) || range < 0f) return false;
             int best = -1;
             float closest = range * range;
             for (int i = 0; i < edges.Length; i++)
@@ -151,13 +175,17 @@ namespace TeslaRoadster.UI
                 float t = Mathf.Clamp01(Vector2.Dot(point - a, delta) / (edge.Length * edge.Length));
                 Vector2 projected = a + delta * t;
                 float squareDistance = (point - projected).sqrMagnitude;
-                if (squareDistance >= closest) continue;
+                if (float.IsNaN(squareDistance) || squareDistance > closest ||
+                    (squareDistance == closest && best >= 0)) continue;
                 closest = squareDistance;
                 best = i;
                 result = new RoadPosition(i, projected, t * edge.Length);
             }
             return best >= 0;
         }
+
+        private static bool IsFinite(Vector2 point) =>
+            !float.IsNaN(point.x) && !float.IsInfinity(point.x) && !float.IsNaN(point.y) && !float.IsInfinity(point.y);
 
         private void FindPathsToDestination()
         {
@@ -189,9 +217,9 @@ namespace TeslaRoadster.UI
             }
         }
 
-        private void FindNextTurn()
+        private void FindNextTurn(float approachDistance)
         {
-            float distance = 0f;
+            float distance = approachDistance;
             int previous = 0;
             foreach (int junction in junctions)
             {

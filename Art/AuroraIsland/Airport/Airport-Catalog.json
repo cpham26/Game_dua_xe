@@ -1,0 +1,962 @@
+{
+  "version": 1,
+  "units": "metres",
+  "blender_up": "Z",
+  "blender_forward": "-Y",
+  "fbx_up": "Y",
+  "fbx_forward": "-Z",
+  "aircraft_length_m": 37.57,
+  "aircraft_wingspan_m": 35.8,
+  "runway_length_m": 2200,
+  "runway_width_m": 45,
+  "original_geometry": true,
+  "assets": {
+    "Runway": {
+      "meshes": 13,
+      "triangles": 14171,
+      "vertices": 8201,
+      "degenerate_faces": 0,
+      "nonfinite": 0,
+      "missing_uv": 0,
+      "invalid_meshes": 0,
+      "materials": [
+        "AA_Asphalt",
+        "AA_GearSteel",
+        "AA_NavGreen",
+        "AA_NavRed",
+        "AA_NavWhite",
+        "AA_Shoulder",
+        "AA_Skid",
+        "AA_WhitePaint"
+      ],
+      "min": [
+        -26.5,
+        -1100.0,
+        -0.305
+      ],
+      "max": [
+        26.5,
+        1100.0,
+        0.29
+      ],
+      "dimensions_m": [
+        53.0,
+        2200.0,
+        0.595
+      ],
+      "file": "Assets/05_DiaHinh/AuroraAirport/Models/AA_Runway.fbx",
+      "sha256": "d727838e0584ae6b96eb26e524b738b7812b0f77f2a2e6c8f4639402f62a6a77",
+      "bytes": 270652,
+      "roundtrip": {
+        "passed": true,
+        "triangles": 14171,
+        "dimensions_m": [
+          53.0,
+          2200.0,
+          0.5954
+        ]
+      }
+    },
+    "Apron": {
+      "meshes": 4,
+      "triangles": 22520,
+      "vertices": 14210,
+      "degenerate_faces": 0,
+      "nonfinite": 0,
+      "missing_uv": 0,
+      "invalid_meshes": 0,
+      "materials": [
+        "AA_Asphalt",
+        "AA_Concrete",
+        "AA_ConcreteAlt",
+        "AA_GearSteel",
+        "AA_RedPaint",
+        "AA_SignBlack",
+        "AA_TaxiBlue",
+        "AA_WhitePaint",
+        "AA_YellowPaint"
+      ],
+      "min": [
+        20.0,
+        -1030.0,
+        -0.11
+      ],
+      "max": [
+        337.98499,
+        1030.0,
+        0.925
+      ],
+      "dimensions_m": [
+        317.985,
+        2060.0,
+        1.035
+      ],
+      "file": "Assets/05_DiaHinh/AuroraAirport/Models/AA_Apron.fbx",
+      "sha256": "fa1a164c977fc3ca64b7684b881a033e1ffefdb7c166a5322e2ae878aea61cb6",
+      "bytes": 356460,
+      "roundtrip": {
+        "passed": true,
+        "triangles": 22520,
+        "dimensions_m": [
+          317.985,
+          2060.0,
+          1.0353
+        ]
+      }
+    },
+    "Terminal": {
+      "meshes": 2,
+      "triangles": 26212,
+      "vertices": 16948,
+      "degenerate_faces": 0,
+      "nonfinite": 0,
+      "missing_uv": 0,
+      "invalid_meshes": 0,
+      "materials": [
+        "AA_Airframe",
+        "AA_Aluminium",
+        "AA_Asphalt",
+        "AA_CockpitGlass",
+        "AA_Concrete",
+        "AA_FacadeGlass",
+        "AA_FrameMetal",
+        "AA_GearSteel",
+        "AA_Navy",
+        "AA_RoofMetal",
+        "AA_Rubber",
+        "AA_Seal",
+        "AA_Teal",
+        "AA_TerminalWall",
+        "AA_WhitePaint"
+      ],
+      "min": [
+        -47.485,
+        -110.0,
+        -0.08
+      ],
+      "max": [
+        54.0,
+        110.0,
+        15.96
+      ],
+      "dimensions_m": [
+        101.485,
+        220.0,
+        16.04
+      ],
+      "file": "Assets/05_DiaHinh/AuroraAirport/Models/AA_Terminal.fbx",
+      "sha256": "0d8d8c14d3b285b02397bc35244328bdff15a7fd8ba14eae390734caa2b2f49e",
+      "bytes": 458396,
+      "roundtrip": {
+        "passed": true,
+        "triangles": 26212,
+        "dimensions_m": [
+          101.485,
+          220.0,
+          16.04
+        ]
+      }
+    },
+    "Tower": {
+      "meshes": 1,
+      "triangles": 1804,
+      "vertices": 1018,
+      "degenerate_faces": 0,
+      "nonfinite": 0,
+      "missing_uv": 0,
+      "invalid_meshes": 0,
+      "materials": [
+        "AA_Airframe",
+        "AA_Concrete",
+        "AA_FacadeGlass",
+        "AA_FrameMetal",
+        "AA_GearSteel",
+        "AA_NavRed",
+        "AA_RoofMetal",
+        "AA_TerminalWall"
+      ],
+      "min": [
+        -8.5,
+        -9.0,
+        0.0
+      ],
+      "max": [
+        8.5,
+        9.0,
+        46.18
+      ],
+      "dimensions_m": [
+        17.0,
+        18.0,
+        46.18
+      ],
+      "file": "Assets/05_DiaHinh/AuroraAirport/Models/AA_Tower.fbx",
+      "sha256": "0d1e7bf83b751d073558ed66d5e96c557eaebfec0b456992795dc71ccae3b378",
+      "bytes": 67548,
+      "roundtrip": {
+        "passed": true,
+        "triangles": 1804,
+        "dimensions_m": [
+          17.0,
+          18.0,
+          46.18
+        ]
+      }
+    },
+    "Hangar": {
+      "meshes": 1,
+      "triangles": 4095,
+      "vertices": 2699,
+      "degenerate_faces": 0,
+      "nonfinite": 0,
+      "missing_uv": 0,
+      "invalid_meshes": 0,
+      "materials": [
+        "AA_Concrete",
+        "AA_FacadeGlass",
+        "AA_FrameMetal",
+        "AA_RoofMetal",
+        "AA_Shoulder",
+        "AA_Teal",
+        "AA_TerminalWall",
+        "AA_WhitePaint"
+      ],
+      "min": [
+        -31.5,
+        -33.0,
+        -0.14
+      ],
+      "max": [
+        31.5,
+        33.0,
+        20.0
+      ],
+      "dimensions_m": [
+        63.0,
+        66.0,
+        20.14
+      ],
+      "file": "Assets/05_DiaHinh/AuroraAirport/Models/AA_Hangar.fbx",
+      "sha256": "292f1b1b90fc93375f7463b75e9024239dfa95aba964dc102d95a41315490faf",
+      "bytes": 106460,
+      "roundtrip": {
+        "passed": true,
+        "triangles": 4095,
+        "dimensions_m": [
+          63.0,
+          66.0,
+          20.14
+        ]
+      }
+    },
+    "Service": {
+      "meshes": 4,
+      "triangles": 19716,
+      "vertices": 12652,
+      "degenerate_faces": 0,
+      "nonfinite": 0,
+      "missing_uv": 0,
+      "invalid_meshes": 0,
+      "materials": [
+        "AA_Airframe",
+        "AA_Aluminium",
+        "AA_CockpitGlass",
+        "AA_Concrete",
+        "AA_FrameMetal",
+        "AA_GearSteel",
+        "AA_NavWhite",
+        "AA_Navy",
+        "AA_Rubber",
+        "AA_Teal"
+      ],
+      "min": [
+        -6.932,
+        -2.53454,
+        0.0
+      ],
+      "max": [
+        15.55,
+        9.7,
+        24.0
+      ],
+      "dimensions_m": [
+        22.482,
+        12.2345,
+        24.0
+      ],
+      "file": "Assets/05_DiaHinh/AuroraAirport/Models/AA_Service.fbx",
+      "sha256": "298bd28b52d520c6d92d31ab40fa7ece3bb8bd899512daa508c10f5ff3355c7b",
+      "bytes": 335884,
+      "roundtrip": {
+        "passed": true,
+        "triangles": 19716,
+        "dimensions_m": [
+          22.482,
+          12.2345,
+          24.0
+        ]
+      }
+    },
+    "Facilities": {
+      "meshes": 4,
+      "triangles": 46717,
+      "vertices": 28375,
+      "degenerate_faces": 0,
+      "nonfinite": 0,
+      "missing_uv": 0,
+      "invalid_meshes": 0,
+      "materials": [
+        "AA_Airframe",
+        "AA_Asphalt",
+        "AA_Concrete",
+        "AA_FacadeGlass",
+        "AA_FrameMetal",
+        "AA_GearSteel",
+        "AA_Grass",
+        "AA_NavWhite",
+        "AA_Navy",
+        "AA_RedPaint",
+        "AA_RoofMetal",
+        "AA_SignBlack",
+        "AA_Teal",
+        "AA_TerminalWall",
+        "AA_WhitePaint",
+        "AA_YellowPaint"
+      ],
+      "min": [
+        -96.06,
+        -1170.06006,
+        -0.13
+      ],
+      "max": [
+        612.0,
+        1170.06006,
+        11.05
+      ],
+      "dimensions_m": [
+        708.06,
+        2340.1201,
+        11.18
+      ],
+      "file": "Assets/05_DiaHinh/AuroraAirport/Models/AA_Facilities.fbx",
+      "sha256": "017e124b72f551c3296d53bfbddb6717a0fffea1be25e2cbd3060aea49f9a920",
+      "bytes": 677500,
+      "roundtrip": {
+        "passed": true,
+        "triangles": 46717,
+        "dimensions_m": [
+          708.06,
+          2340.1201,
+          11.18
+        ]
+      }
+    },
+    "Airliner": {
+      "meshes": 9,
+      "triangles": 125208,
+      "vertices": 94648,
+      "degenerate_faces": 0,
+      "nonfinite": 0,
+      "missing_uv": 0,
+      "invalid_meshes": 0,
+      "materials": [
+        "AA_Airframe",
+        "AA_Aluminium",
+        "AA_CabinGlass",
+        "AA_CockpitGlass",
+        "AA_Exhaust",
+        "AA_Fan",
+        "AA_GearSteel",
+        "AA_GlassHighlight",
+        "AA_Gold",
+        "AA_Intake",
+        "AA_NavGreen",
+        "AA_NavRed",
+        "AA_NavWhite",
+        "AA_Navy",
+        "AA_PanelSeam",
+        "AA_Red",
+        "AA_Rubber",
+        "AA_Seal",
+        "AA_Teal",
+        "AA_WindowRim",
+        "AA_Wing"
+      ],
+      "min": [
+        -17.955,
+        -18.785,
+        -0.0072
+      ],
+      "max": [
+        17.955,
+        18.785,
+        11.76
+      ],
+      "dimensions_m": [
+        35.91,
+        37.57,
+        11.7672
+      ],
+      "file": "Assets/05_DiaHinh/AuroraAirport/Models/AA_Airliner.fbx",
+      "sha256": "24d404157b2a840e7afb1b44d2836f08a596e5e975e40402bcddfca1aa0c3d53",
+      "bytes": 2968444,
+      "roundtrip": {
+        "passed": true,
+        "triangles": 125208,
+        "dimensions_m": [
+          35.91,
+          37.57,
+          11.7672
+        ]
+      },
+      "lods": [
+        {
+          "meshes": 3,
+          "triangles": 67110,
+          "vertices": 50062,
+          "degenerate_faces": 0,
+          "nonfinite": 0,
+          "missing_uv": 0,
+          "invalid_meshes": 0,
+          "materials": [
+            "AA_Airframe",
+            "AA_Aluminium",
+            "AA_CabinGlass",
+            "AA_CockpitGlass",
+            "AA_Exhaust",
+            "AA_Fan",
+            "AA_GearSteel",
+            "AA_GlassHighlight",
+            "AA_Gold",
+            "AA_Intake",
+            "AA_NavGreen",
+            "AA_NavRed",
+            "AA_NavWhite",
+            "AA_Navy",
+            "AA_PanelSeam",
+            "AA_Red",
+            "AA_Rubber",
+            "AA_Seal",
+            "AA_Teal",
+            "AA_WindowRim",
+            "AA_Wing"
+          ],
+          "min": [
+            -17.955,
+            -18.785,
+            -0.0072
+          ],
+          "max": [
+            17.955,
+            18.785,
+            11.76
+          ],
+          "dimensions_m": [
+            35.91,
+            37.57,
+            11.7672
+          ],
+          "level": 0,
+          "single_sided_surface_checks": {
+            "outward_glazing_faces": 488,
+            "forward_fan_faces": 240,
+            "passed": true
+          }
+        },
+        {
+          "meshes": 3,
+          "triangles": 41070,
+          "vertices": 31934,
+          "degenerate_faces": 0,
+          "nonfinite": 0,
+          "missing_uv": 0,
+          "invalid_meshes": 0,
+          "materials": [
+            "AA_Airframe",
+            "AA_Aluminium",
+            "AA_CabinGlass",
+            "AA_CockpitGlass",
+            "AA_Exhaust",
+            "AA_Fan",
+            "AA_GearSteel",
+            "AA_Gold",
+            "AA_Intake",
+            "AA_NavGreen",
+            "AA_NavRed",
+            "AA_NavWhite",
+            "AA_Navy",
+            "AA_PanelSeam",
+            "AA_Red",
+            "AA_Rubber",
+            "AA_Seal",
+            "AA_Teal",
+            "AA_WindowRim",
+            "AA_Wing"
+          ],
+          "min": [
+            -17.955,
+            -18.785,
+            0.0
+          ],
+          "max": [
+            17.955,
+            18.785,
+            11.76
+          ],
+          "dimensions_m": [
+            35.91,
+            37.57,
+            11.76
+          ],
+          "level": 1,
+          "single_sided_surface_checks": {
+            "outward_glazing_faces": 488,
+            "forward_fan_faces": 240,
+            "passed": true
+          }
+        },
+        {
+          "meshes": 3,
+          "triangles": 17028,
+          "vertices": 12652,
+          "degenerate_faces": 0,
+          "nonfinite": 0,
+          "missing_uv": 0,
+          "invalid_meshes": 0,
+          "materials": [
+            "AA_Airframe",
+            "AA_Aluminium",
+            "AA_CabinGlass",
+            "AA_CockpitGlass",
+            "AA_Exhaust",
+            "AA_Fan",
+            "AA_GearSteel",
+            "AA_Gold",
+            "AA_Intake",
+            "AA_NavGreen",
+            "AA_NavRed",
+            "AA_NavWhite",
+            "AA_Navy",
+            "AA_Red",
+            "AA_Rubber",
+            "AA_Seal",
+            "AA_Teal",
+            "AA_WindowRim",
+            "AA_Wing"
+          ],
+          "min": [
+            -17.955,
+            -18.785,
+            0.0
+          ],
+          "max": [
+            17.955,
+            18.785,
+            11.76
+          ],
+          "dimensions_m": [
+            35.91,
+            37.57,
+            11.76
+          ],
+          "level": 2,
+          "single_sided_surface_checks": {
+            "outward_glazing_faces": 164,
+            "forward_fan_faces": 120,
+            "passed": true
+          }
+        }
+      ]
+    }
+  },
+  "materials": [
+    {
+      "name": "AA_Airframe",
+      "color": "EDF2F3",
+      "roughness": 0.27,
+      "metallic": 0.18,
+      "emission": 0,
+      "texture": "Airframe"
+    },
+    {
+      "name": "AA_Wing",
+      "color": "B8C3CA",
+      "roughness": 0.4,
+      "metallic": 0.32,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_Teal",
+      "color": "087C82",
+      "roughness": 0.28,
+      "metallic": 0.22,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_Navy",
+      "color": "142D43",
+      "roughness": 0.33,
+      "metallic": 0.2,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_Gold",
+      "color": "D6AE59",
+      "roughness": 0.34,
+      "metallic": 0.55,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_Aluminium",
+      "color": "B9C6D0",
+      "roughness": 0.23,
+      "metallic": 0.82,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_GearSteel",
+      "color": "85959F",
+      "roughness": 0.28,
+      "metallic": 0.75,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_FrameMetal",
+      "color": "647985",
+      "roughness": 0.41,
+      "metallic": 0.62,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_RoofMetal",
+      "color": "B8C9CB",
+      "roughness": 0.52,
+      "metallic": 0.42,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_Rubber",
+      "color": "25292D",
+      "roughness": 0.86,
+      "metallic": 0,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_Seal",
+      "color": "111B23",
+      "roughness": 0.61,
+      "metallic": 0,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_PanelSeam",
+      "color": "7C8B94",
+      "roughness": 0.55,
+      "metallic": 0.1,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_WindowRim",
+      "color": "8799A3",
+      "roughness": 0.32,
+      "metallic": 0.58,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_CabinGlass",
+      "color": "183749",
+      "roughness": 0.13,
+      "metallic": 0.42,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_CockpitGlass",
+      "color": "142A39",
+      "roughness": 0.12,
+      "metallic": 0.48,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_GlassHighlight",
+      "color": "365566",
+      "roughness": 0.18,
+      "metallic": 0.4,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_FacadeGlass",
+      "color": "597E91",
+      "roughness": 0.16,
+      "metallic": 0.45,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_Intake",
+      "color": "52606A",
+      "roughness": 0.4,
+      "metallic": 0.68,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_Fan",
+      "color": "343E46",
+      "roughness": 0.4,
+      "metallic": 0.55,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_Exhaust",
+      "color": "5F6364",
+      "roughness": 0.48,
+      "metallic": 0.73,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_Asphalt",
+      "color": "42484A",
+      "roughness": 0.91,
+      "metallic": 0,
+      "emission": 0,
+      "texture": "Asphalt"
+    },
+    {
+      "name": "AA_Shoulder",
+      "color": "656969",
+      "roughness": 0.95,
+      "metallic": 0,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_Concrete",
+      "color": "A8ABA7",
+      "roughness": 0.88,
+      "metallic": 0,
+      "emission": 0,
+      "texture": "Concrete"
+    },
+    {
+      "name": "AA_ConcreteAlt",
+      "color": "9B9F9D",
+      "roughness": 0.91,
+      "metallic": 0,
+      "emission": 0,
+      "texture": "Concrete"
+    },
+    {
+      "name": "AA_TerminalWall",
+      "color": "C9CECC",
+      "roughness": 0.8,
+      "metallic": 0.03,
+      "emission": 0,
+      "texture": "TerminalWall"
+    },
+    {
+      "name": "AA_WhitePaint",
+      "color": "E1E5DD",
+      "roughness": 0.72,
+      "metallic": 0,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_YellowPaint",
+      "color": "EDBD34",
+      "roughness": 0.76,
+      "metallic": 0,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_RedPaint",
+      "color": "BC4C40",
+      "roughness": 0.72,
+      "metallic": 0,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_Red",
+      "color": "C94335",
+      "roughness": 0.44,
+      "metallic": 0.05,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_Skid",
+      "color": "33383B",
+      "roughness": 0.97,
+      "metallic": 0,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_SignBlack",
+      "color": "231D1C",
+      "roughness": 0.65,
+      "metallic": 0,
+      "emission": 0,
+      "texture": ""
+    },
+    {
+      "name": "AA_Grass",
+      "color": "687253",
+      "roughness": 0.98,
+      "metallic": 0,
+      "emission": 0,
+      "texture": "Grass"
+    },
+    {
+      "name": "AA_NavRed",
+      "color": "FF3E27",
+      "roughness": 0.25,
+      "metallic": 0.1,
+      "emission": 3,
+      "texture": ""
+    },
+    {
+      "name": "AA_NavGreen",
+      "color": "3DF199",
+      "roughness": 0.25,
+      "metallic": 0.1,
+      "emission": 3,
+      "texture": ""
+    },
+    {
+      "name": "AA_NavWhite",
+      "color": "FFF2D5",
+      "roughness": 0.25,
+      "metallic": 0.1,
+      "emission": 3,
+      "texture": ""
+    },
+    {
+      "name": "AA_TaxiBlue",
+      "color": "337EFF",
+      "roughness": 0.25,
+      "metallic": 0.1,
+      "emission": 4,
+      "texture": ""
+    }
+  ],
+  "placements": [
+    {
+      "asset": "Runway",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "yaw": 0
+    },
+    {
+      "asset": "Apron",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "yaw": 0
+    },
+    {
+      "asset": "Terminal",
+      "position": [
+        350,
+        0,
+        0
+      ],
+      "yaw": 0
+    },
+    {
+      "asset": "Tower",
+      "position": [
+        395,
+        140,
+        0
+      ],
+      "yaw": 0
+    },
+    {
+      "asset": "Hangar",
+      "position": [
+        264,
+        246,
+        0
+      ],
+      "yaw": 0
+    },
+    {
+      "asset": "Service",
+      "position": [
+        323,
+        -105,
+        0
+      ],
+      "yaw": 0
+    },
+    {
+      "asset": "Facilities",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "yaw": 0
+    }
+  ],
+  "parked_aircraft": [
+    {
+      "position": [
+        290,
+        -22.3,
+        0
+      ],
+      "yaw": 90
+    },
+    {
+      "position": [
+        290,
+        25.7,
+        0
+      ],
+      "yaw": 90
+    },
+    {
+      "position": [
+        290,
+        73.7,
+        0
+      ],
+      "yaw": 90
+    }
+  ],
+  "references": [
+    "https://www.aircraft.airbus.com/en/aircraft/a320-family/a320neo",
+    "https://www.faa.gov/air_traffic/publications/aim_html/chap2_section_3.html"
+  ],
+  "limitations": [
+    "Original A320-class exterior, not an engineering replica or flight-simulator cockpit.",
+    "Unity places the airport into its island scene using the metre-scale kit and purpose-built access road.",
+    "Preview landscape is not included in FBX exports."
+  ]
+}

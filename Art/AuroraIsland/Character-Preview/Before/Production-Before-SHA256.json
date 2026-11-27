@@ -1,0 +1,50 @@
+[
+    {
+        "path":  "Assets\\04_NhanVat\\NPC_Duy.fbx",
+        "sha256":  "E609071E1FAF89AB4B8C423B05107B9ED145602AAC4D8FFA7DA641E8346C357E"
+    },
+    {
+        "path":  "Assets\\04_NhanVat\\NPC_Khoa.fbx",
+        "sha256":  "0D51F86689488A3F2E5ABFF23090A9B05646AFAEA4AE1EACC6F5C64D18A96DE6"
+    },
+    {
+        "path":  "Assets\\04_NhanVat\\NPC_Lan.fbx",
+        "sha256":  "E3BD2069F87EDAF43DF7ABD0F43D1032B5FDE0029BBCA724E1263A26DB3356C9"
+    },
+    {
+        "path":  "Assets\\04_NhanVat\\Resources\\AuroraDrivers\\Driver_Khai.fbx",
+        "sha256":  "34FFC47607E6AAE02BC64810E23652BFBD00105D2AB4AD67F8F6D235D80DA7B3"
+    },
+    {
+        "path":  "Assets\\04_NhanVat\\Resources\\AuroraDrivers\\Driver_Linh.fbx",
+        "sha256":  "F3A4E2FE3DB99FB3A9E95EF0C8BD6E084DDCB5B2B0EA42767C39F3F2559E95AE"
+    },
+    {
+        "path":  "Assets\\04_NhanVat\\Resources\\AuroraDrivers\\Driver_Minh.fbx",
+        "sha256":  "54C4358FC607615C0A45C992C9B2270AC4633EC316651E22F55E96EFEB258EC3"
+    },
+    {
+        "path":  "Assets\\04_NhanVat\\NPC_Duy.fbx.meta",
+        "sha256":  "1519D414A34568FFD98C14D2885EC7912497F45E28F83B4D450FFCA58B782AF3"
+    },
+    {
+        "path":  "Assets\\04_NhanVat\\NPC_Khoa.fbx.meta",
+        "sha256":  "284066BD6614518F1C2EA92F1905F59F9C025B68B0DD3A0C5EAB47CE3C2395DF"
+    },
+    {
+        "path":  "Assets\\04_NhanVat\\NPC_Lan.fbx.meta",
+        "sha256":  "53056CD99D59107DDE08BB6AAA815AC29310A25D0D410C6D70A641C8822F1DF3"
+    },
+    {
+        "path":  "Assets\\04_NhanVat\\Resources\\AuroraDrivers\\Driver_Khai.fbx.meta",
+        "sha256":  "69650041F0EF0A3115D8B61A11E12CEEE8B0828A636E1D9794DA4D1B0D1DD841"
+    },
+    {
+        "path":  "Assets\\04_NhanVat\\Resources\\AuroraDrivers\\Driver_Linh.fbx.meta",
+        "sha256":  "36BE86DB0E2EF50509153534E253F460CECEF4B2A4B1AE8B0D3EAE38E832451E"
+    },
+    {
+        "path":  "Assets\\04_NhanVat\\Resources\\AuroraDrivers\\Driver_Minh.fbx.meta",
+        "sha256":  "146E4914E20E44579D22239EB0773901E620FB41084FB4DC8D5122FFC72AD2C2"
+    }
+]

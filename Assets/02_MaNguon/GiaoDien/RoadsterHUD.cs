@@ -62,6 +62,7 @@ namespace TeslaRoadster.UI
         private float targetPitch = DefaultPitch;
         private float targetDistance = DefaultDistance;
         private bool isOrbitDragging;
+        private int capturedOrbitControl;
         private float autoOrbitPauseTimer;
 
         private bool showLaunchScreen;
@@ -202,6 +203,9 @@ namespace TeslaRoadster.UI
             showLaunchScreen = !hasEnteredHub;
 
             AuroraSettingsOverlay.Ensure();
+            // Keep the showroom/gara path audible as well as the island path. The
+            // audio service is runtime-only and does not add a persistent scene root.
+            AuroraAudioSystem.Ensure();
             EnsureSoftWashTexture();
 
             stage = AuroraGarageStage.Ensure(appearance);
@@ -252,6 +256,11 @@ namespace TeslaRoadster.UI
 
             stage.SetFramingOffset(ComputeDesiredFramingOffset());
             stage.SetOrbit(yaw, pitch, distance);
+        }
+
+        private void OnDisable()
+        {
+            ReleaseOrbitControl();
         }
 
         private void OnDestroy()
@@ -996,16 +1005,16 @@ namespace TeslaRoadster.UI
             if (input == null) return;
 
             int orbitControl = GUIUtility.GetControlID(FocusType.Passive);
-            if (blockedByModal)
+            if (blockedByModal || (input.type == EventType.Repaint && !Input.GetMouseButton(0)))
             {
-                if (GUIUtility.hotControl == orbitControl) GUIUtility.hotControl = 0;
-                isOrbitDragging = false;
-                return;
+                ReleaseOrbitControl();
+                if (blockedByModal) return;
             }
 
             switch (input.GetTypeForControl(orbitControl))
             {
-                case EventType.MouseDown when input.button == 0 && !IsPointerOverUi(input.mousePosition):
+                case EventType.MouseDown when input.button == 0 && !IsPointerOverUi(input.mousePosition) && GUIUtility.hotControl == 0:
+                    capturedOrbitControl = orbitControl;
                     GUIUtility.hotControl = orbitControl;
                     isOrbitDragging = true;
                     autoOrbitPauseTimer = AutoOrbitResumeDelay;
@@ -1017,9 +1026,8 @@ namespace TeslaRoadster.UI
                     autoOrbitPauseTimer = AutoOrbitResumeDelay;
                     input.Use();
                     break;
-                case EventType.MouseUp when GUIUtility.hotControl == orbitControl:
-                    GUIUtility.hotControl = 0;
-                    isOrbitDragging = false;
+                case EventType.MouseUp when input.button == 0 && GUIUtility.hotControl == orbitControl:
+                    ReleaseOrbitControl();
                     autoOrbitPauseTimer = AutoOrbitResumeDelay;
                     input.Use();
                     break;
@@ -1029,6 +1037,13 @@ namespace TeslaRoadster.UI
                     input.Use();
                     break;
             }
+        }
+
+        private void ReleaseOrbitControl()
+        {
+            if (capturedOrbitControl != 0 && GUIUtility.hotControl == capturedOrbitControl) GUIUtility.hotControl = 0;
+            capturedOrbitControl = 0;
+            isOrbitDragging = false;
         }
 
         private void EnsureSoftWashTexture()

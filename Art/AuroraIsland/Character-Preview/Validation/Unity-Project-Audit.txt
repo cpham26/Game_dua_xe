@@ -1,0 +1,46 @@
+﻿Unity project health audit (read-only)
+Project: C:\Users\chinh\Downloads\Game_dua_xe
+Unity version
+  6000.6.5f1
+C# source: 44 files under Assets/02_MaNguon
+  AmThanh: 1
+  DiaHinh: 11
+  GiaoDien: 11
+  NhanVat: 3
+  QuanLy: 7
+  Xe: 11
+Largest C# source files (top 5 by size)
+  Assets\02_MaNguon\DiaHinh\Editor\AuroraIslandAuthoring.cs - 213.73 KiB
+  Assets\02_MaNguon\DiaHinh\Editor\AuroraIslandRoadMesh.cs - 126.03 KiB
+  Assets\02_MaNguon\Xe\RoadsterColorCustomizer.cs - 92.68 KiB
+  Assets\02_MaNguon\QuanLy\AuroraGameModeController.cs - 80.37 KiB
+  Assets\02_MaNguon\DiaHinh\AuroraEnvironmentController.cs - 78.73 KiB
+Assets metadata
+  Missing .meta files: 0
+  Duplicate GUID groups (Assets .meta only): 0
+Local Markdown links
+  Markdown files checked: 7
+  Broken local links: 0
+Ignored generated-cache presence/size (top-level files only; no recursive Library size scan)
+  Library: present; direct files=29; direct-file size=80.30 MiB; child entries=49
+  Temp: present; direct files=6; direct-file size=310 bytes; child entries=10
+  Logs: present; direct files=37; direct-file size=1.02 MiB; child entries=37
+  Obj: absent
+  Build: absent
+  Builds: absent
+  UserSettings: present; direct files=5; direct-file size=4.16 KiB; child entries=12
+  MemoryCaptures: absent
+  ProfilerCaptures: absent
+  Recordings: absent
+  Backups: absent
+  .vs: absent
+  .graphics-validation: absent
+  graphics-validation: absent
+  Tests\UnityValidation: absent
+Saved documentation artifacts
+  Validation report snapshots: 0
+  Preview captures: 0
+Repeated model filenames (informational only)
+  Repeated basenames: 0 (informational; does not affect exit status)
+Exit status
+  PASS: no exit-gating findings. Repeated model names are informational.

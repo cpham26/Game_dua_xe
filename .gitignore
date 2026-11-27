@@ -36,6 +36,10 @@
 Thumbs.db
 Desktop.ini
 
+# Generated Blender Python cache and Unity airport preview log
+/Tools/Blender/__pycache__/
+/Art/AuroraIsland/Airport/Unity-Preview/Unity-Airport.log
+
 # Isolated graphics/Unity verification projects generated locally; documentation snapshots stay tracked
 /.graphics-validation/
 /graphics-validation/

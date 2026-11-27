@@ -17,11 +17,13 @@ Mở **Tùy biến xe** ở sảnh để chỉnh Roadster Apex, Roadster Thrust,
 3. **Đua đường phố** — Một vòng gồm bốn phố ở Phố ven vịnh với 3 đối thủ. Giao thông thường tạm dừng trong chế độ này.
 4. **Khám phá thành phố** — Tự do lái khắp Đảo Aurora và đặt đích trên bản đồ GPS 2D.
 
-Mỗi cuộc đua có đếm ngược, điểm kiểm soát trên đường và minimap, thứ hạng trực tiếp và kỷ lục thời gian. Bấm **R** để đua lại.
+GPS theo dõi tiến độ dọc tuyến và hiển thị hướng đi, quãng đường còn lại và cờ đích trên bản đồ. Khi về đích, bảng kết quả hiện toàn bộ tay đua và cập nhật thời gian khi từng xe cán đích. Bấm **R** để dựng xe trong chặng. Xe rời đường đua được đưa về đoạn đường hợp lệ gần nhất. Nút **Đua lại** ở bảng kết quả bắt đầu lượt mới.
 
 ## Chọn tay đua
 
 Sau khi chọn chế độ, chọn **Minh**, **Linh** hoặc **Khải** trên thẻ có mô hình 3D. Game nhớ tay đua dùng lần gần nhất. Trong xe, hai tay theo vô lăng, chân phải chuyển giữa ga và phanh, và tay phải gạt cần số khi xe đổi giữa P, D và R. Bấm **C** để đổi góc nhìn và xem tay đua từ trong cabin.
+
+Bộ ngoại hình mới gồm ba tay đua và ba cư dân Duy, Lan, Khoa, với khuôn mặt, tóc, trang phục, bàn tay và giày được dựng lại. [Ảnh đối chiếu trước/sau từ Unity](Art/AuroraIsland/Character-Preview/Drivers-Portrait-BeforeAfter.png) · [Ảnh toàn thân](Art/AuroraIsland/Character-Preview/FullBody-BeforeAfter.png) · [Báo cáo kiểm tra nhân vật](Tools/Character-Completion-Report.md).
 
 ## Điều khiển, Góc nhìn, Đèn xe, Xi nhan, Phanh ABS & Nitro
 
@@ -31,18 +33,33 @@ Sau khi chọn chế độ, chọn **Minh**, **Linh** hoặc **Khải** trên th
 - **Shift (giữ)**: Kích hoạt **Nitro Boost** kèm hiệu ứng lửa ống xả, tăng góc nhìn FOV và rung ở tốc độ cao. Thanh năng lượng tự hồi nằm cạnh biểu tượng tia sét trên cụm đồng hồ.
 - **Q / E**: Bật/tắt **Xi nhan trái / phải** với đèn LED hổ phách 3D ở 4 góc xe, phản chiếu ánh sáng trên mặt đường, mũi tên nháy trên cụm đồng hồ tốc độ và tự động tắt sau khi hoàn tất khúc cua.
 - **Z**: Bật/tắt đèn cảnh báo khẩn cấp. Cả bốn góc xe và biểu tượng tam giác trên cụm đồng hồ nháy đồng bộ.
+- **H**: Bấm còi xe khi đang lái.
 - **C**: Chuyển **3 góc nhìn camera**:
   1. **Trong xe** (`Cockpit`): Góc nhìn thứ nhất từ vị trí mắt tài xế 3D với kính lái trong suốt, nhìn rõ đôi tay cầm vô lăng xoay thực tế và cụm đồng hồ sống động; kéo chuột để xoay đầu quan sát trong cabin, nhấp đúp để nhìn thẳng.
   2. **Trước đầu xe** (`Front`): Góc nhìn mũi xe thông thoáng sát mặt đường, cảm giác tốc độ & Nitro mạnh mẽ.
   3. **Phía sau xe** (`Rear` — mặc định): Góc nhìn bám đuôi tiêu chuẩn; kéo chuột trái để xoay 360° quanh xe, nhấp đúp để đặt lại.
 - **L**: Bật/tắt **Đèn pha thực tế** (chiếu sáng mặt đường bằng hệ thống SpotLight xenon tầm xa, đèn hậu/phanh đỏ, đèn lùi trắng và tự động bật cùng **hệ thống đèn đường phố & đèn pha sân vận động** khi hoàng hôn, ban đêm, sương mù hoặc mưa bão).
-- **R**: Đặt lại xe theo chế độ đang chơi · **M**: Mở/đóng bản đồ toàn đảo · **Esc**: Đóng bảng chọn chế độ / bản đồ hoặc mở Cài đặt · **F3**: Bật/tắt bộ đếm FPS.
+- **R**: Dựng lại xe · **M**: Mở/đóng bản đồ · **Esc**: Đóng bảng chọn chế độ / bản đồ hoặc mở Cài đặt · **F3**: Bật/tắt bộ đếm FPS.
 
 Minimap 2D nằm ở góc dưới trái. Bấm **M** hoặc nhấp minimap khi đang lái để mở bản đồ toàn đảo và tạm dừng xe. Trong chế độ **Khám phá**, nhấp vào đường hoặc địa danh (như **Sân vận động Tây Vịnh**) để đặt tuyến dẫn đường hổ phách bám sát mạng đường của đảo; chọn **Hủy tuyến** để xóa đích.
 
 Bấm **Esc** khi đang lái để mở **Cài đặt**, tạm dừng cuộc đua và làm mờ khung cảnh phía sau. Chọn **Về sảnh** để rời chế độ đang chơi, hoặc chọn **Hoàn tất** để chơi tiếp.
 
+## Âm thanh
+
+Mỗi mẫu xe có tiếng động cơ riêng, đổi cao độ và âm lượng theo ga và tốc độ. Nitro có ba âm riêng cho lúc bật, giữ và nhả. Game có nhạc nền điện tử 120 BPM, âm báo đếm ngược, xuất phát, các mốc tiến độ và về đích, cùng hiệu ứng giao diện, xi nhan, còi, va chạm và tiếp đất. Lớp âm môi trường gồm tiếng sóng nhẹ, gió, mưa và sấm. Trong **Cài đặt → Âm thanh**, chỉnh và lưu riêng âm lượng tổng, nhạc, hiệu ứng, động cơ và môi trường. Âm thanh trong cảnh tạm dừng cùng game. Âm giao diện vẫn phát khi mở bảng Cài đặt.
+
+[Báo cáo bàn giao và kết quả kiểm tra âm thanh](Tools/Audio-Completion-Report.md) ghi lại trạng thái công việc, cách kiểm tra lại và giới hạn nghiệm thu.
+
 Xem thêm [công cụ kiểm tra xe](Tools/README.md).
+
+[Báo cáo kiểm tra map, gameplay, xe và giao diện](Tools/Audit-Completion-Report.md) ghi các bản sửa, kết quả Unity và cách chạy lại.
+
+## Sân bay Aurora
+
+Sân bay nằm ở đồng bằng phía đông nam đảo, có đường băng 2.200 × 45 m và đường vào dài khoảng 2,1 km nối với vành đai ven biển. Trong **Khám phá**, mở bản đồ bằng **M** và chọn **Sân bay Aurora** để lấy đường tới nhà ga. Bản đồ hiển thị riêng khu đường băng và tuyến xe tới nhà ga.
+
+[Nguồn Blender và ảnh chụp trong bản đồ](Art/AuroraIsland/Airport/README.md)
 
 ## Thế giới Đảo Aurora
 

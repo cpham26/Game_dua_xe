@@ -19,6 +19,8 @@ namespace TeslaRoadster.Vehicle
         private RoadsterCabinDetail detail;
         private Transform model, head;
         private SkinnedMeshRenderer headSkin;
+        private SkinnedMeshRenderer bodySkin;
+        private int leftGripShape = -1, rightGripShape = -1;
         private Limb leftArm, rightArm, leftLeg, rightLeg;
         private Quaternion headRest;
         private int activeDriver = -1;
@@ -138,6 +140,9 @@ namespace TeslaRoadster.Vehicle
             model = candidate;
             head = candidateHead;
             headSkin = candidateHeadSkin;
+            bodySkin = Array.Find(skins, skin => skin.name == asset.name + "_Body");
+            leftGripShape = FindGripShape(bodySkin, swap ? "RightGrip" : "LeftGrip");
+            rightGripShape = FindGripShape(bodySkin, swap ? "LeftGrip" : "RightGrip");
             headRest = head.localRotation;
             headSkin.enabled = !firstPerson;
             activeDriver = index;
@@ -152,6 +157,14 @@ namespace TeslaRoadster.Vehicle
         {
             this.firstPerson = firstPerson;
             if (headSkin != null) headSkin.enabled = !firstPerson;
+        }
+
+        private static int FindGripShape(SkinnedMeshRenderer skin, string suffix)
+        {
+            if (skin == null || skin.sharedMesh == null) return -1;
+            for (int i = 0; i < skin.sharedMesh.blendShapeCount; i++)
+                if (skin.sharedMesh.GetBlendShapeName(i).EndsWith(suffix, StringComparison.Ordinal)) return i;
+            return -1;
         }
 
         public void UpdatePose(float steer, float speedKmh, float throttle, bool braking, string gear)
@@ -192,6 +205,11 @@ namespace TeslaRoadster.Vehicle
             leftArm.Solve(left, -transform.up - transform.right * .55f, yoke.forward, yoke.up);
             rightArm.Solve(Vector3.Lerp(right, shift, reach), -transform.up + transform.right * .5f,
                 Vector3.Slerp(yoke.forward, transform.forward, reach), Vector3.Slerp(yoke.up, transform.up, reach));
+            if (bodySkin != null)
+            {
+                if (leftGripShape >= 0) bodySkin.SetBlendShapeWeight(leftGripShape, 100f);
+                if (rightGripShape >= 0) bodySkin.SetBlendShapeWeight(rightGripShape, Mathf.Lerp(100f, 45f, reach));
+            }
         }
     }
 }

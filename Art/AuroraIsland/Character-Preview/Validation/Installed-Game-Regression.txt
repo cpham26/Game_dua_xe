@@ -1,0 +1,306 @@
+PlayerPrefs identity: AuroraRegressionFixture/AuroraAudioRegressionFixture-5d2d64d5c7614919b2ef4da4047b0e90
+Boot: opened MainScene and waiting for its normal transfer into AuroraIsland.
+PASS: Wait: MainScene -> AuroraIsland boot and player attachment
+PASS: Entry scene finishes in AuroraIsland
+PASS: Island camera/runtime bootstrap exists
+PASS: Game-mode controller exists
+PASS: Player vehicle attaches to island camera
+PASS: Player HUD attaches to island vehicle
+PASS: Audio system initialized generated clips
+PASS: Exactly one active AudioListener
+PASS: Synthesized clip bank has expected breadth
+PASS: Waveform Aurora Synth EngineA is readable, non-empty, finite and bounded (peak=0.580)
+PASS: Waveform Aurora Synth EngineB is readable, non-empty, finite and bounded (peak=0.606)
+PASS: Waveform Aurora Synth EngineCombustion is readable, non-empty, finite and bounded (peak=0.448)
+PASS: Waveform Aurora Synth Road is readable, non-empty, finite and bounded (peak=0.656)
+PASS: Waveform Aurora Synth Gravel is readable, non-empty, finite and bounded (peak=0.659)
+PASS: Waveform Aurora Synth Skid is readable, non-empty, finite and bounded (peak=0.903)
+PASS: Waveform Aurora Synth Nitro is readable, non-empty, finite and bounded (peak=0.612)
+PASS: Waveform Aurora Synth Ocean is readable, non-empty, finite and bounded (peak=0.286)
+PASS: Waveform Aurora Synth Wind is readable, non-empty, finite and bounded (peak=0.314)
+PASS: Waveform Aurora Synth Birds is readable, non-empty, finite and bounded (peak=0.149)
+PASS: Waveform Aurora Synth Rain is readable, non-empty, finite and bounded (peak=0.595)
+PASS: Waveform Aurora Synth Thunder is readable, non-empty, finite and bounded (peak=0.359)
+PASS: Waveform Aurora Synth Traffic is readable, non-empty, finite and bounded (peak=0.427)
+PASS: Waveform Aurora Synth Music is readable, non-empty, finite and bounded (peak=0.147)
+PASS: Waveform Aurora Synth Horn is readable, non-empty, finite and bounded (peak=0.319)
+PASS: Waveform Aurora Synth Indicator is readable, non-empty, finite and bounded (peak=0.270)
+PASS: Waveform Aurora Synth LightSwitch is readable, non-empty, finite and bounded (peak=0.150)
+PASS: Waveform Aurora Synth UiClick is readable, non-empty, finite and bounded (peak=0.220)
+PASS: Waveform Aurora Synth GearChange is readable, non-empty, finite and bounded (peak=0.130)
+PASS: Waveform Aurora Synth Countdown is readable, non-empty, finite and bounded (peak=0.250)
+PASS: Waveform Aurora Synth Go is readable, non-empty, finite and bounded (peak=0.400)
+PASS: Waveform Aurora Synth Checkpoint is readable, non-empty, finite and bounded (peak=0.200)
+PASS: Waveform Aurora Synth Finish is readable, non-empty, finite and bounded (peak=0.320)
+PASS: Waveform Aurora Synth Impact is readable, non-empty, finite and bounded (peak=0.668)
+PASS: Waveform Aurora Synth HardLanding is readable, non-empty, finite and bounded (peak=0.596)
+PASS: Looped score stays within sample-step and slope-step seam thresholds
+PASS: Transient Thunder has a bounded attack and near-silent tail/edge-window energy (first=0.1154, last=0.0000, headRms=0.0620, tailRms=0.0000, peak=0.3591)
+PASS: Transient Horn has a bounded attack and near-silent tail/edge-window energy (first=0.0000, last=0.0000, headRms=0.0003, tailRms=0.0001, peak=0.3191)
+PASS: Transient Indicator has a bounded attack and near-silent tail/edge-window energy (first=0.0000, last=0.0000, headRms=0.0085, tailRms=0.0000, peak=0.2700)
+PASS: Transient LightSwitch has a bounded attack and near-silent tail/edge-window energy (first=0.0000, last=0.0000, headRms=0.0021, tailRms=0.0000, peak=0.1500)
+PASS: Transient UiClick has a bounded attack and near-silent tail/edge-window energy (first=0.0000, last=0.0000, headRms=0.0116, tailRms=0.0000, peak=0.2200)
+PASS: Transient GearChange has a bounded attack and near-silent tail/edge-window energy (first=0.0000, last=0.0000, headRms=0.0009, tailRms=0.0000, peak=0.1300)
+PASS: Transient Nitro has a bounded attack and near-silent tail/edge-window energy (first=0.0000, last=0.0000, headRms=0.0009, tailRms=0.0003, peak=0.6119)
+PASS: Transient Countdown has a bounded attack and near-silent tail/edge-window energy (first=0.0000, last=0.0000, headRms=0.0051, tailRms=0.0000, peak=0.2500)
+PASS: Transient Go has a bounded attack and near-silent tail/edge-window energy (first=0.0000, last=0.0000, headRms=0.0047, tailRms=0.0000, peak=0.3999)
+PASS: Transient Checkpoint has a bounded attack and near-silent tail/edge-window energy (first=0.0000, last=0.0000, headRms=0.0010, tailRms=0.0000, peak=0.2000)
+PASS: Transient Finish has a bounded attack and near-silent tail/edge-window energy (first=0.0000, last=0.0000, headRms=0.0011, tailRms=0.0000, peak=0.3200)
+PASS: Transient Impact has a bounded attack and near-silent tail/edge-window energy (first=0.0000, last=0.0000, headRms=0.0196, tailRms=0.0000, peak=0.6683)
+PASS: Transient HardLanding has a bounded attack and near-silent tail/edge-window energy (first=0.0000, last=0.0000, headRms=0.0081, tailRms=0.0000, peak=0.5957)
+Generated audio signals inspected: 25/25 clips.
+PASS: PlayRaceCountdown starts the Countdown waveform on its pooled voice
+PASS: PlayRaceGo starts the Go waveform on its pooled voice
+PASS: PlayCheckpoint starts the Checkpoint waveform on its pooled voice
+PASS: PlayFinish starts the Finish waveform on its pooled voice
+PASS: PlayThunder starts the Thunder waveform on its pooled voice
+PASS: PlayIndicator starts the Indicator waveform on its pooled voice
+PASS: PlayLightSwitch starts the LightSwitch waveform on its pooled voice
+PASS: PlayImpact starts the Impact waveform on its pooled voice
+PASS: PlayHardLanding starts the HardLanding waveform on its pooled voice
+PASS: PlayUiClickIfAvailable starts the UiClick waveform on its pooled voice
+PASS: Every world/UI pooled voice owns an independent child transform
+PASS: Overlapping thunder, horn, indicator and UI click start on their expected voices
+PASS: Starting horn/indicator elsewhere and UI click preserves the existing thunder position
+PASS: Starting UI click preserves the existing horn and indicator positions
+PASS: Overlapping spatial cues and nonspatial UI click use four separate transforms
+PASS: Live vehicle owns a runtime audio controller
+PASS: Vehicle engine/road/skid/nitro loops register managed audio sources
+PASS: Production audio-slider endpoint helper is available
+PASS: Production audio-slider helper handles 0.004 -> 0.000 with exact endpoint/no-change semantics
+PASS: Production audio-slider helper handles 0.000 -> 0.004 with exact endpoint/no-change semantics
+PASS: Production audio-slider helper handles 0.996 -> 1.000 with exact endpoint/no-change semantics
+PASS: Production audio-slider helper handles 1.000 -> 0.996 with exact endpoint/no-change semantics
+PASS: Production audio-slider helper handles 0.500 -> 0.500 with exact endpoint/no-change semantics
+PASS: Production audio-slider helper handles 0.004 -> 0.004 with exact endpoint/no-change semantics
+PASS: Production audio-slider helper handles 0.500 -> -0.100 with exact endpoint/no-change semantics
+PASS: Production audio-slider helper handles 0.500 -> 1.100 with exact endpoint/no-change semantics
+PASS: Production audio-volume labels distinguish near-endpoint values from exact mute/full volume
+PASS: Effects gain equals master × effects volume (.50 × .40 = .20)
+PASS: Engine gain equals master × engine volume (.50 × .60 = .30)
+PASS: Audio volume settings reload from the isolated PlayerPrefs store
+PASS: MasterVolume persists through PlayerPrefs reload
+PASS: EffectsVolume persists through PlayerPrefs reload
+PASS: AmbienceVolume persists through PlayerPrefs reload
+PASS: MusicVolume persists through PlayerPrefs reload
+PASS: EngineVolume persists through PlayerPrefs reload
+PASS: Production audio-slider change helper accepts the .004-to-zero master-volume endpoint
+PASS: PlayRaceGo starts the Go waveform on its pooled voice
+PASS: Master volume zero mutes effects, ambience, music and engine gains
+PASS: At least one live vehicle audio controller is available for master-mute validation
+PASS: All live motor, tyre, skid and boost source volumes are zero at MasterVolume=0
+PASS: PlayImpact severity zero does not allocate a voice
+PASS: PlayImpact uses the spatial world-effects pool and requested position
+PASS: PlayImpact source gain follows Master x Effects levels
+PASS: PlayHardLanding severity zero does not allocate a voice
+PASS: PlayHardLanding uses the spatial world-effects pool and requested position
+PASS: PlayHardLanding source gain follows Master x Effects levels
+PASS: PlayImpact source is muted by the slider's exact-zero Master endpoint
+PASS: PlayHardLanding source is muted by the slider's exact-zero Master endpoint
+PASS: PlayImpact source is muted by Effects=0
+PASS: PlayHardLanding source is muted by Effects=0
+PASS: PlayImpact is suppressed while the Audio settings modal pauses world audio
+PASS: PlayHardLanding is suppressed while the Audio settings modal pauses world audio
+PASS: UI click is assigned to an ignore-pause UI voice while world is paused
+PASS: Settings tab 0 content-height estimate covers hard-coded last-control bound (estimated=462, required=459)
+PASS: Settings tab 1 content-height estimate covers hard-coded last-control bound (estimated=388, required=347)
+PASS: Settings tab 2 content-height estimate covers hard-coded last-control bound (estimated=372, required=324)
+PASS: Settings tab 3 content-height estimate covers hard-coded last-control bound (estimated=384, required=330)
+PASS: Settings tab 4 content-height estimate covers hard-coded last-control bound (estimated=544, required=537)
+PASS: Settings tab 5 content-height estimate covers hard-coded last-control bound (estimated=322, required=322)
+PASS: Production control-hint layout/measurement helpers and padding are available
+PASS: Production control-hint data retains all 13 controls including horn key H
+PASS: Production hint layout remains visible/bounded with complete measured content at 960x600 UI scale 0.85 (available=506.941, content=78, viewport=78, scroll=False)
+PASS: Production hint layout remains visible/bounded with complete measured content at 1280x720 UI scale 0.85 (available=877.882, content=50, viewport=50, scroll=False)
+PASS: Production hint layout remains visible/bounded with complete measured content at 1366x768 UI scale 0.85 (available=979.059, content=50, viewport=50, scroll=False)
+PASS: Production hint layout remains visible/bounded with complete measured content at 1920x1080 UI scale 0.85 (available=1630.823, content=22, viewport=22, scroll=False)
+PASS: Production hint layout remains visible/bounded with complete measured content at 2560x1440 UI scale 0.85 (available=2383.765, content=22, viewport=22, scroll=False)
+PASS: Production hint layout remains visible/bounded with complete measured content at 960x600 UI scale 1.00 (available=374.800, content=134, viewport=134, scroll=False)
+PASS: Production hint layout remains visible/bounded with complete measured content at 1280x720 UI scale 1.00 (available=652.000, content=78, viewport=78, scroll=False)
+PASS: Production hint layout remains visible/bounded with complete measured content at 1366x768 UI scale 1.00 (available=738.000, content=50, viewport=50, scroll=False)
+PASS: Production hint layout remains visible/bounded with complete measured content at 1920x1080 UI scale 1.00 (available=1292.000, content=50, viewport=50, scroll=False)
+PASS: Production hint layout remains visible/bounded with complete measured content at 2560x1440 UI scale 1.00 (available=1932.000, content=22, viewport=22, scroll=False)
+PASS: Production hint layout remains visible/bounded with complete measured content at 960x600 UI scale 1.25 (available=212.000, content=302, viewport=134, scroll=True)
+PASS: Production hint layout remains visible/bounded with complete measured content at 1280x720 UI scale 1.25 (available=424.720, content=106, viewport=106, scroll=False)
+PASS: Production hint layout remains visible/bounded with complete measured content at 1366x768 UI scale 1.25 (available=478.384, content=106, viewport=106, scroll=False)
+PASS: Production hint layout remains visible/bounded with complete measured content at 1920x1080 UI scale 1.25 (available=908.000, content=50, viewport=50, scroll=False)
+PASS: Production hint layout remains visible/bounded with complete measured content at 2560x1440 UI scale 1.25 (available=1420.000, content=22, viewport=22, scroll=False)
+Hint coverage: production layout/measurement helper calculations for 15 resolution/scale cases; no screenshot, pointer or actual scroll-input acceptance.
+PASS: Vehicle model switch 0 applies to the live island car
+PASS: Vehicle model 0 selects its engine waveform
+PASS: Vehicle model switch 1 applies to the live island car
+PASS: Vehicle model 1 selects its engine waveform
+PASS: Vehicle model switch 2 applies to the live island car
+PASS: Vehicle model 2 selects its engine waveform
+PASS: Vehicle model switch 3 applies to the live island car
+PASS: Vehicle model 3 selects its engine waveform
+PASS: Vehicle model switch 4 applies to the live island car
+PASS: Vehicle model 4 selects its engine waveform
+PASS: Vehicle teleport API places the live car at the requested ground-projected pose
+PASS: Camera cycle handler call 1 leaves a defined camera-mode setting
+PASS: Camera cycle handler call 2 leaves a defined camera-mode setting
+PASS: Camera cycle handler call 3 leaves a defined camera-mode setting
+PASS: Production grounded-contact/settle helpers are available for injected state-transition tests
+PASS: ResetContactAudio settle window suppresses an immediately injected qualifying landing
+PASS: Contact-audio settle interval expires before unarmed spawn history
+PASS: Injected spawn-style airborne history without observed ground does not emit HardLanding
+PASS: Contact-audio settle interval expires before landing threshold case 0
+PASS: Injected ground-air-ground samples suppress HardLanding at airtime=0.17s and downward speed=8.0m/s
+PASS: Contact-audio settle interval expires before landing threshold case 1
+PASS: Injected ground-air-ground samples suppress HardLanding at airtime=0.20s and downward speed=4.4m/s
+PASS: Contact-audio settle interval expires before landing threshold case 2
+PASS: Injected ground-air-ground samples emit HardLanding at airtime=0.18s and downward speed=4.5m/s
+PASS: Immediate repeated injected landing is suppressed by the contact-sound cooldown
+PASS: Contact-audio settle interval expires before landing threshold case 3
+PASS: Injected ground-air-ground samples emit HardLanding at airtime=0.24s and downward speed=8.0m/s
+PASS: Immediate repeated injected landing is suppressed by the contact-sound cooldown
+PASS: Production TeleportToPose clears wheel telemetry and suppresses injected false landing cues
+PASS: Production Restart clears wheel telemetry and suppresses injected false landing cues
+PASS: Production park clears wheel telemetry and suppresses injected false landing cues
+PASS: Production unpark clears wheel telemetry and suppresses injected false landing cues
+PASS: Production model switch clears wheel telemetry and suppresses injected false landing cues
+Landing state coverage: production UpdateGroundContact/ResetContactAudio with injected contact/velocity/deltaTime sequences; these are not physical drops.
+PASS: Live vehicle exposes four WheelColliders and component ticks for contact-audio regression
+PASS: Wait: real WheelCollider contacts settle on the raised regression pad
+Contact fixture: model=4, mass=3350, constraints=122, collider=Center: (2595.00, 1502.26, -215.15), Extents: (1.07, 0.69, 2.59)
+Contact stimulus before Drive.FixedUpdate: velocity=(8.000, 0.000, 30.000), speedKmh=111.774, brakeInput=True, braking=False, actualWheels=4, sampledWheels=0, tyreGain=0.00000, skidGain=0.00000, position=(2595.000, 1500.643, -215.150), constraints=FreezeRotation
+Contact stimulus after Drive.FixedUpdate: velocity=(8.000, 0.000, 30.000), speedKmh=111.774, brakeInput=True, braking=True, actualWheels=4, sampledWheels=4, tyreGain=0.00000, skidGain=0.00000, position=(2595.000, 1500.643, -215.150), constraints=FreezeRotation
+Contact stimulus after Audio.Update: velocity=(8.000, 0.000, 30.000), speedKmh=111.774, brakeInput=True, braking=True, actualWheels=4, sampledWheels=4, tyreGain=0.01406, skidGain=0.03282, position=(2595.000, 1500.643, -215.150), constraints=FreezeRotation
+PASS: Every controlled contact-audio sample sees actual speed above 60km/h and production braking telemetry (samples=68, minSpeed=111.774)
+Contact stimulus ground assertion: velocity=(8.000, 0.000, 30.000), speedKmh=111.774, brakeInput=True, braking=True, actualWheels=4, sampledWheels=4, tyreGain=0.08094, skidGain=0.07121, position=(2597.473, 1500.622, -205.356), constraints=FreezeRotation
+PASS: Real ground contacts allow tyre/skid source gains with controlled speed and braking inputs
+PASS: Wait: all four WheelColliders lose real ground contact above the pad
+Contact stimulus before Drive.FixedUpdate: velocity=(8.000, 0.000, 30.000), speedKmh=111.774, brakeInput=True, braking=False, actualWheels=0, sampledWheels=0, tyreGain=0.08094, skidGain=0.07121, position=(2595.000, 1529.998, -215.150), constraints=FreezeRotation
+Contact stimulus after Drive.FixedUpdate: velocity=(8.000, 0.000, 30.000), speedKmh=111.774, brakeInput=True, braking=True, actualWheels=0, sampledWheels=0, tyreGain=0.08094, skidGain=0.07121, position=(2595.000, 1529.998, -215.150), constraints=FreezeRotation
+Contact stimulus after Audio.Update: velocity=(8.000, 0.000, 30.000), speedKmh=111.774, brakeInput=True, braking=True, actualWheels=0, sampledWheels=0, tyreGain=0.04820, skidGain=0.00000, position=(2595.000, 1529.998, -215.150), constraints=FreezeRotation
+PASS: Every controlled contact-audio sample sees actual speed above 60km/h and production braking telemetry (samples=114, minSpeed=111.774)
+Contact stimulus air assertion: velocity=(8.000, 0.000, 30.000), speedKmh=111.774, brakeInput=True, braking=True, actualWheels=0, sampledWheels=0, tyreGain=0.00000, skidGain=0.00000, position=(2599.496, 1529.998, -197.762), constraints=FreezeRotation
+PASS: Airborne precondition uses actual zero wheel hits plus controlled fast/braking state
+PASS: Airborne fast/braking vehicle decays tyre/skid source volumes to zero
+PASS: Wait: real wheel contacts return after airborne contact-audio test
+Contact stimulus before Drive.FixedUpdate: velocity=(8.000, 0.000, 30.000), speedKmh=111.774, brakeInput=True, braking=False, actualWheels=4, sampledWheels=0, tyreGain=0.00000, skidGain=0.00000, position=(2595.000, 1500.619, -215.150), constraints=FreezeRotation
+Contact stimulus after Drive.FixedUpdate: velocity=(8.000, 0.000, 30.000), speedKmh=111.774, brakeInput=True, braking=True, actualWheels=4, sampledWheels=4, tyreGain=0.00000, skidGain=0.00000, position=(2595.000, 1500.619, -215.150), constraints=FreezeRotation
+Contact stimulus after Audio.Update: velocity=(8.000, 0.000, 30.000), speedKmh=111.774, brakeInput=True, braking=True, actualWheels=4, sampledWheels=4, tyreGain=0.01762, skidGain=0.04112, position=(2595.000, 1500.619, -215.150), constraints=FreezeRotation
+PASS: Every controlled contact-audio sample sees actual speed above 60km/h and production braking telemetry (samples=68, minSpeed=111.774)
+Contact stimulus recovery assertion: velocity=(8.000, 0.000, 30.000), speedKmh=111.774, brakeInput=True, braking=True, actualWheels=4, sampledWheels=4, tyreGain=0.08094, skidGain=0.07121, position=(2597.610, 1500.606, -204.780), constraints=FreezeRotation
+PASS: Tyre/skid source gains recover after real ground contacts return
+PASS: Controlled real fall/contact emits a HardLanding or body-Impact cue through runtime integration
+Real fall cue observation: HardLanding=True, Impact=False. Body impacts can share the landing cooldown; injected-state tests independently require HardLanding.
+PASS: Live chassis collider and production reset path are available for real wall collisions
+Wall geometry synchronization: transform=(2595.000, 1503.000, -207.150), before=Center: (0.00, 0.00, 0.00), Extents: (0.50, 0.50, 0.50), after=Center: (2595.00, 1503.00, -207.15), Extents: (12.00, 3.00, 0.50)
+PASS: Wait: contact settle guard expires before real significant impact
+Wall stimulus significant impact: position=(2595.000, 1500.584, -211.435), requestedSpeed=12.000, appliedVelocity=(0.000, 0.000, 12.000), frontGap=1.200, model=4, gravity=True
+Native wall diagnostics significant impact: enters=1, first={time=8.020, relativeVelocity=(0.000, -0.198, -11.719), normalSpeed=11.719, impulse=(0.000, 0.000, -39257.140), impulseSpeed=11.719, bodyContacts=4, bodyVelocity=(0.000, 0.000, 0.000)}, endVelocity=(0.000, 0.000, 0.000), time=8.027, suppressedUntil=7.871, nextCue=8.340
+PASS: Controlled rigidbody makes a real chassis/wall contact for significant impact
+PASS: Native collision stimulus exceeds both 3m/s normal-speed and 0.6m/s impulse-speed thresholds for significant impact
+PASS: Real chassis collision emits Impact above thresholds
+PASS: Real Impact's shared cooldown suppresses an immediately injected qualifying HardLanding
+PASS: Wait: contact settle guard expires before real below-threshold impact
+Wall stimulus below-threshold impact: position=(2595.000, 1500.584, -211.435), requestedSpeed=2.000, appliedVelocity=(0.000, 0.000, 2.000), frontGap=1.200, model=4, gravity=True
+Native wall diagnostics below-threshold impact: enters=1, first={time=9.480, relativeVelocity=(0.000, -0.197, -1.931), normalSpeed=1.931, impulse=(0.000, 0.000, -6108.764), impulseSpeed=1.824, bodyContacts=4, bodyVelocity=(0.000, 0.000, 0.107)}, endVelocity=(0.000, 0.000, 0.107), time=9.481, suppressedUntil=8.856, nextCue=8.856
+PASS: Controlled rigidbody makes a real chassis/wall contact for below-threshold impact
+PASS: Native collision stimulus is below the 3m/s normal-speed threshold for below-threshold impact
+PASS: Real chassis collision suppresses Impact below the 3m/s normal-speed threshold
+Wall stimulus reset-suppressed impact: position=(2595.000, 1500.583, -211.435), requestedSpeed=12.000, appliedVelocity=(0.000, 0.000, 12.000), frontGap=1.200, model=4, gravity=True
+Native wall diagnostics reset-suppressed impact: enters=1, first={time=9.760, relativeVelocity=(0.000, -0.200, -11.718), normalSpeed=11.718, impulse=(0.000, 0.000, -39253.680), impulseSpeed=11.718, bodyContacts=4, bodyVelocity=(0.000, 0.000, 0.000)}, endVelocity=(0.000, 0.000, 0.000), time=9.766, suppressedUntil=10.287, nextCue=10.287
+PASS: Controlled rigidbody makes a real chassis/wall contact for reset-suppressed impact
+PASS: Native collision stimulus exceeds both 3m/s normal-speed and 0.6m/s impulse-speed thresholds for reset-suppressed impact
+PASS: Real chassis collision suppresses Impact during ResetContactAudio's settle window
+PASS: Reset-suppression collision actually occurs within the production settle interval
+Impact integration coverage: actual chassis/static-wall physics callbacks with controlled initial Rigidbody speeds. No Collision object or callback is fabricated.
+Contact coverage: real WheelCollider hits on a fixture pad; Rigidbody speed/brake inputs and component ticks are controlled. No driven-course claim.
+PASS: Rain setting transitions environment and rain audio source to active
+PASS: Storm intensifies rain ambience compared with ordinary rain
+PASS: Storm retains a non-empty wind ambience source
+PASS: Navigation map open path exists
+PASS: Map opens over the world and freezes simulation
+PASS: Navigation map pauses registered world audio sources (checked=29)
+PASS: UI click is assigned to an ignore-pause UI voice while world is paused
+PASS: Navigation map close handler restores world
+PASS: Map close restores previous time scale
+PASS: FreeRoam starts without a race session
+PASS: FreeRoam keeps a live player vehicle component
+PASS: FreeRoam restart remains in the selected mode
+PASS: FreeRoam returns cleanly to lobby
+PASS: RaceCircuit creates a real race session
+PASS: RaceCircuit race-session construction assigns a fresh countdown cue
+PASS: RaceCircuit creates one race root
+PASS: RaceCircuit begins with a three-second countdown
+PASS: RaceCircuit simulation does not step under settings pause
+PASS: RaceCircuit settings pause pauses registered world audio sources (checked=29)
+PASS: UI click is assigned to an ignore-pause UI voice while world is paused
+PASS: RaceCircuit countdown reaches green
+PASS: RaceCircuit race countdown emits a fresh go cue at green
+PASS: RaceCircuit exercises all eight course gates using teleports and seeded progress
+PASS: RaceCircuit seeded/teleported eighth-gate crossing finishes the race
+PASS: RaceCircuit checkpoint and finish audio are emitted by seeded/teleported gate crossings
+PASS: RaceCircuit restart replaces its race session
+PASS: RaceCircuit restart resets finish and countdown state
+PASS: RaceCircuit restart does not leak rival/grid roots
+PASS: RaceCircuit returns to lobby and disposes race
+PASS: RaceCircuit teardown destroys race root
+PASS: RaceDirtPass creates a real race session
+PASS: RaceDirtPass race-session construction assigns a fresh countdown cue
+PASS: RaceDirtPass creates one race root
+PASS: RaceDirtPass begins with a three-second countdown
+PASS: RaceDirtPass simulation does not step under settings pause
+PASS: RaceDirtPass settings pause pauses registered world audio sources (checked=29)
+PASS: UI click is assigned to an ignore-pause UI voice while world is paused
+PASS: RaceDirtPass countdown reaches green
+PASS: RaceDirtPass race countdown emits a fresh go cue at green
+PASS: RaceDirtPass exercises all eight course gates using teleports and seeded progress
+PASS: RaceDirtPass seeded/teleported eighth-gate crossing finishes the race
+PASS: RaceDirtPass checkpoint and finish audio are emitted by seeded/teleported gate crossings
+PASS: RaceDirtPass restart replaces its race session
+PASS: RaceDirtPass restart resets finish and countdown state
+PASS: RaceDirtPass restart does not leak rival/grid roots
+PASS: RaceDirtPass returns to lobby and disposes race
+PASS: RaceDirtPass teardown destroys race root
+PASS: RaceStreet creates a real race session
+PASS: RaceStreet race-session construction assigns a fresh countdown cue
+PASS: RaceStreet creates one race root
+PASS: RaceStreet begins with a three-second countdown
+PASS: Street race closes ambient traffic
+PASS: Street race hides every ambient traffic actor
+PASS: Wait: street-race proximity audio stops
+PASS: Street race mutes/stops traffic proximity sources
+PASS: RaceStreet simulation does not step under settings pause
+PASS: RaceStreet settings pause pauses registered world audio sources (checked=29)
+PASS: UI click is assigned to an ignore-pause UI voice while world is paused
+PASS: RaceStreet countdown reaches green
+PASS: RaceStreet race countdown emits a fresh go cue at green
+PASS: RaceStreet exercises all eight course gates using teleports and seeded progress
+PASS: RaceStreet seeded/teleported eighth-gate crossing finishes the race
+PASS: RaceStreet checkpoint and finish audio are emitted by seeded/teleported gate crossings
+PASS: RaceStreet restart replaces its race session
+PASS: RaceStreet restart resets finish and countdown state
+PASS: RaceStreet restart does not leak rival/grid roots
+PASS: Street race closes ambient traffic
+PASS: Street race hides every ambient traffic actor
+PASS: RaceStreet returns to lobby and disposes race
+PASS: Street traffic is restored after race teardown
+PASS: Lobby restores ambient traffic actor objects
+PASS: RaceStreet teardown destroys race root
+PASS: Final return-to-lobby leaves mode in Lobby
+PASS: Returning to lobby disposes the active race session
+PASS: Street traffic is restored after race teardown
+PASS: Lobby restores ambient traffic actor objects
+PASS: Race root and rival objects are torn down in lobby
+PASS: Settings overlay opens and pauses game time
+PASS: Settings overlay pauses registered world audio sources (checked=29)
+PASS: UI click is assigned to an ignore-pause UI voice while world is paused
+PASS: Settings overlay closes and restores time
+PASS: Listener uniqueness remains after all mode changes
+PASS: Wait: AuroraIsland -> MainScene -> AuroraIsland scene round trip
+PASS: Audio singleton survives island/main-scene round trip without duplication
+PASS: Scene round trip restores exactly one active AudioListener
+PASS: Scene round trip leaves exactly one audio-system component
+PASS: Audio bootstrap disables a second user-owned listener while preserving the active-camera listener
+PASS: Wait: Scene transition retains and suppresses the user-owned secondary listener
+PASS: Only the active scene camera listens after a scene round trip
+PASS: Audio teardown restores user-owned listener state and leaves one active listener
+Coverage: MainScene entry; clip signals/music seam/transient edges; independent world/UI voice positions; one listener; audio callouts/gains/prefs/slider endpoints/mute; impact/landing routing and contact guards; real wheel-contact/fall/wall fixtures with controlled stimuli; production hint layout matrix/settings height estimates; five live models; camera setting validity/teleport; weather; pause/map/UI state; four modes; seeded/teleported race gates/finish/restart/lobby; traffic; teardown.
+Signal checks only. No audio hardware or human listening judgment is claimed.
+PASS: Play Mode teardown releases runtime audio/settings/environment objects (leaks=0)
+Checks: 274
+Outcome: PASS

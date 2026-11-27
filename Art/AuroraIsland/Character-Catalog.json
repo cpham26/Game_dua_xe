@@ -1,0 +1,190 @@
+{
+  "detail": "realistic",
+  "count": 6,
+  "skeleton_bones": 21,
+  "models": [
+    {
+      "id": "Driver_Minh",
+      "bones": 21,
+      "vertices": 60270,
+      "triangles": 109007,
+      "meshes": [
+        {
+          "name": "Driver_Minh_Body",
+          "vertices": 45022,
+          "triangles": 87032
+        },
+        {
+          "name": "Driver_Minh_Head",
+          "vertices": 15248,
+          "triangles": 21975
+        }
+      ],
+      "grip_min_triangle_area_ratios": {
+        "RightGrip": 0.056301,
+        "LeftGrip": 0.060634
+      },
+      "bounds_min_m": [
+        -0.504722,
+        -0.192325,
+        0.006
+      ],
+      "bounds_max_m": [
+        0.504722,
+        0.106789,
+        1.71341
+      ],
+      "file": "Drivers\\Driver_Minh.fbx",
+      "sha256": "389e238746c5f4943b9a69577b19c6cb6b9c87d390f749be8495bf83908ab3f6",
+      "fbx_roundtrip": "PASS"
+    },
+    {
+      "id": "Driver_Linh",
+      "bones": 21,
+      "vertices": 65428,
+      "triangles": 118482,
+      "meshes": [
+        {
+          "name": "Driver_Linh_Body",
+          "vertices": 46057,
+          "triangles": 88861
+        },
+        {
+          "name": "Driver_Linh_Head",
+          "vertices": 19371,
+          "triangles": 29621
+        }
+      ],
+      "grip_min_triangle_area_ratios": {
+        "RightGrip": 0.056731,
+        "LeftGrip": 0.061075
+      },
+      "bounds_min_m": [
+        -0.459391,
+        -0.176939,
+        0.0057
+      ],
+      "bounds_max_m": [
+        0.459391,
+        0.098992,
+        1.626099
+      ],
+      "file": "Drivers\\Driver_Linh.fbx",
+      "sha256": "9863ad594bcc1ec25494ffeda74592cddf3a2bff43cc67d4d5b38f0c0cdad6f3",
+      "fbx_roundtrip": "PASS"
+    },
+    {
+      "id": "Driver_Khai",
+      "bones": 21,
+      "vertices": 61709,
+      "triangles": 111430,
+      "meshes": [
+        {
+          "name": "Driver_Khai_Body",
+          "vertices": 46173,
+          "triangles": 88951
+        },
+        {
+          "name": "Driver_Khai_Head",
+          "vertices": 15536,
+          "triangles": 22479
+        }
+      ],
+      "grip_min_triangle_area_ratios": {
+        "RightGrip": 0.056194,
+        "LeftGrip": 0.060512
+      },
+      "bounds_min_m": [
+        -0.534198,
+        -0.201941,
+        0.00624
+      ],
+      "bounds_max_m": [
+        0.534198,
+        0.112128,
+        1.780589
+      ],
+      "file": "Drivers\\Driver_Khai.fbx",
+      "sha256": "40882e6db297ed861e019791b455619e8962fcb9a4a3ed2c5feba154193d9dd5",
+      "fbx_roundtrip": "PASS"
+    },
+    {
+      "id": "NPC_Duy",
+      "bones": 21,
+      "vertices": 60119,
+      "triangles": 108835,
+      "meshes": [
+        {
+          "name": "NPC_Duy · Mesh",
+          "vertices": 60119,
+          "triangles": 108835
+        }
+      ],
+      "bounds_min_m": [
+        -0.504722,
+        -0.192325,
+        0.006
+      ],
+      "bounds_max_m": [
+        0.504722,
+        0.106789,
+        1.71341
+      ],
+      "file": "Residents\\NPC_Duy.fbx",
+      "sha256": "8314154b468f8f3e6457760e782e33a53744f4675ac217e2940907590294dd17",
+      "fbx_roundtrip": "PASS"
+    },
+    {
+      "id": "NPC_Lan",
+      "bones": 21,
+      "vertices": 65230,
+      "triangles": 118217,
+      "meshes": [
+        {
+          "name": "NPC_Lan · Mesh",
+          "vertices": 65230,
+          "triangles": 118217
+        }
+      ],
+      "bounds_min_m": [
+        -0.459391,
+        -0.176939,
+        0.0057
+      ],
+      "bounds_max_m": [
+        0.459391,
+        0.098992,
+        1.626099
+      ],
+      "file": "Residents\\NPC_Lan.fbx",
+      "sha256": "aca0ce67d73b662a79702134155a4f6f909cf33929f85698e32ce00b5c8e4793",
+      "fbx_roundtrip": "PASS"
+    },
+    {
+      "id": "NPC_Khoa",
+      "bones": 21,
+      "vertices": 62064,
+      "triangles": 112147,
+      "meshes": [
+        {
+          "name": "NPC_Khoa · Mesh",
+          "vertices": 62064,
+          "triangles": 112147
+        }
+      ],
+      "bounds_min_m": [
+        -0.534198,
+        -0.201941,
+        0.00624
+      ],
+      "bounds_max_m": [
+        0.534198,
+        0.116988,
+        1.780589
+      ],
+      "file": "Residents\\NPC_Khoa.fbx",
+      "sha256": "85a6d40bfa4c9e9d81965f4c1db6a9db1fb4bbf439995d60b0a04b672f465496",
+      "fbx_roundtrip": "PASS"
+    }
+  ]
+}

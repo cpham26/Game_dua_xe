@@ -658,7 +658,8 @@ namespace TeslaRoadster.EditorTools
             lanes.Add(BuildSidewalkBlockLoop("Đi bộ · Bệnh viện & Quảng trường", 2, 1, clockwise: true, population: 6));
             lanes.Add(BuildSidewalkBlockLoop("Đi bộ · Thư viện & Plaza", 3, 1, clockwise: false, population: 7));
             lanes.Add(BuildSidewalkBlockLoop("Đi bộ · Trung tâm Thương mại Đông", 4, 1, clockwise: true, population: 6));
-            lanes.Add(BuildSidewalkBlockLoop("Đi bộ · Ven Vịnh Bắc", 4, 2, clockwise: false, population: 6));
+            // This nested block shares three sidewalks with the clockwise East Shopping loop above.
+            lanes.Add(BuildSidewalkBlockLoop("Đi bộ · Ven Vịnh Bắc", 4, 2, clockwise: true, population: 6));
             lanes.Add(BuildSidewalkBlockLoop("Đi bộ · Đại lộ Tây–Bắc", 1, 2, clockwise: true, population: 5));
 
             // School Zebra Crosswalk figure loop connecting Island_School & School Park across StreetsZ[1] at x = 2905
@@ -669,6 +670,9 @@ namespace TeslaRoadster.EditorTools
 
             // Harbour Quay Waterfront Promenade loop (strictly East of terminal/market & vehicle turnaround)
             lanes.Add(BuildHarbourQuayPedestrianLoop(harbour));
+            // Match serialized-scene repairs: local school passing legs and
+            // inland signal-corner detours, without shifting lamp-lined blocks.
+            AuroraStreetTraffic.AlignSharedWalkingDirections(lanes.ToArray());
         }
 
         private static bool HasMarkedCrosswalk(int ix, int iz) =>
@@ -865,7 +869,6 @@ namespace TeslaRoadster.EditorTools
             float zRoadN = StreetsZ[1] + HalfWidth(EastWest(1)) + .55f;
             float zWalkS = StreetsZ[1] - HalfWidth(EastWest(1)) - UrbanSidewalkOffset;
             float zWalkN = StreetsZ[1] + HalfWidth(EastWest(1)) + UrbanSidewalkOffset;
-
             AddSidewalkPt(b, cx - 28f, zWalkN);
             AddSidewalkPt(b, cx - .9f, zWalkN);
             AddCrosswalkSegment(b, new Vector3(cx - .9f, Town, zRoadN), new Vector3(cx - .9f, Town, zRoadS), 250, -1, eastWest: false);

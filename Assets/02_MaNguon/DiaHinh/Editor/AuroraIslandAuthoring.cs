@@ -21,6 +21,7 @@ namespace TeslaRoadster.EditorTools
         private const string IslandMaterials = "Assets/07_VatLieu/AuroraIsland";
         private const string IslandTextures = "Assets/09_HinhAnh/AuroraIsland";
         private const string ScenePath = "Assets/01_Canh/AuroraIsland.unity";
+        internal const string HighwayGuardrailCollisionName = "Va chạm hộ lan đường nhựa";
         private const float PlinthLift = .146f;
         private const float ParkGrassLift = .165f;
         private const float SkirtBottom = Town - .55f;
@@ -328,6 +329,9 @@ namespace TeslaRoadster.EditorTools
             Route ringRoute = routes.Find(route => route.Kind == Surface.CoastalRing);
             Transform coastalScenery = Group("Cảnh quan vành đai ven biển");
             PlaceCoastalRingScenery(coastalScenery, terrain, ringRoute, routes, report);
+            Transform openIslandScenery = Group("Rặng cây và mỏm đá các miền đảo");
+            PlaceOpenIslandScenery(openIslandScenery, terrain, routes, quayViewAnchor, report);
+            AuroraAirportIsland.PlaceAirport(scene, terrain, routes.Find(route => route.Name == AirportRoadName), report);
             AuroraTownTrafficAuthoring.Build(routes);
             Transform harbour = AuroraHarbourAuthoring.Build(quayViewAnchor, terrain);
             SetLighting();
@@ -344,7 +348,7 @@ namespace TeslaRoadster.EditorTools
             cameraObject.AddComponent<AuroraIslandCamera>();
 
             Validate(terrain, routes, tracks, report);
-            AuditAllPropsAndColliders(routes, new[] { city, motorsport, forest, coastalScenery, westDistrict }, harbour, roads, report);
+            AuditAllPropsAndColliders(routes, new[] { city, motorsport, forest, coastalScenery, openIslandScenery, westDistrict }, harbour, roads, report);
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene, ScenePath)) throw new InvalidOperationException("AuroraIsland scene was not saved.");
             AssetDatabase.SaveAssets();
@@ -1039,9 +1043,11 @@ namespace TeslaRoadster.EditorTools
         private static void BakeRoadMeshes(Strands model, Transform roads)
         {
             Save(model.Asphalt, "Mặt nhựa và nút giao", "Asphalt", "414548", .16f, "EFEFEF", true);
+            model.AirportAccess.Save(AirportRoadName, Baked + "/AirportAccessMesh.asset", roads,
+                AssetDatabase.LoadAssetAtPath<Material>(IslandMaterials + "/Asphalt.mat"), true);
             SaveCustom(model.Dirt, "Mặt đèo đất nện", "Dirt", BuildDirtRoadMaterial(), true);
             Save(model.Concrete, "Bó vỉa và vỉa hè", "Sidewalk", "B8B0A6", .08f, "F1F1F1", true);
-            SaveCustom(model.Gravel, "Lề sỏi và đất", "Shoulders", BuildShouldersMaterial(), false);
+            SaveCustom(model.Gravel, "Lề sỏi và đất", "Shoulders", BuildShouldersMaterial(), true);
             Save(model.White, "Vạch trắng · phân làn, mép và vạch dừng", "WhitePaint", "F7F3E6", .12f, null, false);
             Save(model.Yellow, "Vạch vàng · tim đường hai chiều", "YellowPaint", "F4C444", .12f, null, false);
             Save(model.Red, "Gờ cua đỏ trường đua", "RaceRed", "B9342B", .16f, null, false);
@@ -1050,8 +1056,8 @@ namespace TeslaRoadster.EditorTools
             Save(model.CircuitWall, "Tường bao bảo vệ trường đua", "CircuitWall", "DCD9D2", .08f, "F2F2F2", true);
             Save(model.CircuitWallAccent, "Dải nhận diện tường trường đua", "CircuitWallAccent", "247E7A", .16f, null, false);
             Save(model.CircuitFence, "Lưới và trụ chắn mảnh vỡ trường đua", "CircuitFence", "697278", .24f, null, true);
-            SaveCustom(model.MountainStoneWall, "Kè đá taluy đèo đất", "MountainStoneWall", BuildMountainStoneWallMaterial(), true);
-            Save(model.HighwayGuardrail, "Hộ lan thép hai bên tuyến đường", "HighwayGuardrail", "869094", .28f, "ECECEC", true);
+            Save(model.HighwayGuardrail, "Hộ lan thép hai bên tuyến đường", "HighwayGuardrail", "869094", .28f, "ECECEC", false);
+            SaveCustom(model.HighwayGuardrailCollision, HighwayGuardrailCollisionName, "HighwayGuardrailCollision", null, true);
 
             void Save(Geometry mesh, string name, string id, string colour, float gloss, string texture, bool collider)
             {
@@ -1200,20 +1206,40 @@ namespace TeslaRoadster.EditorTools
             AttachBox(overB);
         }
 
+        private static void TessellatedQuad(Geometry g, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+        {
+            // Keep planar plinth tops and skirts below PhysX's 500m triangle threshold.
+            const float MaxEdge = 100f;
+            int across = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(Vector3.Distance(a, d), Vector3.Distance(b, c)) / MaxEdge));
+            int along = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(Vector3.Distance(a, b), Vector3.Distance(d, c)) / MaxEdge));
+            for (int x = 0; x < across; x++)
+            for (int z = 0; z < along; z++)
+            {
+                float x0 = (float)x / across, x1 = (float)(x + 1) / across;
+                float z0 = (float)z / along, z1 = (float)(z + 1) / along;
+                Vector3 left0 = Vector3.Lerp(a, d, x0);
+                Vector3 left1 = Vector3.Lerp(a, d, x1);
+                Vector3 right0 = Vector3.Lerp(b, c, x0);
+                Vector3 right1 = Vector3.Lerp(b, c, x1);
+                g.Quad(Vector3.Lerp(left0, right0, z0), Vector3.Lerp(left0, right0, z1),
+                    Vector3.Lerp(left1, right1, z1), Vector3.Lerp(left1, right1, z0));
+            }
+        }
+
         private static void PlinthBox(Geometry g, float x0, float x1, float z0, float z1, float topY, float botY,
             bool west = true, bool east = true, bool south = true, bool north = true)
         {
             if (x1 <= x0 + .01f || z1 <= z0 + .01f) return;
-            g.Quad(new Vector3(x0, topY, z0), new Vector3(x0, topY, z1),
+            TessellatedQuad(g, new Vector3(x0, topY, z0), new Vector3(x0, topY, z1),
                 new Vector3(x1, topY, z1), new Vector3(x1, topY, z0));
             if (botY >= topY - .001f) return;
-            if (west) g.Quad(new Vector3(x0, botY, z1), new Vector3(x0, topY, z1),
+            if (west) TessellatedQuad(g, new Vector3(x0, botY, z1), new Vector3(x0, topY, z1),
                 new Vector3(x0, topY, z0), new Vector3(x0, botY, z0));
-            if (east) g.Quad(new Vector3(x1, botY, z0), new Vector3(x1, topY, z0),
+            if (east) TessellatedQuad(g, new Vector3(x1, botY, z0), new Vector3(x1, topY, z0),
                 new Vector3(x1, topY, z1), new Vector3(x1, botY, z1));
-            if (south) g.Quad(new Vector3(x0, botY, z0), new Vector3(x0, topY, z0),
+            if (south) TessellatedQuad(g, new Vector3(x0, botY, z0), new Vector3(x0, topY, z0),
                 new Vector3(x1, topY, z0), new Vector3(x1, botY, z0));
-            if (north) g.Quad(new Vector3(x1, botY, z1), new Vector3(x1, topY, z1),
+            if (north) TessellatedQuad(g, new Vector3(x1, botY, z1), new Vector3(x1, topY, z1),
                 new Vector3(x0, topY, z1), new Vector3(x0, botY, z1));
         }
 
@@ -2852,7 +2878,7 @@ namespace TeslaRoadster.EditorTools
             var pad = new Geometry();
             var random = new System.Random(841);
 
-            // 1. Stone-Retained Scenic Summit Overlook Turnout & Rest Stop (inside +-36m guardrail/wall opening on +right).
+            // 1. Scenic summit turnout and rest stop.
             float padY = overlook.PadY;
             float skirtY = padY - 12.5f;
             float terraceOutMin = dirt.Half + 7.20f; // 12.40m from centerline
@@ -2902,8 +2928,7 @@ namespace TeslaRoadster.EditorTools
                 pad.Quad(taperInBot, taperOutBot, taperOut, taperIn);
             }
             pad.Save("Sân dừng chân Đèo Rừng Thông", Baked + "/MountainOverlookPad.asset", overlookGroup,
-                AssetDatabase.LoadAssetAtPath<Material>(IslandMaterials + "/MountainStoneWall.mat")
-                ?? AssetDatabase.LoadAssetAtPath<Material>(IslandMaterials + "/TownPaving.mat"), true);
+                BuildMountainStoneWallMaterial(), true);
 
             // Place Mountain_Overlook_Lodge & Mountain_Viewing_Deck + planters/seating/lamps/bollards/NPC_Lan with >= 1.2m clear gap!
             Vector3 toRoad = -overlook.Right;
@@ -2930,9 +2955,7 @@ namespace TeslaRoadster.EditorTools
             Vector2 camXZ = new Vector2(camPos.x, camPos.z);
             Vector2 targetXZ = new Vector2(camTarget.x, camTarget.z);
 
-            // 2b. Scenic Dirt Mountain Pass Rally Architecture: Overhead Start/Finish Arches, Hairpin Chevrons & KM Posts
-            //     Placed strictly outside dirt.Half + 2.4m (except arch pillars at +-7.975m = dirt.Half + 2.775m),
-            //     registered in OutdoorPropGrid BEFORE trees/rocks so zero prop overlaps occur!
+            // 2b. Place the start and finish arches clear of the driving surface and register them before planting.
             Transform rallyGroup = Group("Cổng Rally Đèo đất", parent);
             int archesPlaced = 0;
 
@@ -3485,10 +3508,10 @@ namespace TeslaRoadster.EditorTools
             var roadIntrusions = new List<string>();
             var overlapViolations = new List<string>();
 
-            // Verify road guardrails & circuit fence have active MeshColliders.
+            // Verify the driving shoulder, road guardrail collision, and circuit fence have active MeshColliders.
             if (roads != null)
             {
-                foreach (string requiredRoadMesh in new[] { "Hộ lan thép hai bên tuyến đường", "Lưới và trụ chắn mảnh vỡ trường đua" })
+                foreach (string requiredRoadMesh in new[] { "Lề sỏi và đất", HighwayGuardrailCollisionName, "Lưới và trụ chắn mảnh vỡ trường đua" })
                 {
                     Transform t = roads.Find(requiredRoadMesh);
                     if (t == null)

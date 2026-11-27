@@ -186,6 +186,8 @@ namespace TeslaRoadster.UI
         private float lightningFlashTimer;
         private float lightningFlashDuration;
         private float lightningIntensity;
+        private float pendingThunderDelay;
+        private Vector3 pendingThunderPosition;
 
         // Cached computed values before lightning flash
         private float baseSunIntensity = 1.24f;
@@ -430,6 +432,13 @@ namespace TeslaRoadster.UI
                 ApplyEnvironment(settings);
             }
 
+            if (settings.Weather == AuroraGameSettings.WeatherMode.Storm && pendingThunderDelay > 0f && Time.timeScale > 0f)
+            {
+                pendingThunderDelay = Mathf.Max(0f, pendingThunderDelay - Time.deltaTime);
+                if (pendingThunderDelay <= 0f)
+                    AuroraAudioSystem.Current?.PlayThunder(pendingThunderPosition);
+            }
+
             // Storm lightning flash simulation
             if (settings.Weather == AuroraGameSettings.WeatherMode.Storm)
             {
@@ -440,6 +449,8 @@ namespace TeslaRoadster.UI
                 lightningIntensity = 0f;
                 ApplyLightningOverlay(0f);
             }
+            if (settings.Weather != AuroraGameSettings.WeatherMode.Storm)
+                pendingThunderDelay = 0f;
         }
 
         private void LateUpdate()
@@ -502,6 +513,8 @@ namespace TeslaRoadster.UI
         {
             if (sunLight != null) return;
 
+            // A replacement sun needs its own restoration snapshot.
+            hasOrigSun = false;
             sunLight = RenderSettings.sun;
             if (sunLight == null)
             {
@@ -581,6 +594,12 @@ namespace TeslaRoadster.UI
             FindSceneSun();
 
             AuroraGameSettings.WeatherMode weather = settings.Weather;
+            if (weather != AuroraGameSettings.WeatherMode.Storm)
+            {
+                pendingThunderDelay = 0f;
+                lightningFlashTimer = 0f;
+                lightningIntensity = 0f;
+            }
             float hours = Mathf.Repeat(settings.TimeOfDayHours, 24f);
 
             CurrentWeatherLabel = AuroraGameSettings.GetWeatherDisplayName(weather);
@@ -834,6 +853,11 @@ namespace TeslaRoadster.UI
                 lightningFlashDuration = UnityEngine.Random.Range(0.28f, 0.44f);
                 lightningFlashTimer = lightningFlashDuration;
                 nextLightningTimer = UnityEngine.Random.Range(4.2f, 8.8f);
+                Camera camera = Camera.main;
+                pendingThunderPosition = camera != null
+                    ? camera.transform.position + camera.transform.forward * 18f + camera.transform.right * 11f
+                    : transform.position;
+                pendingThunderDelay = UnityEngine.Random.Range(.55f, 1.85f);
             }
         }
 

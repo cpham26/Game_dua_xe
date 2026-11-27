@@ -79,7 +79,7 @@ namespace TeslaRoadster.UI
             {
                 // One continuous phase per axle, including differently sized front and back wheels.
                 for (int i = 0; i < wheels.Length; i++)
-                    if (metres > 0f)
+                    if (metres > 0f && wheels[i].bone != null)
                         wheels[i].bone.localRotation = Quaternion.AngleAxis(metres / wheelRadius[i] * Mathf.Rad2Deg,
                             wheels[i].axis) * wheels[i].bone.localRotation;
                 return;

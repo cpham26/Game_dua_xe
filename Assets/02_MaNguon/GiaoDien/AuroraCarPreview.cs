@@ -19,6 +19,7 @@ namespace TeslaRoadster.UI
         private int hovered = -1;
         private int previouslyHovered = -1;
         private bool initialized;
+        private bool disposed;
         private float nextFrame;
 
         internal AuroraCarPreview(RoadsterColorCustomizer source)
@@ -105,12 +106,13 @@ namespace TeslaRoadster.UI
             }
         }
 
-        internal Texture Frame(int index) => initialized ? frames[index] : null;
+        internal Texture Frame(int index) => !disposed && initialized && index >= 0 && index < frames.Length ? frames[index] : null;
 
-        internal void Focus(int index) => hovered = index;
+        internal void Focus(int index) => hovered = index >= 0 && index < models.Length ? index : -1;
 
         internal void Render()
         {
+            if (disposed || camera == null || root == null) return;
             if (!initialized)
             {
                 for (int i = 0; i < models.Length; i++) RenderModel(i, 0f);
@@ -176,7 +178,10 @@ namespace TeslaRoadster.UI
 
         public void Dispose()
         {
-            root.SetActive(false);
+            if (disposed) return;
+            disposed = true;
+            if (root != null) root.SetActive(false);
+            if (camera != null) camera.targetTexture = null;
             foreach (RenderTexture frame in frames)
             {
                 if (frame == null) continue;

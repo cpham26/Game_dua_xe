@@ -31,6 +31,8 @@ namespace TeslaRoadster.EditorTools
         [MenuItem("Tools/Aurora Island/Bake 2D navigation")]
         private static void BuildFromMenu() => Build(Routes());
 
+        internal static void ConfigureAirportPhoto() => ConfigureTexture("Airport", 512, true);
+
         internal static void Build(List<Route> roads)
         {
             Directory.CreateDirectory(Output);
@@ -72,6 +74,29 @@ namespace TeslaRoadster.EditorTools
                         Flat(connection.other.At(connection.otherStation, out _)), road.Kind);
             }
 
+            Route airportAccess = roads.Find(road => road.Name == AirportRoadName);
+            if (airportAccess != null)
+            {
+                Vector2 curb = new Vector2(AirportX + 396f, AirportZ);
+                Vector2 parking = new Vector2(AirportX + 426f, AirportZ);
+                AddSegment(Flat(airportAccess.Positions[airportAccess.Positions.Length - 1]), parking, Surface.District);
+                AddSegment(parking, curb, Surface.District);
+                foreach (int side in new[] { -1, 1 })
+                {
+                    AddSegment(parking, parking + Vector2.up * (90f * side), Surface.District);
+                    AddSegment(curb, curb + Vector2.up * (92f * side), Surface.District);
+                }
+                PaintRoad(pixels, bounds, new Vector2(AirportX, AirportZ - 1100f),
+                    new Vector2(AirportX, AirportZ + 1100f), 45f, new Color32(147, 169, 181, 255));
+                PaintRoad(pixels, bounds, new Vector2(AirportX + 150f, AirportZ - 1030f),
+                    new Vector2(AirportX + 150f, AirportZ + 1030f), 23f, new Color32(96, 121, 132, 255));
+                foreach (float offset in new[] { -900f, -300f, 300f, 900f })
+                    PaintRoad(pixels, bounds, new Vector2(AirportX, AirportZ + offset),
+                        new Vector2(AirportX + 150f, AirportZ + offset), 23f, new Color32(96, 121, 132, 255));
+                PaintRoad(pixels, bounds, new Vector2(AirportX + 257f, AirportZ - 155f),
+                    new Vector2(AirportX + 257f, AirportZ + 155f), 148f, new Color32(71, 97, 107, 255));
+            }
+
             foreach (var segment in segments)
                 PaintRoad(pixels, bounds, segment.a, segment.b, Stroke(segment.kind) + 11f, new Color32(11, 27, 35, 255));
             foreach (var segment in segments)
@@ -101,7 +126,7 @@ namespace TeslaRoadster.EditorTools
             UnityEngine.Object.DestroyImmediate(atlas);
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             ConfigureTexture("Atlas", 4096, false);
-            foreach (string name in new[] { "Overview", "Town", "Pass", "Circuit", "Harbour", "Stadium" })
+            foreach (string name in new[] { "Overview", "Town", "Pass", "Circuit", "Harbour", "Stadium", "Airport" })
                 ConfigureTexture(name, 512, true);
             Debug.Log($"Aurora 2D navigation: {nodes.Count} nodes, {edges.Count} road segments.");
 
@@ -158,6 +183,8 @@ namespace TeslaRoadster.EditorTools
                 return new Color32(16, 38, 53, 255);
             }
             if (shore < .008f) return new Color32(83, 121, 118, 255);
+            if (AirportClearing(p) && Mathf.Abs(p.y - AirportZ) <= 1195f)
+                return new Color32(54, 77, 72, 255);
 
             if (p.x > -3330f && p.x < -2515f && p.y > -225f && p.y < 292f)
             {

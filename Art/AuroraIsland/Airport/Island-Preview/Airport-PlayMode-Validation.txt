@@ -1,0 +1,7 @@
+PASS: Airport prefab opens inside AuroraIsland
+PASS: GPS plans a continuous public road from town to the airport landmark (4693 m)
+PASS: Wait: Airport approach supports the live car's wheels
+PASS: Wait: Live car rolls from the island approach into the airport gate
+PASS: Public airport seam keeps wheels supported without obstruction or falling
+Checks: 295
+Outcome: PASS

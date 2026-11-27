@@ -42,11 +42,18 @@ namespace TeslaRoadster.UI
         private const float CockpitBaseFovOffset = 8f;
 
         private static readonly string[] CardinalLabels = { "B", "ĐB", "Đ", "ĐN", "N", "TN", "T", "TB" };
+        private const float ControlHintsPadX = 12f;
+        private const float ControlHintsPadY = 8f;
+        private const float ControlHintsChipGap = 8f;
+        private const float ControlHintsRowHeight = 22f;
+        private const float ControlHintsRowGap = 6f;
+        private const float ControlHintsScrollbarWidth = 20f;
 
         private static readonly KeyHint[] ControlHints =
         {
             new KeyHint("W/S", "Ga·Phanh", 40f, 102f),
             new KeyHint("A/D", "Lái", 38f, 66f),
+            new KeyHint("H", "Còi xe", 26f, 72f),
             new KeyHint("Space", "Phanh tay", 52f, 120f),
             new KeyHint("Shift", "Nitro", 42f, 84f),
             new KeyHint("Q/E", "Xi nhan", 38f, 92f),
@@ -54,7 +61,7 @@ namespace TeslaRoadster.UI
             new KeyHint("L", "Đèn pha", 26f, 86f),
             new KeyHint("C", "Góc nhìn", 26f, 90f),
             new KeyHint("Kéo chuột", "Xoay 360°", 66f, 132f),
-            new KeyHint("R", "Đặt lại", 26f, 78f),
+            new KeyHint("R", "Dựng xe", 26f, 82f),
             new KeyHint("M", "Bản đồ", 28f, 82f),
             new KeyHint("Esc", "Cài đặt", 38f, 92f),
         };
@@ -84,6 +91,7 @@ namespace TeslaRoadster.UI
         private float nitroFovCurrent;
         private float cameraToastTimer;
         private string cameraToastLabel = string.Empty;
+        private Vector2 controlHintsScroll;
 
         // Live Lobby & Mode Select 3D showcase orbit state
         private bool wasInLobbyOrMenu;
@@ -131,6 +139,8 @@ namespace TeslaRoadster.UI
         {
             SetCockpitInteriorActive(false);
             CloseNavigationMap();
+            ReleaseDriveOrbitControl();
+            ReleaseLobbyOrbitControl();
         }
 
         private void OnDestroy()
@@ -235,7 +245,8 @@ namespace TeslaRoadster.UI
 
         private void OpenNavigationMap()
         {
-            if (navigationOpen || driver == null || AuroraSettingsOverlay.IsOpen || AuroraGameModeController.IsInLobbyOrMenu) return;
+            if (!isActiveAndEnabled || navigation == null || navigationOpen || driver == null || AuroraSettingsOverlay.IsOpen || AuroraGameModeController.IsInLobbyOrMenu) return;
+            ReleaseDriveOrbitControl();
             navigation.OpenOverview();
             previousTimeScale = Time.timeScale;
             Time.timeScale = 0f;
@@ -244,6 +255,7 @@ namespace TeslaRoadster.UI
 
         public bool CloseNavigationMap()
         {
+            navigation?.ReleasePointer();
             if (!navigationOpen) return false;
             navigationOpen = false;
             Time.timeScale = previousTimeScale;
@@ -259,7 +271,13 @@ namespace TeslaRoadster.UI
                 cameraToastTimer = Mathf.Max(0f, cameraToastTimer - Time.unscaledDeltaTime);
             }
 
-            if (driver == null) return;
+            if (driver == null)
+            {
+                CloseNavigationMap();
+                ReleaseDriveOrbitControl();
+                ReleaseLobbyOrbitControl();
+                return;
+            }
 
             if (AuroraGameModeController.IsInLobbyOrMenu)
             {
@@ -614,6 +632,9 @@ namespace TeslaRoadster.UI
             float x = worldPos.x;
             float z = worldPos.z;
 
+            if (x >= 1200f && x <= 1980f && z >= -3760f && z <= -1300f)
+                return "Sân bay Aurora";
+
             if (x >= -3460f && x <= -2480f && z >= -315f && z <= 330f)
             {
                 return "Khu thể thao Tây Vịnh";
@@ -882,7 +903,7 @@ namespace TeslaRoadster.UI
             float raceHudTopY = compassDrawn ? 78f : 16f;
             if (modeController != null)
             {
-                modeController.DrawRaceTelemetryHud(sw, sh, raceHudTopY);
+                if (modeController.DrawRaceTelemetryHud(sw, sh, raceHudTopY)) return;
             }
 
             // Subtle brief camera mode switch toast (spaced cleanly below race telemetry & boundary toast)
@@ -916,7 +937,8 @@ namespace TeslaRoadster.UI
 
             if (settings.ShowControlHints)
             {
-                Rect hintsRect = DrawControlHintsBar(minimap.xMax + 12f, minimapBottom, speedoRect.x - 12f);
+                Rect hintsRect = DrawControlHintsBar(minimap.xMax + 12f, minimapBottom, speedoRect.x - 12f,
+                    Mathf.Min(minimap.height, speedoRect.height));
                 pointerBlocked |= hintsRect.Contains(pointer);
             }
 
@@ -1117,27 +1139,42 @@ namespace TeslaRoadster.UI
             driveOrbitControl = 0;
         }
 
-        private Rect DrawControlHintsBar(float left, float bottom, float maxRight)
+        private static Rect GetControlHintsRect(float left, float bottom, float maxRight, float maxHeight,
+            out float contentHeight)
         {
+            contentHeight = 0f;
             float availW = maxRight - left;
-            if (availW < 240f) return Rect.zero;
+            // Keep the widest chip (132 px), panel padding and a possible scrollbar readable.
+            if (availW < 132f + ControlHintsPadX * 2f + ControlHintsScrollbarWidth) return Rect.zero;
 
-            const float padX = 12f;
-            const float padY = 8f;
-            const float chipGapX = 8f;
-            const float rowH = 22f;
-            const float rowGapY = 6f;
+            int maxRows = Mathf.FloorToInt((maxHeight - ControlHintsPadY * 2f + ControlHintsRowGap) /
+                (ControlHintsRowHeight + ControlHintsRowGap));
+            if (maxRows < 1) return Rect.zero;
 
-            // Compute wrapping layout cleanly so hints never clip or collide with speedometer
+            float innerLimit = availW - ControlHintsPadX * 2f;
+            contentHeight = MeasureControlHints(innerLimit, out float maxRowUsedW);
+            float barH = ControlHintsPadY * 2f + contentHeight;
+            float barW = Mathf.Min(availW, maxRowUsedW + ControlHintsPadX * 2f);
+            if (barH > maxHeight)
+            {
+                // A narrow window keeps every hint available without growing above the bottom HUD.
+                contentHeight = MeasureControlHints(innerLimit - ControlHintsScrollbarWidth, out _);
+                barW = availW;
+                barH = ControlHintsPadY * 2f + maxRows * ControlHintsRowHeight + (maxRows - 1) * ControlHintsRowGap;
+            }
+            return new Rect(left, bottom - barH, barW, barH);
+        }
+
+        private static float MeasureControlHints(float innerLimit, out float maxRowUsedW)
+        {
             int rowCount = 1;
             float cursorX = 0f;
-            float maxRowUsedW = 0f;
-            float innerLimit = availW - padX * 2f;
+            maxRowUsedW = 0f;
 
             for (int i = 0; i < ControlHints.Length; i++)
             {
                 float w = ControlHints[i].TotalWidth;
-                if (cursorX > 0f && cursorX + chipGapX + w > innerLimit)
+                if (cursorX > 0f && cursorX + ControlHintsChipGap + w > innerLimit)
                 {
                     if (cursorX > maxRowUsedW) maxRowUsedW = cursorX;
                     rowCount++;
@@ -1145,40 +1182,53 @@ namespace TeslaRoadster.UI
                 }
                 else
                 {
-                    cursorX = cursorX > 0f ? cursorX + chipGapX + w : w;
+                    cursorX = cursorX > 0f ? cursorX + ControlHintsChipGap + w : w;
                 }
             }
             if (cursorX > maxRowUsedW) maxRowUsedW = cursorX;
-            if (rowCount > 3) return Rect.zero;
+            return rowCount * ControlHintsRowHeight + (rowCount - 1) * ControlHintsRowGap;
+        }
 
-            float barW = Mathf.Min(availW, maxRowUsedW + padX * 2f);
-            float barH = padY * 2f + rowCount * rowH + (rowCount - 1) * rowGapY;
-            Rect barRect = new Rect(left, bottom - barH, barW, barH);
+        private Rect DrawControlHintsBar(float left, float bottom, float maxRight, float maxHeight)
+        {
+            Rect barRect = GetControlHintsRect(left, bottom, maxRight, maxHeight, out float contentHeight);
+            if (barRect.width <= 0f) return Rect.zero;
             AuroraLiquidGlass.DrawGlassPanel(barRect, 14f, 0.90f);
 
-            float drawX = barRect.x + padX;
-            float drawY = barRect.y + padY;
-            float lineMaxX = barRect.xMax - padX + 0.5f;
+            Rect viewport = new Rect(barRect.x + ControlHintsPadX, barRect.y + ControlHintsPadY,
+                barRect.width - ControlHintsPadX * 2f, barRect.height - ControlHintsPadY * 2f);
+            bool scroll = contentHeight > viewport.height;
+            float innerWidth = viewport.width - (scroll ? ControlHintsScrollbarWidth : 0f);
+            if (scroll)
+                controlHintsScroll = GUI.BeginScrollView(viewport, controlHintsScroll,
+                    new Rect(0f, 0f, innerWidth, contentHeight), false, true);
+            else
+                controlHintsScroll = Vector2.zero;
+
+            float originX = scroll ? 0f : viewport.x;
+            float drawX = 0f;
+            float drawY = scroll ? 0f : viewport.y;
 
             for (int i = 0; i < ControlHints.Length; i++)
             {
                 KeyHint hint = ControlHints[i];
-                if (drawX > barRect.x + padX + 1f && drawX + hint.TotalWidth > lineMaxX)
+                if (drawX > 0f && drawX + hint.TotalWidth > innerWidth)
                 {
-                    drawX = barRect.x + padX;
-                    drawY += rowH + rowGapY;
+                    drawX = 0f;
+                    drawY += ControlHintsRowHeight + ControlHintsRowGap;
                 }
 
-                Rect keyRect = new Rect(drawX, drawY, hint.KeyWidth, rowH);
+                Rect keyRect = new Rect(originX + drawX, drawY, hint.KeyWidth, ControlHintsRowHeight);
                 AuroraLiquidGlass.DrawGlassPill(keyRect, active: false);
                 AuroraLiquidGlass.DrawShadowedLabel(keyRect, hint.Key, AuroraLiquidGlass.KeycapStyle);
 
-                Rect lblRect = new Rect(keyRect.xMax + 5f, drawY, hint.TotalWidth - hint.KeyWidth - 5f, rowH);
+                Rect lblRect = new Rect(keyRect.xMax + 5f, drawY, hint.TotalWidth - hint.KeyWidth - 5f, ControlHintsRowHeight);
                 AuroraLiquidGlass.DrawShadowedLabel(lblRect, hint.Label, AuroraLiquidGlass.MutedStyle);
 
-                drawX += hint.TotalWidth + chipGapX;
+                drawX += hint.TotalWidth + ControlHintsChipGap;
             }
 
+            if (scroll) GUI.EndScrollView();
             return barRect;
         }
     }

@@ -98,6 +98,13 @@ namespace TeslaRoadster.UI
         private bool showControlHints = true;
         private bool showCompass = true;
 
+        // Audio mix. Separate buses keep motor, effects, score, and world ambience adjustable.
+        private float masterVolume = 1f;
+        private float musicVolume = .55f;
+        private float effectsVolume = .80f;
+        private float engineVolume = .95f;
+        private float ambienceVolume = .65f;
+
         private bool loaded;
 
         // Graphics properties
@@ -290,6 +297,36 @@ namespace TeslaRoadster.UI
             set => showCompass = value;
         }
 
+        public float MasterVolume
+        {
+            get => masterVolume;
+            set => masterVolume = Mathf.Clamp01(value);
+        }
+
+        public float MusicVolume
+        {
+            get => musicVolume;
+            set => musicVolume = Mathf.Clamp01(value);
+        }
+
+        public float EffectsVolume
+        {
+            get => effectsVolume;
+            set => effectsVolume = Mathf.Clamp01(value);
+        }
+
+        public float EngineVolume
+        {
+            get => engineVolume;
+            set => engineVolume = Mathf.Clamp01(value);
+        }
+
+        public float AmbienceVolume
+        {
+            get => ambienceVolume;
+            set => ambienceVolume = Mathf.Clamp01(value);
+        }
+
         private void Awake()
         {
             if (instance != null && instance != this)
@@ -308,6 +345,7 @@ namespace TeslaRoadster.UI
             }
             ApplyAll();
             SceneManager.sceneLoaded += HandleSceneLoaded;
+            AuroraAudioSystem.Ensure();
         }
 
         private void OnApplicationQuit()
@@ -474,6 +512,12 @@ namespace TeslaRoadster.UI
             showControlHints = true;
             showCompass = true;
 
+            masterVolume = 1f;
+            musicVolume = .55f;
+            effectsVolume = .80f;
+            engineVolume = .95f;
+            ambienceVolume = .65f;
+
             ApplyAndSave();
         }
 
@@ -525,7 +569,7 @@ namespace TeslaRoadster.UI
                 case 1:
                     QualitySettings.shadows = UnityEngine.ShadowQuality.HardOnly;
                     QualitySettings.shadowResolution = ShadowResolution.Low;
-                    QualitySettings.shadowCascades = 1;
+                    QualitySettings.shadowCascades = 0;
                     break;
                 case 2:
                     QualitySettings.shadows = UnityEngine.ShadowQuality.All;
@@ -650,12 +694,21 @@ namespace TeslaRoadster.UI
             glassTransparency = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefPrefix + "GlassTransparency", 0.82f));
             glassBlur = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefPrefix + "GlassBlur", 0.48f));
             glassStyle = Mathf.Clamp(PlayerPrefs.GetInt(PrefPrefix + "GlassStyle", 0), 0, 2);
-            glassOpacity = PlayerPrefs.HasKey(PrefPrefix + "GlassTransparency")
-                ? Mathf.Lerp(0.90f, 0.35f, glassTransparency)
-                : Mathf.Clamp(PlayerPrefs.GetFloat(PrefPrefix + "GlassOpacity", 0.45f), 0.35f, 0.90f);
+            if (!PlayerPrefs.HasKey(PrefPrefix + "GlassTransparency") && PlayerPrefs.HasKey(PrefPrefix + "GlassOpacity"))
+            {
+                float legacyOpacity = Mathf.Clamp(PlayerPrefs.GetFloat(PrefPrefix + "GlassOpacity", 0.45f), 0.35f, 0.90f);
+                glassTransparency = Mathf.InverseLerp(0.90f, 0.35f, legacyOpacity);
+            }
+            glassOpacity = Mathf.Lerp(0.90f, 0.35f, glassTransparency);
             uiScale = Mathf.Clamp(PlayerPrefs.GetFloat(PrefPrefix + "UiScale", 1.0f), 0.85f, 1.25f);
             showControlHints = PlayerPrefs.GetInt(PrefPrefix + "ShowControlHints", 1) != 0;
             showCompass = PlayerPrefs.GetInt(PrefPrefix + "ShowCompass", 1) != 0;
+
+            masterVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefPrefix + "AudioMaster", 1f));
+            musicVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefPrefix + "AudioMusic", .55f));
+            effectsVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefPrefix + "AudioEffects", .80f));
+            engineVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefPrefix + "AudioEngine", .95f));
+            ambienceVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefPrefix + "AudioAmbience", .65f));
         }
 
         private void SaveToPrefs()
@@ -696,6 +749,12 @@ namespace TeslaRoadster.UI
             PlayerPrefs.SetFloat(PrefPrefix + "UiScale", uiScale);
             PlayerPrefs.SetInt(PrefPrefix + "ShowControlHints", showControlHints ? 1 : 0);
             PlayerPrefs.SetInt(PrefPrefix + "ShowCompass", showCompass ? 1 : 0);
+
+            PlayerPrefs.SetFloat(PrefPrefix + "AudioMaster", masterVolume);
+            PlayerPrefs.SetFloat(PrefPrefix + "AudioMusic", musicVolume);
+            PlayerPrefs.SetFloat(PrefPrefix + "AudioEffects", effectsVolume);
+            PlayerPrefs.SetFloat(PrefPrefix + "AudioEngine", engineVolume);
+            PlayerPrefs.SetFloat(PrefPrefix + "AudioAmbience", ambienceVolume);
             PlayerPrefs.Save();
         }
 

@@ -10,7 +10,8 @@ namespace TeslaRoadster.UI
     {
         private const float StartDelay = 3f;
         private const float GridSpacing = 8f;
-        private const int Checkpoints = 8;
+        private const float MaxGpsStep = 12f;
+        private const float DirtEndMargin = 44f;
         private static readonly string[] WheelNames = { "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR" };
         private static readonly Color[] Liveries =
         {
@@ -30,38 +31,66 @@ namespace TeslaRoadster.UI
             public float Finish = float.PositiveInfinity;
         }
 
+        internal readonly struct RaceStanding
+        {
+            public readonly int Position;
+            public readonly string DriverName;
+            public readonly float FinishTime;
+            public readonly bool IsPlayer;
+
+            public RaceStanding(int position, string driverName, float finishTime, bool isPlayer)
+            {
+                Position = position;
+                DriverName = driverName;
+                FinishTime = finishTime;
+                IsPlayer = isPlayer;
+            }
+        }
+
         private readonly AuroraGameModeController.SampledSpline2D route;
         private readonly RoadsterIslandDrive driver;
         private readonly Collider dirt;
         private readonly GameObject root;
-        private readonly Material markerMaterial;
-        private readonly Transform marker;
         private readonly Rival[] rivals;
-        private readonly float start, length, level, corridor, lane;
+        private readonly float start, length, level, corridor, lane, safeLateral;
         private readonly bool street, circuit;
         private float playerDistance = -4f;
-        private int nextCheckpoint = 1;
+        private Vector2 lastGpsPosition;
+        private int announcedMilestones;
+        private int classifiedRivals = -1;
         private float finishTime = float.PositiveInfinity;
+        private int playerFinishPosition;
+        private RaceStanding[] provisionalStandings = Array.Empty<RaceStanding>();
+        private RaceStanding[] resultStandings = Array.Empty<RaceStanding>();
+        private bool resultsReady;
 
         public float Countdown { get; private set; } = StartDelay;
         public float Elapsed { get; private set; }
         public float Time => Finished ? finishTime : Elapsed;
-        public float Progress => Mathf.Clamp01(Mathf.Min(playerDistance, NextDistance) / length);
+        public float Progress => Finished ? 1f : Mathf.Clamp01(playerDistance / length);
         public bool Finished => !float.IsPositiveInfinity(finishTime);
         public int FieldSize => rivals.Length + 1;
+        public bool ResultsReady => resultsReady;
+        public IReadOnlyList<RaceStanding> ProvisionalStandings => provisionalStandings;
+        public IReadOnlyList<RaceStanding> ResultStandings => resultStandings;
         public IReadOnlyList<Vector2> MapPath { get; }
-        public Vector2 NextPoint => route.SampleAt(start + NextDistance, out _);
-        private float NextDistance => length * nextCheckpoint / Checkpoints;
+        public Vector2 FinishPoint => MapPath[MapPath.Count - 1];
+        public Vector2 MapStart => route.SampleAt(start + Mathf.Clamp(playerDistance, -MaxGpsStep, length), out _);
+        public float RemainingDistance => Finished ? 0f : Mathf.Max(0f, length - playerDistance);
+        public int NextMapSample => Mathf.Clamp(Mathf.CeilToInt(Progress * (MapPath.Count - 1)), 0, MapPath.Count - 1);
+
+        public Vector2 GuidePoint(float lookAhead) =>
+            route.SampleAt(start + Mathf.Min(length, playerDistance + lookAhead), out _);
 
         public int Position
         {
             get
             {
+                if (Finished) return playerFinishPosition;
                 int position = 1;
                 foreach (Rival rival in rivals)
                 {
-                    if (Finished ? rival.Finish < finishTime :
-                        !float.IsPositiveInfinity(rival.Finish) || rival.Distance > Mathf.Min(playerDistance, NextDistance))
+                    if (!float.IsPositiveInfinity(rival.Finish) || rival.Distance > playerDistance)
                         position++;
                 }
                 return position;
@@ -79,9 +108,10 @@ namespace TeslaRoadster.UI
             street = mode == AuroraPlayMode.RaceStreet;
             circuit = mode == AuroraPlayMode.RaceCircuit;
             level = circuit ? 23.20f : 19.50f;
-            corridor = circuit ? 13f : street ? 7f : 8f;
+            corridor = circuit ? 17f : street ? 9f : 10f;
+            safeLateral = Mathf.Max(0f, (circuit ? 10.5f : street ? 3.8f : 4.8f) - driver.VehicleModel.Size.x * .5f);
             lane = circuit ? 3.1f : street ? Mathf.Max(1.6f, driver.VehicleModel.Size.x * .56f) : 1.9f;
-            int mapSegments = Mathf.CeilToInt(length / 8f);
+            int mapSegments = Mathf.Max(1, Mathf.CeilToInt(length / 4f));
             var mapPoints = new Vector2[mapSegments + 1];
             for (int i = 0; i <= mapSegments; i++)
                 mapPoints[i] = route.SampleAt(start + length * i / mapSegments, out _);
@@ -89,8 +119,10 @@ namespace TeslaRoadster.UI
 
             root = new GameObject("Aurora Race");
             Pose(playerDistance, -lane, out Vector3 playerPose, out Quaternion heading);
-            driver.TeleportToPose(playerPose, heading * Vector3.forward);
+            driver.TeleportToRaceRoad(playerPose, heading * Vector3.forward);
+            lastGpsPosition = Flat(driver.transform.position);
             driver.SetRaceStartHold(true);
+            AuroraAudioSystem.Instance?.PlayRaceCountdown(3);
 
             rivals = new Rival[circuit ? 5 : 3];
             for (int i = 0; i < rivals.Length; i++)
@@ -105,59 +137,137 @@ namespace TeslaRoadster.UI
                     Mathf.Lerp(6.1f, circuit ? 11f : 8.2f, skill),
                     (circuit ? 11f : street ? 8f - setup : 6.4f - setup) * Mathf.Lerp(.78f, 1f, skill));
             }
-
-            markerMaterial = new Material(Shader.Find("Unlit/Color") ?? Shader.Find("Standard"));
-            marker = new GameObject("Điểm kiểm soát").transform;
-            marker.SetParent(root.transform, false);
-            float width = circuit ? 20f : street ? 7.7f : 10.2f;
-            AddMarkerPart(new Vector3(0f, 3.5f, 0f), new Vector3(width, .18f, .18f));
-            AddMarkerPart(new Vector3(-width * .5f, 1.75f, 0f), new Vector3(.18f, 3.5f, .18f));
-            AddMarkerPart(new Vector3(width * .5f, 1.75f, 0f), new Vector3(.18f, 3.5f, .18f));
-            MoveMarker();
         }
 
-        public void Step(float dt, bool allowRecovery)
+        public bool Step(float dt)
         {
             if (Countdown > 0f)
             {
+                int previousCount = Mathf.CeilToInt(Countdown - .001f);
                 Countdown = Mathf.Max(0f, Countdown - dt);
-                if (Countdown <= 0f) driver.SetRaceStartHold(false);
-                return;
+                if (Countdown <= 0f)
+                {
+                    driver.SetRaceStartHold(false);
+                    AuroraAudioSystem.Instance?.PlayRaceGo();
+                }
+                else
+                {
+                    int nextCount = Mathf.CeilToInt(Countdown - .001f);
+                    if (nextCount < previousCount) AuroraAudioSystem.Instance?.PlayRaceCountdown(nextCount);
+                }
+                return false;
             }
 
             Elapsed += dt;
             foreach (Rival rival in rivals) Advance(rival, dt);
-            if (Finished) return;
+            if (Finished) UpdateStandings();
 
             Vector3 player = driver.transform.position;
-            route.Project(new Vector2(player.x, player.z), out _, out float station, out float error, out _);
-            if (error > corridor * corridor)
+            Vector2 gps = Flat(player);
+            route.Project(gps, out _, out float station, out float error, out _);
+            float distance = UnwrapDistance(station);
+            float previous = playerDistance;
+            bool discontinuous = (gps - lastGpsPosition).sqrMagnitude > MaxGpsStep * MaxGpsStep;
+            if (!discontinuous && Mathf.Abs(distance - previous) > MaxGpsStep)
+                distance = ClosestCourseDistance(gps, previous - MaxGpsStep, previous + MaxGpsStep, out error);
+
+            if (discontinuous || error > corridor * corridor || !InsideCourseEnds(distance) ||
+                player.y < RoadPoint(distance, 0f).y - 3f)
             {
-                // A missed city turn can be recovered without restarting the whole race.
-                if (street && allowRecovery && error > 22f * 22f)
-                {
-                    playerDistance = length * (nextCheckpoint - 1) / Checkpoints - 5f;
-                    Pose(playerDistance, -lane, out Vector3 recovery, out Quaternion rotation);
-                    driver.TeleportToPose(recovery, rotation * Vector3.forward);
-                }
-                return;
+                RecoverPlayerAt(discontinuous ? lastGpsPosition : gps, keepLane: false);
+                return true;
             }
 
+            lastGpsPosition = gps;
+            playerDistance = distance;
+            if (Finished) return false;
+
+            float step = distance - previous;
+            if (step > 0f && previous < length && distance >= length)
+            {
+                finishTime = Elapsed - dt * Mathf.Clamp01((distance - length) / step);
+                playerFinishPosition = CalculateFinishPosition(finishTime, GetRivalFinishTimes());
+                UpdateStandings();
+                AuroraAudioSystem.Instance?.PlayFinish();
+            }
+            else
+            {
+                int milestone = Mathf.Min(3, Mathf.FloorToInt(Progress * 4f));
+                if (milestone > announcedMilestones)
+                {
+                    announcedMilestones = milestone;
+                    AuroraAudioSystem.Instance?.PlayCheckpoint();
+                }
+            }
+            return false;
+        }
+
+        public void RecoverPlayer(bool keepLane) =>
+            RecoverPlayerAt(Flat(driver.transform.position), keepLane);
+
+        private void RecoverPlayerAt(Vector2 gps, bool keepLane)
+        {
+            // Rejoin the nearby part of the current lap, including at folded or parallel sections.
+            // Limit forward placement so leaving the course cannot award a shortcut or finish.
+            float first = playerDistance - corridor * 3f;
+            float last = playerDistance + (keepLane ? 2f : 0f);
+            if (!route.Closed)
+            {
+                float lower = DirtEndMargin + 2f - start;
+                float upper = route.TotalLength - DirtEndMargin - 2f - start;
+                first = Mathf.Clamp(first, lower, upper);
+                last = Mathf.Clamp(last, lower, upper);
+            }
+            if (!Finished) last = Mathf.Max(first, Mathf.Min(last, length - .5f));
+            float distance = ClosestCourseDistance(gps, first, last, out _);
+            Vector2 center = route.SampleAt(start + distance, out Vector2 forward);
+            Vector2 right = new Vector2(forward.y, -forward.x);
+            float offset = keepLane ? Mathf.Clamp(Vector2.Dot(gps - center, right), -safeLateral, safeLateral) : 0f;
+            Pose(distance, offset, out Vector3 position, out Quaternion rotation);
+            driver.TeleportToRaceRoad(position, rotation * Vector3.forward);
+            playerDistance = distance;
+            lastGpsPosition = Flat(driver.transform.position);
+        }
+
+        private float UnwrapDistance(float station)
+        {
             float distance = station - start;
             if (route.Closed) distance += Mathf.Round((playerDistance - distance) / route.TotalLength) * route.TotalLength;
-            float previous = playerDistance;
-            if (route.Closed) distance = Mathf.Max(-35f, distance);
-            playerDistance = distance;
-            float step = distance - previous;
-            float gate = NextDistance;
-            if (step <= 0f || step > 12f || previous >= gate || distance < gate) return;
-
-            if (nextCheckpoint == Checkpoints)
-                finishTime = Elapsed - dt * Mathf.Clamp01((distance - gate) / step);
-            else
-                nextCheckpoint++;
-            MoveMarker();
+            return distance;
         }
+
+        private bool InsideCourseEnds(float distance) =>
+            route.Closed || (distance + start >= DirtEndMargin && distance + start <= route.TotalLength - DirtEndMargin);
+
+        private float ClosestCourseDistance(Vector2 point, float first, float last, out float error)
+        {
+            if (!route.Closed)
+            {
+                first = Mathf.Clamp(first, -start, route.TotalLength - start);
+                last = Mathf.Clamp(last, first, route.TotalLength - start);
+            }
+            Vector2 a = route.SampleAt(start + first, out _);
+            float nearest = first;
+            error = (point - a).sqrMagnitude;
+            for (float s = first; s < last;)
+            {
+                float next = Mathf.Min(s + 2f, last);
+                Vector2 b = route.SampleAt(start + next, out _);
+                Vector2 segment = b - a;
+                float t = Mathf.Clamp01(Vector2.Dot(point - a, segment) / Mathf.Max(.0001f, segment.sqrMagnitude));
+                float candidateError = (point - (a + segment * t)).sqrMagnitude;
+                if (candidateError < error)
+                {
+                    error = candidateError;
+                    nearest = Mathf.Lerp(s, next, t);
+                }
+                a = b;
+                s = next;
+            }
+            return nearest;
+        }
+
+        private static Vector2 Flat(Vector3 point) => new Vector2(point.x, point.z);
 
         private void Advance(Rival rival, float dt)
         {
@@ -240,6 +350,62 @@ namespace TeslaRoadster.UI
             foreach (Transform wheel in rival.Wheels) wheel.Rotate(Vector3.right, step * Mathf.Rad2Deg / radius, Space.Self);
         }
 
+        private float[] GetRivalFinishTimes()
+        {
+            var times = new float[rivals.Length];
+            for (int i = 0; i < rivals.Length; i++) times[i] = rivals[i].Finish;
+            return times;
+        }
+
+        private void UpdateStandings()
+        {
+            if (resultsReady || !Finished) return;
+            int completed = 0;
+            foreach (Rival rival in rivals)
+                if (float.IsFinite(rival.Finish)) completed++;
+            if (completed == classifiedRivals) return;
+
+            classifiedRivals = completed;
+            provisionalStandings = BuildStandings(finishTime, GetRivalFinishTimes());
+            if (completed != rivals.Length) return;
+            resultStandings = provisionalStandings;
+            resultsReady = true;
+        }
+
+        internal static int CalculateFinishPosition(float playerTime, float[] rivalTimes)
+        {
+            int position = 1;
+            if (rivalTimes == null) return position;
+            for (int i = 0; i < rivalTimes.Length; i++)
+                if (float.IsFinite(rivalTimes[i]) && rivalTimes[i] < playerTime) position++;
+            return position;
+        }
+
+        internal static RaceStanding[] BuildStandings(float playerTime, float[] rivalTimes)
+        {
+            int rivalCount = rivalTimes != null ? rivalTimes.Length : 0;
+            var entries = new List<(string name, float time, bool player, int order)>(rivalCount + 1);
+            entries.Add(("Bạn", playerTime, true, -1));
+            for (int i = 0; i < rivalCount; i++)
+            {
+                float time = float.IsFinite(rivalTimes[i]) ? rivalTimes[i] : float.PositiveInfinity;
+                entries.Add(($"Tay đua {i + 1}", time, false, i));
+            }
+            entries.Sort((a, b) =>
+            {
+                int byTime = a.time.CompareTo(b.time);
+                if (byTime != 0) return byTime;
+                if (a.player != b.player) return a.player ? -1 : 1;
+                return a.order.CompareTo(b.order);
+            });
+
+            var standings = new RaceStanding[entries.Count];
+            for (int i = 0; i < entries.Count; i++)
+                standings[i] = new RaceStanding(float.IsPositiveInfinity(entries[i].time) ? 0 : i + 1,
+                    entries[i].name, entries[i].time, entries[i].player);
+            return standings;
+        }
+
         private float GapAhead(Rival rival, float offset, bool checkBehind = false)
         {
             float gap = float.PositiveInfinity;
@@ -252,6 +418,8 @@ namespace TeslaRoadster.UI
                 else if (checkBehind && distance > -8f) gap = 0f;
             }
 
+            // A player held at the line by the results panel must not prevent rival classification.
+            if (Finished) return gap;
             Vector3 playerDelta = driver.transform.position - rival.Body.position;
             if (playerDelta.sqrMagnitude < 60f * 60f)
             {
@@ -360,24 +528,6 @@ namespace TeslaRoadster.UI
             rotation = Quaternion.LookRotation(forward.sqrMagnitude > .01f ? forward : Vector3.forward);
         }
 
-        private void AddMarkerPart(Vector3 position, Vector3 scale)
-        {
-            GameObject part = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            part.GetComponent<Collider>().enabled = false;
-            part.GetComponent<MeshRenderer>().sharedMaterial = markerMaterial;
-            part.transform.SetParent(marker, false);
-            part.transform.localPosition = position;
-            part.transform.localScale = scale;
-        }
-
-        private void MoveMarker()
-        {
-            marker.gameObject.SetActive(!Finished);
-            markerMaterial.color = nextCheckpoint == Checkpoints ? new Color(.32f, 1f, .42f) : new Color(.16f, .86f, 1f);
-            Pose(NextDistance, 0f, out Vector3 position, out Quaternion rotation);
-            marker.SetPositionAndRotation(position, rotation);
-        }
-
         public void Dispose()
         {
             if (driver != null) driver.SetRaceStartHold(false);
@@ -386,7 +536,6 @@ namespace TeslaRoadster.UI
                 root.SetActive(false);
                 Object.Destroy(root);
             }
-            if (markerMaterial != null) Object.Destroy(markerMaterial);
         }
     }
 }

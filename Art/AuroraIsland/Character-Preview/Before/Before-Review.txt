@@ -1,0 +1,145 @@
+Aurora character review: Before
+Unity 6000.6.5f1; NVIDIA GeForce RTX 3050 Ti Laptop GPU; Linear
+Actual imported FBX assets; production walking and cockpit code; fixed cameras and lighting for Before/After.
+Edit-mode regression: walking uses explicit dt; cockpit tests call production UpdatePose (Time.deltaTime may be zero).
+  Driver_Minh_Body: vertices=4962, bones=21, slots=10, max weight error=0
+  Driver_Minh_Head: vertices=1929, bones=21, slots=6, max weight error=0
+Driver_Minh: exact 21-bone hierarchy; vertices=6891; world bounds=Center: (0.00, 0.86, 0.03), Extents: (0.44, 0.86, 0.13)
+    Material Cao su đế giày; shader=Standard; rgba=RGBA(0.7412, 0.6784, 0.5804, 1.0000); metallic=0.0000; smoothness=0.1400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Da giày nâu xám; shader=Standard; rgba=RGBA(0.4431, 0.4196, 0.3843, 1.0000); metallic=0.0000; smoothness=0.2500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Da nâu ấm; shader=Standard; rgba=RGBA(0.6980, 0.4863, 0.3882, 1.0000); metallic=0.0000; smoothness=0.3900; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Da vùng má; shader=Standard; rgba=RGBA(0.6667, 0.4431, 0.3686, 1.0000); metallic=0.0000; smoothness=0.3400; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Driver_Minh_Cloth; shader=Standard; rgba=RGBA(0.1843, 0.3961, 0.5961, 1.0000); metallic=0.0000; smoothness=0.2000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Driver_Minh_Patch; shader=Standard; rgba=RGBA(0.3686, 0.7451, 0.8196, 1.0000); metallic=0.0000; smoothness=0.3400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Lòng trắng; shader=Standard; rgba=RGBA(0.9098, 0.8510, 0.7961, 1.0000); metallic=0.0000; smoothness=0.5100; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Mắt nâu; shader=Standard; rgba=RGBA(0.2588, 0.1922, 0.1725, 1.0000); metallic=0.0000; smoothness=0.6100; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Môi; shader=Standard; rgba=RGBA(0.5608, 0.3294, 0.3020, 1.0000); metallic=0.0000; smoothness=0.3100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Thép sơn than; shader=Standard; rgba=RGBA(0.1412, 0.2196, 0.2235, 1.0000); metallic=0.0000; smoothness=0.5400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Tóc đen nâu; shader=Standard; rgba=RGBA(0.1569, 0.1490, 0.1569, 1.0000); metallic=0.0000; smoothness=0.2800; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Vạch và chữ trắng; shader=Standard; rgba=RGBA(0.9725, 0.9216, 0.8667, 1.0000); metallic=0.0000; smoothness=0.4700; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải cotton kem; shader=Standard; rgba=RGBA(0.8745, 0.8157, 0.7098, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải denim đậm; shader=Standard; rgba=RGBA(0.2039, 0.3098, 0.3804, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vữa xanh vịnh; shader=Standard; rgba=RGBA(0.3216, 0.5529, 0.5294, 1.0000); metallic=0.0000; smoothness=0.3400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+PASS: Driver_Minh import
+  Driver_Linh_Body: vertices=4937, bones=21, slots=11, max weight error=0
+  Driver_Linh_Head: vertices=2270, bones=21, slots=7, max weight error=0
+Driver_Linh: exact 21-bone hierarchy; vertices=7207; world bounds=Center: (0.00, 0.82, 0.02), Extents: (0.41, 0.82, 0.12)
+    Material Cao su đế giày; shader=Standard; rgba=RGBA(0.7412, 0.6784, 0.5804, 1.0000); metallic=0.0000; smoothness=0.1400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Da giày nâu xám; shader=Standard; rgba=RGBA(0.4431, 0.4196, 0.3843, 1.0000); metallic=0.0000; smoothness=0.2500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Da sáng ấm; shader=Standard; rgba=RGBA(0.8118, 0.6235, 0.5333, 1.0000); metallic=0.0000; smoothness=0.3900; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Da vùng má; shader=Standard; rgba=RGBA(0.6667, 0.4431, 0.3686, 1.0000); metallic=0.0000; smoothness=0.3400; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Đồng ánh vàng; shader=Standard; rgba=RGBA(0.7765, 0.5843, 0.3176, 1.0000); metallic=0.0000; smoothness=0.6500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Driver_Linh_Cloth; shader=Standard; rgba=RGBA(0.6471, 0.2431, 0.2196, 1.0000); metallic=0.0000; smoothness=0.2000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Driver_Linh_Patch; shader=Standard; rgba=RGBA(0.9569, 0.6784, 0.4039, 1.0000); metallic=0.0000; smoothness=0.3400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Lòng trắng; shader=Standard; rgba=RGBA(0.9098, 0.8510, 0.7961, 1.0000); metallic=0.0000; smoothness=0.5100; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Mắt nâu; shader=Standard; rgba=RGBA(0.2588, 0.1922, 0.1725, 1.0000); metallic=0.0000; smoothness=0.6100; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Môi; shader=Standard; rgba=RGBA(0.5608, 0.3294, 0.3020, 1.0000); metallic=0.0000; smoothness=0.3100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Thép kẽm; shader=Standard; rgba=RGBA(0.4471, 0.5373, 0.5333, 1.0000); metallic=0.0000; smoothness=0.6100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Tóc nâu; shader=Standard; rgba=RGBA(0.2941, 0.2039, 0.1882, 1.0000); metallic=0.0000; smoothness=0.2800; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Vạch và chữ trắng; shader=Standard; rgba=RGBA(0.9725, 0.9216, 0.8667, 1.0000); metallic=0.0000; smoothness=0.4700; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải cotton kem; shader=Standard; rgba=RGBA(0.8745, 0.8157, 0.7098, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải denim đậm; shader=Standard; rgba=RGBA(0.2039, 0.3098, 0.3804, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải denim xanh; shader=Standard; rgba=RGBA(0.2824, 0.3961, 0.4745, 1.0000); metallic=0.0000; smoothness=0.1300; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vữa cam nhạt; shader=Standard; rgba=RGBA(0.8157, 0.5059, 0.4078, 1.0000); metallic=0.0000; smoothness=0.3400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+PASS: Driver_Linh import
+  Driver_Khai_Body: vertices=5599, bones=21, slots=7, max weight error=0
+  Driver_Khai_Head: vertices=2221, bones=21, slots=7, max weight error=0
+Driver_Khai: exact 21-bone hierarchy; vertices=7820; world bounds=Center: (0.00, 0.90, 0.02), Extents: (0.47, 0.90, 0.14)
+    Material Da rám nắng; shader=Standard; rgba=RGBA(0.6000, 0.4039, 0.3137, 1.0000); metallic=0.0000; smoothness=0.3900; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Driver_Khai_Cloth; shader=Standard; rgba=RGBA(0.1922, 0.2863, 0.2784, 1.0000); metallic=0.0000; smoothness=0.2000; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Driver_Khai_Patch; shader=Standard; rgba=RGBA(0.4745, 0.7804, 0.5020, 1.0000); metallic=0.0000; smoothness=0.3400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Lòng trắng; shader=Standard; rgba=RGBA(0.9098, 0.8510, 0.7961, 1.0000); metallic=0.0000; smoothness=0.5100; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Mắt nâu; shader=Standard; rgba=RGBA(0.2588, 0.1922, 0.1725, 1.0000); metallic=0.0000; smoothness=0.6100; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Môi; shader=Standard; rgba=RGBA(0.5608, 0.3294, 0.3020, 1.0000); metallic=0.0000; smoothness=0.3100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Thép kẽm; shader=Standard; rgba=RGBA(0.4471, 0.5373, 0.5333, 1.0000); metallic=0.0000; smoothness=0.6100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Thép sơn than; shader=Standard; rgba=RGBA(0.1412, 0.2196, 0.2235, 1.0000); metallic=0.0000; smoothness=0.5400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Tóc đen nâu; shader=Standard; rgba=RGBA(0.1569, 0.1490, 0.1569, 1.0000); metallic=0.0000; smoothness=0.2800; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Vạch và chữ trắng; shader=Standard; rgba=RGBA(0.9725, 0.9216, 0.8667, 1.0000); metallic=0.0000; smoothness=0.4700; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải đồng phục than; shader=Standard; rgba=RGBA(0.2235, 0.2824, 0.2745, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+PASS: Driver_Khai import
+  NPC_Duy · Mesh: vertices=6589, bones=21, slots=13, max weight error=0
+NPC_Duy: exact 21-bone hierarchy; vertices=6589; world bounds=Center: (0.00, 0.86, 0.03), Extents: (0.44, 0.86, 0.13)
+    Material Cao su đế giày; shader=Standard; rgba=RGBA(0.7412, 0.6784, 0.5804, 1.0000); metallic=0.0000; smoothness=0.1400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Da giày nâu xám; shader=Standard; rgba=RGBA(0.4431, 0.4196, 0.3843, 1.0000); metallic=0.0000; smoothness=0.2500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Da nâu ấm; shader=Standard; rgba=RGBA(0.6980, 0.4863, 0.3882, 1.0000); metallic=0.0000; smoothness=0.3900; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Da vùng má; shader=Standard; rgba=RGBA(0.6667, 0.4431, 0.3686, 1.0000); metallic=0.0000; smoothness=0.3400; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Lòng trắng; shader=Standard; rgba=RGBA(0.9098, 0.8510, 0.7961, 1.0000); metallic=0.0000; smoothness=0.5100; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Mắt nâu; shader=Standard; rgba=RGBA(0.2588, 0.1922, 0.1725, 1.0000); metallic=0.0000; smoothness=0.6100; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Môi; shader=Standard; rgba=RGBA(0.5608, 0.3294, 0.3020, 1.0000); metallic=0.0000; smoothness=0.3100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Thép sơn than; shader=Standard; rgba=RGBA(0.1412, 0.2196, 0.2235, 1.0000); metallic=0.0000; smoothness=0.5400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Tóc đen nâu; shader=Standard; rgba=RGBA(0.1569, 0.1490, 0.1569, 1.0000); metallic=0.0000; smoothness=0.2800; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải cotton kem; shader=Standard; rgba=RGBA(0.8745, 0.8157, 0.7098, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải denim đậm; shader=Standard; rgba=RGBA(0.2039, 0.3098, 0.3804, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải polo xanh; shader=Standard; rgba=RGBA(0.2745, 0.4980, 0.4627, 1.0000); metallic=0.0000; smoothness=0.1400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vữa xanh vịnh; shader=Standard; rgba=RGBA(0.3216, 0.5529, 0.5294, 1.0000); metallic=0.0000; smoothness=0.3400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+PASS: NPC_Duy import
+  NPC_Lan · Mesh: vertices=6914, bones=21, slots=15, max weight error=0
+NPC_Lan: exact 21-bone hierarchy; vertices=6914; world bounds=Center: (0.00, 0.82, 0.02), Extents: (0.41, 0.82, 0.12)
+    Material Cao su đế giày; shader=Standard; rgba=RGBA(0.7412, 0.6784, 0.5804, 1.0000); metallic=0.0000; smoothness=0.1400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Da giày nâu xám; shader=Standard; rgba=RGBA(0.4431, 0.4196, 0.3843, 1.0000); metallic=0.0000; smoothness=0.2500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Da sáng ấm; shader=Standard; rgba=RGBA(0.8118, 0.6235, 0.5333, 1.0000); metallic=0.0000; smoothness=0.3900; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Da vùng má; shader=Standard; rgba=RGBA(0.6667, 0.4431, 0.3686, 1.0000); metallic=0.0000; smoothness=0.3400; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Đồng ánh vàng; shader=Standard; rgba=RGBA(0.7765, 0.5843, 0.3176, 1.0000); metallic=0.0000; smoothness=0.6500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Lòng trắng; shader=Standard; rgba=RGBA(0.9098, 0.8510, 0.7961, 1.0000); metallic=0.0000; smoothness=0.5100; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Mắt nâu; shader=Standard; rgba=RGBA(0.2588, 0.1922, 0.1725, 1.0000); metallic=0.0000; smoothness=0.6100; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Môi; shader=Standard; rgba=RGBA(0.5608, 0.3294, 0.3020, 1.0000); metallic=0.0000; smoothness=0.3100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Thép kẽm; shader=Standard; rgba=RGBA(0.4471, 0.5373, 0.5333, 1.0000); metallic=0.0000; smoothness=0.6100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Tóc nâu; shader=Standard; rgba=RGBA(0.2941, 0.2039, 0.1882, 1.0000); metallic=0.0000; smoothness=0.2800; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải cotton kem; shader=Standard; rgba=RGBA(0.8745, 0.8157, 0.7098, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải denim đậm; shader=Standard; rgba=RGBA(0.2039, 0.3098, 0.3804, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải denim xanh; shader=Standard; rgba=RGBA(0.2824, 0.3961, 0.4745, 1.0000); metallic=0.0000; smoothness=0.1300; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải khoác hồng đất; shader=Standard; rgba=RGBA(0.7373, 0.4745, 0.4667, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vữa cam nhạt; shader=Standard; rgba=RGBA(0.8157, 0.5059, 0.4078, 1.0000); metallic=0.0000; smoothness=0.3400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+PASS: NPC_Lan import
+  NPC_Khoa · Mesh: vertices=7281, bones=21, slots=11, max weight error=0
+NPC_Khoa: exact 21-bone hierarchy; vertices=7281; world bounds=Center: (0.00, 0.90, 0.02), Extents: (0.47, 0.90, 0.14)
+    Material Áo phản quang vàng chanh; shader=Standard; rgba=RGBA(0.8431, 0.7843, 0.2667, 1.0000); metallic=0.0000; smoothness=0.3100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Băng phản quang bạc; shader=Standard; rgba=RGBA(0.7804, 0.8392, 0.8039, 1.0000); metallic=0.0000; smoothness=0.6200; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Da rám nắng; shader=Standard; rgba=RGBA(0.6000, 0.4039, 0.3137, 1.0000); metallic=0.0000; smoothness=0.3900; type=skin; specular=metallic-workflow F0=0.04; texture=none
+    Material Lòng trắng; shader=Standard; rgba=RGBA(0.9098, 0.8510, 0.7961, 1.0000); metallic=0.0000; smoothness=0.5100; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Mắt nâu; shader=Standard; rgba=RGBA(0.2588, 0.1922, 0.1725, 1.0000); metallic=0.0000; smoothness=0.6100; type=eye; specular=metallic-workflow F0=0.04; texture=none
+    Material Môi; shader=Standard; rgba=RGBA(0.5608, 0.3294, 0.3020, 1.0000); metallic=0.0000; smoothness=0.3100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Thép kẽm; shader=Standard; rgba=RGBA(0.4471, 0.5373, 0.5333, 1.0000); metallic=0.0000; smoothness=0.6100; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Thép sơn than; shader=Standard; rgba=RGBA(0.1412, 0.2196, 0.2235, 1.0000); metallic=0.0000; smoothness=0.5400; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Tóc đen nâu; shader=Standard; rgba=RGBA(0.1569, 0.1490, 0.1569, 1.0000); metallic=0.0000; smoothness=0.2800; type=hair; specular=metallic-workflow F0=0.04; texture=none
+    Material Vạch và chữ trắng; shader=Standard; rgba=RGBA(0.9725, 0.9216, 0.8667, 1.0000); metallic=0.0000; smoothness=0.4700; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+    Material Vải đồng phục than; shader=Standard; rgba=RGBA(0.2235, 0.2824, 0.2745, 1.0000); metallic=0.0000; smoothness=0.1500; type=outfit/other; specular=metallic-workflow F0=0.04; texture=none
+PASS: NPC_Khoa import
+Capture: Before-Driver_Minh-Portrait.png; camera=(0.105, 1.592, 1.095); target=(0.000, 1.557, -0.005); fov=26; 1440x1800
+Capture: Before-Driver_Minh-FullBody.png; camera=(1.400, 1.070, 3.700); target=(0.000, 0.880, 0.000); fov=31; 1440x1800
+  PASS walking: Driver_Minh; 70 explicit-dt steps, 5 baked poses/skin, motion=34.00 degrees.
+PASS: Driver_Minh walking
+Capture: Before-Driver_Linh-Portrait.png; camera=(0.105, 1.519, 1.095); target=(0.000, 1.484, -0.005); fov=26; 1440x1800
+Capture: Before-Driver_Linh-FullBody.png; camera=(1.400, 1.070, 3.700); target=(0.000, 0.880, 0.000); fov=31; 1440x1800
+  PASS walking: Driver_Linh; 70 explicit-dt steps, 5 baked poses/skin, motion=34.00 degrees.
+PASS: Driver_Linh walking
+Capture: Before-Driver_Khai-Portrait.png; camera=(0.105, 1.651, 1.095); target=(0.000, 1.616, -0.005); fov=26; 1440x1800
+Capture: Before-Driver_Khai-FullBody.png; camera=(1.400, 1.070, 3.700); target=(0.000, 0.880, 0.000); fov=31; 1440x1800
+  PASS walking: Driver_Khai; 70 explicit-dt steps, 5 baked poses/skin, motion=34.00 degrees.
+PASS: Driver_Khai walking
+Capture: Before-NPC_Duy-Portrait.png; camera=(0.105, 1.592, 1.095); target=(0.000, 1.557, -0.005); fov=26; 1440x1800
+Capture: Before-NPC_Duy-FullBody.png; camera=(1.400, 1.070, 3.700); target=(0.000, 0.880, 0.000); fov=31; 1440x1800
+  PASS walking: NPC_Duy; 70 explicit-dt steps, 5 baked poses/skin, motion=34.00 degrees.
+PASS: NPC_Duy walking
+Capture: Before-NPC_Lan-Portrait.png; camera=(0.105, 1.519, 1.095); target=(0.000, 1.484, -0.005); fov=26; 1440x1800
+Capture: Before-NPC_Lan-FullBody.png; camera=(1.400, 1.070, 3.700); target=(0.000, 0.880, 0.000); fov=31; 1440x1800
+  PASS walking: NPC_Lan; 70 explicit-dt steps, 5 baked poses/skin, motion=34.00 degrees.
+PASS: NPC_Lan walking
+Capture: Before-NPC_Khoa-Portrait.png; camera=(0.105, 1.651, 1.095); target=(0.000, 1.616, -0.005); fov=26; 1440x1800
+Capture: Before-NPC_Khoa-FullBody.png; camera=(1.400, 1.070, 3.700); target=(0.000, 0.880, 0.000); fov=31; 1440x1800
+  PASS walking: NPC_Khoa; 70 explicit-dt steps, 5 baked poses/skin, motion=34.00 degrees.
+PASS: NPC_Khoa walking
+Capture: Before-Drivers-Lineup.png; camera=(0.100, 1.120, 5.300); target=(0.000, 0.880, 0.000); fov=31; 2400x1500
+Capture: Before-NPCs-Lineup.png; camera=(0.100, 1.120, 5.300); target=(0.000, 0.880, 0.000); fov=31; 2400x1500
+Capture: Before-Drivers-Walking-Lineup.png; camera=(0.100, 1.120, 5.300); target=(0.000, 0.880, 0.000); fov=31; 2400x1500
+Capture: Before-NPCs-Walking-Lineup.png; camera=(0.100, 1.120, 5.300); target=(0.000, 0.880, 0.000); fov=31; 2400x1500
+Cockpit captures instantiate the production RoadsterCabinDetail (Thrust selection); exterior shell omitted to show the actor.
+Capture: Before-Driver_Minh-SeatedCockpit.png; camera=(-1.550, 1.250, 1.350); target=(-0.300, 0.860, 0.020); fov=39; 1920x1440
+Capture: Before-Driver-FirstPerson-HeadHidden.png; camera=(-0.360, 1.005, -0.130); target=(-0.360, 0.765, 2.870); fov=73; 1920x1200
+  PASS cockpit: Driver_Minh; select/reselect, seat anchor, 9 steering/gear + 3 selector-reach poses, head hide/restore and hidden-head swap.
+Capture: Before-Driver_Linh-SeatedCockpit.png; camera=(-1.550, 1.250, 1.350); target=(-0.300, 0.860, 0.020); fov=39; 1920x1440
+  PASS cockpit: Driver_Linh; select/reselect, seat anchor, 9 steering/gear + 3 selector-reach poses, head hide/restore and hidden-head swap.
+Capture: Before-Driver_Khai-SeatedCockpit.png; camera=(-1.550, 1.250, 1.350); target=(-0.300, 0.860, 0.020); fov=39; 1920x1440
+  PASS cockpit: Driver_Khai; select/reselect, seat anchor, 9 steering/gear + 3 selector-reach poses, head hide/restore and hidden-head swap.
+PASS: Production roster and seated cockpit
+RESULT: PASS; failures=0

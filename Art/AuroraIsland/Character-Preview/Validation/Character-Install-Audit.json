@@ -1,0 +1,63 @@
+﻿{
+    "date":  "2026-11-26T22:32:27.0902601+07:00",
+    "unityVersion":  "6000.6.5f1",
+    "installedModels":  [
+                            {
+                                "id":  "Driver_Minh",
+                                "path":  "Assets\\04_NhanVat\\Resources\\AuroraDrivers\\Driver_Minh.fbx",
+                                "sha256":  "389E238746C5F4943B9A69577B19C6CB6B9C87D390F749BE8495BF83908AB3F6",
+                                "studioMatches":  true,
+                                "gameFixtureMatches":  true,
+                                "metadataUnchanged":  true,
+                                "metadataSHA256":  "146E4914E20E44579D22239EB0773901E620FB41084FB4DC8D5122FFC72AD2C2"
+                            },
+                            {
+                                "id":  "Driver_Linh",
+                                "path":  "Assets\\04_NhanVat\\Resources\\AuroraDrivers\\Driver_Linh.fbx",
+                                "sha256":  "9863AD594BCC1EC25494FFEDA74592CDDF3A2BFF43CC67D4D5B38F0C0CDAD6F3",
+                                "studioMatches":  true,
+                                "gameFixtureMatches":  true,
+                                "metadataUnchanged":  true,
+                                "metadataSHA256":  "36BE86DB0E2EF50509153534E253F460CECEF4B2A4B1AE8B0D3EAE38E832451E"
+                            },
+                            {
+                                "id":  "Driver_Khai",
+                                "path":  "Assets\\04_NhanVat\\Resources\\AuroraDrivers\\Driver_Khai.fbx",
+                                "sha256":  "40882E6DB297ED861E019791B455619E8962FCB9A4A3ED2C5FEBA154193D9DD5",
+                                "studioMatches":  true,
+                                "gameFixtureMatches":  true,
+                                "metadataUnchanged":  true,
+                                "metadataSHA256":  "69650041F0EF0A3115D8B61A11E12CEEE8B0828A636E1D9794DA4D1B0D1DD841"
+                            },
+                            {
+                                "id":  "NPC_Duy",
+                                "path":  "Assets\\04_NhanVat\\NPC_Duy.fbx",
+                                "sha256":  "8314154B468F8F3E6457760E782E33A53744F4675AC217E2940907590294DD17",
+                                "studioMatches":  true,
+                                "gameFixtureMatches":  true,
+                                "metadataUnchanged":  true,
+                                "metadataSHA256":  "1519D414A34568FFD98C14D2885EC7912497F45E28F83B4D450FFCA58B782AF3"
+                            },
+                            {
+                                "id":  "NPC_Lan",
+                                "path":  "Assets\\04_NhanVat\\NPC_Lan.fbx",
+                                "sha256":  "ACA0CE67D73B662A79702134155A4F6F909CF33929F85698E32CE00B5C8E4793",
+                                "studioMatches":  true,
+                                "gameFixtureMatches":  true,
+                                "metadataUnchanged":  true,
+                                "metadataSHA256":  "53056CD99D59107DDE08BB6AAA815AC29310A25D0D410C6D70A641C8822F1DF3"
+                            },
+                            {
+                                "id":  "NPC_Khoa",
+                                "path":  "Assets\\04_NhanVat\\NPC_Khoa.fbx",
+                                "sha256":  "85A6D40BFA4C9E9D81965F4C1DB6A9DB1FB4BBF439995D60B0A04B672F465496",
+                                "studioMatches":  true,
+                                "gameFixtureMatches":  true,
+                                "metadataUnchanged":  true,
+                                "metadataSHA256":  "284066BD6614518F1C2EA92F1905F59F9C025B68B0DD3A0C5EAB47CE3C2395DF"
+                            }
+                        ],
+    "sourceBlendSHA256":  "8EB50815F422150D6E07997199CED5400E22B333C8267B4436781A49C6032860",
+    "sourceBackup":  "C:\\Users\\chinh\\AppData\\Local\\Temp\\opencode\\Aurora-Characters-PreInstall-20261126-222425",
+    "result":  "PASS"
+}

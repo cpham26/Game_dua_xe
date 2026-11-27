@@ -23,6 +23,13 @@ DRIVERS = (
 
 
 def suit_details(mesh, number):
+    if hasattr(mesh, "garment_profile"):
+        from aurora_realistic_outfits import _front, _surface_patch
+        profile = mesh.garment_profile
+        _surface_patch(mesh, profile, -.120, -.060, 1.242, 1.279, "driver_patch", .0025)
+        point = _front(profile, -.090, 1.251, .006)
+        mesh.text(number, point, .022, "white", "Chest")
+        return
     mesh.box((-.090, -.091, 1.255), (.070, .014, .045), "driver_patch", .005, "Chest")
     mesh.text(number, (-.09, -.100, 1.254), .027, "white", "Chest")
     for side, arm in ((-1, "RightUpperArm"), (1, "LeftUpperArm")):

@@ -22,7 +22,9 @@ namespace TeslaRoadster.UI
             dark = unlit;
             avenue = onAvenue;
             offset = junctionOffset;
-            Apply(0f);
+            materials = null;
+            previous = -1;
+            Apply(Time.timeSinceLevelLoad);
         }
 
         private void Update() => Apply(Time.timeSinceLevelLoad);
@@ -37,11 +39,13 @@ namespace TeslaRoadster.UI
 
         public void Apply(float seconds)
         {
+            if (housing == null || slots == null || lit == null) return;
             int colour = ColourAt(avenue, offset, seconds);
             if (previous == colour) return;
             materials ??= housing.sharedMaterials;
             for (int i = 0; i < slots.Length; i++)
-                materials[slots[i]] = i == colour ? lit[i] : dark;
+                if (slots[i] >= 0 && slots[i] < materials.Length)
+                    materials[slots[i]] = i == colour && i < lit.Length ? lit[i] : dark;
             housing.sharedMaterials = materials;
             previous = colour;
         }

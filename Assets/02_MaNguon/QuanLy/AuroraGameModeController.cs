@@ -31,9 +31,6 @@ namespace TeslaRoadster.UI
         private const float CircuitAccessBarrierZ = -4355.5f;
         private const float CircuitAccessBarrierWidth = 26f;
         private const float BarrierHeight = 2.8f;
-        private const float DirtBarrierWidth = 16.4f;
-        private const float DirtBarrierStationInset = 38f;
-        private const float DirtCorridorHalfWidth = 68f;
         private const float WarningDuration = 3.2f;
         private const float CelebrationDuration = 4.2f;
 
@@ -184,6 +181,8 @@ namespace TeslaRoadster.UI
         private AuroraPlayMode mode = AuroraPlayMode.Lobby;
         private AuroraPlayMode returnMode = AuroraPlayMode.Lobby;
         private bool isCustomizerOpen;
+        private bool showRaceResults;
+        private Vector2 raceResultsScroll;
 
         // Splines & physical containment barriers
         private SampledSpline2D circuitSpline;
@@ -193,9 +192,6 @@ namespace TeslaRoadster.UI
         private float dirtStartStation;
         private float dirtFinishStation;
         private GameObject circuitBarrierRoot;
-        private GameObject dirtSouthBarrierRoot;
-        private GameObject dirtNorthBarrierRoot;
-        private bool barriersBuilt;
 
         private readonly List<Material> ownedMaterials = new List<Material>(8);
         private readonly List<Texture2D> ownedTextures = new List<Texture2D>(4);
@@ -207,11 +203,8 @@ namespace TeslaRoadster.UI
         private float bestDirtStageSeconds;
         private float bestStreetLapSeconds;
 
-        internal IReadOnlyList<Vector2> ActiveRacePath => race?.MapPath;
-        internal Vector2 NextRacePoint => race != null ? race.NextPoint : Vector2.zero;
-        internal bool ShowRaceCheckpoint => race != null && !race.Finished;
+        internal AuroraRaceSession ActiveRace => race;
 
-        private float recoveryCooldown;
         private string warningText = string.Empty;
         private float warningTimer;
         private string celebrationText = string.Empty;
@@ -310,8 +303,6 @@ namespace TeslaRoadster.UI
             CloseCarPreview();
             EndRace();
             DestroyBarrier(ref circuitBarrierRoot);
-            DestroyBarrier(ref dirtSouthBarrierRoot);
-            DestroyBarrier(ref dirtNorthBarrierRoot);
 
             for (int i = 0; i < ownedMaterials.Count; i++)
             {
@@ -330,6 +321,10 @@ namespace TeslaRoadster.UI
 
         public void BindVehicle(RoadsterIslandDrive vehicleDriver, RoadsterHUD vehicleHud, RoadsterColorCustomizer vehicleCustomizer)
         {
+            CloseDriverPreview();
+            CloseCarPreview();
+            choseCarBeforeMode = false;
+            islandCamera?.CloseNavigationMap();
             if (driver != null && driver.OnResetRequested == HandleResetRequested)
             {
                 driver.OnResetRequested = null;
@@ -348,8 +343,8 @@ namespace TeslaRoadster.UI
             }
 
             EnsureSplinesInitialized();
-            EnsureBarriersBuilt();
-            SetBarriersState(circuitActive: false, dirtActive: false);
+            EnsureCircuitBarrierBuilt();
+            SetCircuitBarrierActive(false);
 
             isCustomizerOpen = false;
             mode = AuroraPlayMode.Lobby;
@@ -370,7 +365,7 @@ namespace TeslaRoadster.UI
             choseCarBeforeMode = false;
             EndRace();
             islandCamera?.CloseNavigationMap();
-            SetBarriersState(circuitActive: false, dirtActive: false);
+            SetCircuitBarrierActive(false);
             isCustomizerOpen = false;
             mode = AuroraPlayMode.Lobby;
             returnMode = AuroraPlayMode.Lobby;
@@ -512,7 +507,7 @@ namespace TeslaRoadster.UI
 
             islandCamera?.CloseNavigationMap();
             EnsureSplinesInitialized();
-            EnsureBarriersBuilt();
+            EnsureCircuitBarrierBuilt();
             isCustomizerOpen = false;
             hud?.CloseShowcasePreviews(resetAeroAutomatic: true);
             ClearMessages();
@@ -523,9 +518,8 @@ namespace TeslaRoadster.UI
             EndRace();
             mode = targetMode;
             returnMode = targetMode;
-            recoveryCooldown = 0.5f;
 
-            SetBarriersState(mode == AuroraPlayMode.RaceCircuit, mode == AuroraPlayMode.RaceDirtPass);
+            SetCircuitBarrierActive(mode == AuroraPlayMode.RaceCircuit);
             StartDrivingMode();
         }
 
@@ -570,17 +564,20 @@ namespace TeslaRoadster.UI
         {
             race?.Dispose();
             race = null;
+            showRaceResults = false;
             if (streetTraffic != null) streetTraffic.SetRaceClosed(false);
             streetTraffic = null;
         }
 
-        private bool HandleResetRequested()
+        private bool HandleResetRequested(bool automatic)
         {
-            if (IsInLobbyOrMenu)
+            if (IsInLobbyOrMenu) return true;
+            if (race == null) return false;
+            if (race.Countdown <= 0f)
             {
-                return true;
+                race.RecoverPlayer(keepLane: !automatic);
+                ShowBoundaryWarning(automatic ? "Đã đưa xe về đoạn đường đua gần nhất" : "Đã dựng lại xe trên đường đua");
             }
-            RestartActiveMode();
             return true;
         }
 
@@ -594,8 +591,6 @@ namespace TeslaRoadster.UI
             float unscaledDt = Mathf.Clamp(Time.unscaledDeltaTime, 0f, 0.1f);
             if (warningTimer > 0f) warningTimer = Mathf.Max(0f, warningTimer - unscaledDt);
             if (celebrationTimer > 0f) celebrationTimer = Mathf.Max(0f, celebrationTimer - unscaledDt);
-            if (recoveryCooldown > 0f) recoveryCooldown = Mathf.Max(0f, recoveryCooldown - unscaledDt);
-
         }
 
         private void FixedUpdate()
@@ -603,14 +598,9 @@ namespace TeslaRoadster.UI
             if (race == null || driver == null || driver.IsShowcaseParked || AuroraSettingsOverlay.IsOpen) return;
 
             bool wasFinished = race.Finished;
-            race.Step(Time.fixedDeltaTime, allowRecovery: recoveryCooldown <= 0f);
+            if (race.Step(Time.fixedDeltaTime))
+                ShowBoundaryWarning("Đã đưa xe về đoạn đường đua gần nhất");
             if (!wasFinished && race.Finished) SaveRaceResult();
-            if (recoveryCooldown > 0f || race.Countdown > 0f) return;
-
-            if (mode == AuroraPlayMode.RaceCircuit)
-                EnforceCircuitGeofence();
-            else if (mode == AuroraPlayMode.RaceDirtPass)
-                EnforceDirtPassGeofence();
         }
 
         // ---- Splines, Barriers & Containment ----
@@ -657,10 +647,9 @@ namespace TeslaRoadster.UI
             }
         }
 
-        private void EnsureBarriersBuilt()
+        private void EnsureCircuitBarrierBuilt()
         {
-            if (barriersBuilt) return;
-            barriersBuilt = true;
+            if (circuitBarrierRoot != null) return;
 
             EnsureSplinesInitialized();
             if (dirtRoadCollider == null)
@@ -674,17 +663,11 @@ namespace TeslaRoadster.UI
                 "Mat_Aurora_CircuitBarrierChevron",
                 new Color(0.86f, 0.13f, 0.16f, 1f),
                 new Color(0.96f, 0.97f, 0.99f, 1f));
-            Material dirtChevronMat = CreateChevronMaterial(
-                "Mat_Aurora_DirtBarrierChevron",
-                new Color(0.95f, 0.74f, 0.08f, 1f),
-                new Color(0.10f, 0.11f, 0.13f, 1f));
             Material concreteMat = CreateSolidMaterial("Mat_Aurora_BarrierConcrete", new Color(0.76f, 0.78f, 0.80f, 1f), 0.08f, 0.28f);
             Material steelMat = CreateSolidMaterial("Mat_Aurora_BarrierSteel", new Color(0.18f, 0.21f, 0.25f, 1f), 0.78f, 0.56f);
             Material circuitBeaconMat = CreateEmissiveMaterial("Mat_Aurora_CircuitBeacon", new Color(1.00f, 0.22f, 0.22f, 1f), 1.4f);
-            Material dirtBeaconMat = CreateEmissiveMaterial("Mat_Aurora_DirtBeacon", new Color(1.00f, 0.72f, 0.12f, 1f), 1.3f);
-
-            // 1. Circuit North Access Barrier Gate (seals x = 468.5..491.5 at z = -4355.5, leaving pit lane x = 510..940 open)
-            float circuitY = FindRoadGroundY(new Vector2(CircuitAccessCenterX, CircuitAccessBarrierZ), preferDirt: false, fallbackY: CircuitPaddockY);
+            // Circuit north access gate leaves the pit lane open.
+            float circuitY = FindRoadGroundY(new Vector2(CircuitAccessCenterX, CircuitAccessBarrierZ));
             circuitBarrierRoot = BuildBarrierGate(
                 "Aurora_Circuit_Race_Barrier",
                 new Vector3(CircuitAccessCenterX, circuitY, CircuitAccessBarrierZ),
@@ -696,38 +679,7 @@ namespace TeslaRoadster.UI
                 steelMat,
                 circuitBeaconMat);
 
-            // 2. Dirt Pass South Barrier Gate (~38m inside south entrance from (-1080, 3770) toward (-758, 3820))
-            Vector2 southXZ = dirtSpline.SampleAt(DirtBarrierStationInset, out Vector2 southTan);
-            float southY = FindRoadGroundY(southXZ, preferDirt: true, fallbackY: 16f);
-            Quaternion southRot = Quaternion.LookRotation(new Vector3(southTan.x, 0f, southTan.y), Vector3.up);
-            dirtSouthBarrierRoot = BuildBarrierGate(
-                "Aurora_DirtPass_South_Barrier",
-                new Vector3(southXZ.x, southY, southXZ.y),
-                southRot,
-                DirtBarrierWidth,
-                BarrierHeight,
-                dirtChevronMat,
-                concreteMat,
-                steelMat,
-                dirtBeaconMat);
-
-            // 3. Dirt Pass North Barrier Gate (~38m inside north exit from (-1900, 5350) toward (-1380, 5430))
-            float northStation = Mathf.Max(DirtBarrierStationInset + 50f, dirtSpline.TotalLength - DirtBarrierStationInset);
-            Vector2 northXZ = dirtSpline.SampleAt(northStation, out Vector2 northTan);
-            float northY = FindRoadGroundY(northXZ, preferDirt: true, fallbackY: 16f);
-            Quaternion northRot = Quaternion.LookRotation(new Vector3(northTan.x, 0f, northTan.y), Vector3.up);
-            dirtNorthBarrierRoot = BuildBarrierGate(
-                "Aurora_DirtPass_North_Barrier",
-                new Vector3(northXZ.x, northY, northXZ.y),
-                northRot,
-                DirtBarrierWidth,
-                BarrierHeight,
-                dirtChevronMat,
-                concreteMat,
-                steelMat,
-                dirtBeaconMat);
-
-            SetBarriersState(circuitActive: false, dirtActive: false);
+            SetCircuitBarrierActive(false);
         }
 
         private GameObject BuildBarrierGate(
@@ -888,110 +840,28 @@ namespace TeslaRoadster.UI
             return mat;
         }
 
-        private void SetBarriersState(bool circuitActive, bool dirtActive)
+        private void SetCircuitBarrierActive(bool active)
         {
-            if (circuitBarrierRoot != null) circuitBarrierRoot.SetActive(circuitActive);
-            if (dirtSouthBarrierRoot != null) dirtSouthBarrierRoot.SetActive(dirtActive);
-            if (dirtNorthBarrierRoot != null) dirtNorthBarrierRoot.SetActive(dirtActive);
+            if (circuitBarrierRoot != null) circuitBarrierRoot.SetActive(active);
         }
 
-        private float FindRoadGroundY(Vector2 xz, bool preferDirt, float fallbackY)
+        private float FindRoadGroundY(Vector2 xz)
         {
             Vector3 origin = new Vector3(xz.x, 900f, xz.y);
             RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, 1100f, ~0, QueryTriggerInteraction.Ignore);
-            float bestAny = float.NegativeInfinity;
-            float bestDirt = float.NegativeInfinity;
-
-            for (int i = 0; i < hits.Length; i++)
+            float ground = float.NegativeInfinity;
+            foreach (RaycastHit hit in hits)
             {
-                RaycastHit hit = hits[i];
-                if (hit.collider == null) continue;
-                if (hit.rigidbody != null) continue;
-                if (driver != null && hit.collider.transform.IsChildOf(driver.transform)) continue;
-                if (IsBarrierCollider(hit.collider)) continue;
-
-                if (preferDirt && dirtRoadCollider != null && hit.collider == dirtRoadCollider)
-                {
-                    if (hit.point.y > bestDirt) bestDirt = hit.point.y;
-                }
-                if (hit.point.y > bestAny) bestAny = hit.point.y;
+                if (hit.rigidbody != null || (driver != null && hit.collider.transform.IsChildOf(driver.transform))) continue;
+                ground = Mathf.Max(ground, hit.point.y);
             }
-
-            if (preferDirt && bestDirt > float.NegativeInfinity) return bestDirt;
-            return bestAny > float.NegativeInfinity ? bestAny : fallbackY;
-        }
-
-        private bool IsBarrierCollider(Collider col)
-        {
-            if (col == null) return false;
-            Transform t = col.transform;
-            return (circuitBarrierRoot != null && t.IsChildOf(circuitBarrierRoot.transform)) ||
-                   (dirtSouthBarrierRoot != null && t.IsChildOf(dirtSouthBarrierRoot.transform)) ||
-                   (dirtNorthBarrierRoot != null && t.IsChildOf(dirtNorthBarrierRoot.transform));
-        }
-
-        private void EnforceCircuitGeofence()
-        {
-            if (circuitSpline == null || driver == null) return;
-
-            Vector3 p = driver.transform.position;
-            bool inPitPaddock = p.x >= 505f && p.x <= 945f && p.z >= -4375f && p.z <= -4302f;
-            bool outsidePerimeter = p.x < -340f || p.x > 1740f || p.z < -5910f || p.z > -4295f;
-            bool northAccessExit = p.z > -4354.0f && p.x < 508.0f;
-            bool northEastExit = p.z > -4354.0f && p.x > 942.0f;
-
-            circuitSpline.Project(new Vector2(p.x, p.z), out Vector2 nearestXZ, out _, out float distSq, out Vector2 tangent);
-            bool leftCorridor = !inPitPaddock && distSq > 44f * 44f;
-
-            if (!outsidePerimeter && !northAccessExit && !northEastExit && !leftCorridor)
-            {
-                return;
-            }
-
-            float groundY = FindRoadGroundY(nearestXZ, preferDirt: false, fallbackY: CircuitPaddockY);
-            Vector3 recoverPos = new Vector3(nearestXZ.x, groundY, nearestXZ.y);
-            Vector3 recoverHeading = new Vector3(tangent.x, 0f, tangent.y);
-            if (recoverHeading.sqrMagnitude < 0.01f) recoverHeading = Vector3.right;
-
-            driver.TeleportToPose(recoverPos, recoverHeading.normalized, keepSpeed: false);
-            recoveryCooldown = 0.45f;
-            ShowBoundaryWarning("Khu vực Trường đua — Không thể rời khỏi đường đua!");
-        }
-
-        private void EnforceDirtPassGeofence()
-        {
-            if (dirtSpline == null || driver == null) return;
-
-            Vector3 p = driver.transform.position;
-            dirtSpline.Project(new Vector2(p.x, p.z), out _, out float station, out float distSq, out _);
-
-            float minAllowedS = DirtBarrierStationInset + 6f;
-            float maxAllowedS = dirtSpline.TotalLength - (DirtBarrierStationInset + 6f);
-            bool pastSouthGate = station < minAllowedS;
-            bool pastNorthGate = station > maxAllowedS;
-            bool outsideCorridor = distSq > DirtCorridorHalfWidth * DirtCorridorHalfWidth;
-
-            if (!pastSouthGate && !pastNorthGate && !outsideCorridor)
-            {
-                return;
-            }
-
-            float safeStation = Mathf.Clamp(station, DirtBarrierStationInset + 22f, dirtSpline.TotalLength - (DirtBarrierStationInset + 22f));
-            Vector2 safeXZ = dirtSpline.SampleAt(safeStation, out Vector2 safeTangent);
-            float groundY = FindRoadGroundY(safeXZ, preferDirt: true, fallbackY: p.y);
-            Vector3 recoverPos = new Vector3(safeXZ.x, groundY, safeXZ.y);
-
-            Vector2 dir2D = pastNorthGate ? -safeTangent : safeTangent;
-            Vector3 recoverHeading = new Vector3(dir2D.x, 0f, dir2D.y);
-            if (recoverHeading.sqrMagnitude < 0.01f) recoverHeading = Vector3.forward;
-
-            driver.TeleportToPose(recoverPos, recoverHeading.normalized, keepSpeed: false);
-            recoveryCooldown = 0.45f;
-            ShowBoundaryWarning("Khu vực Đèo đất — Không thể rời khỏi chặng đua!");
+            return float.IsNegativeInfinity(ground) ? CircuitPaddockY : ground;
         }
 
         private void SaveRaceResult()
         {
+            SetRaceResultsVisible(true);
+            raceResultsScroll = Vector2.zero;
             string key;
             float previous;
             switch (mode)
@@ -1019,6 +889,13 @@ namespace TeslaRoadster.UI
             }
             ShowCelebration($"VỀ ĐÍCH · HẠNG {race.Position}/{race.FieldSize} · {FormatRaceTime(race.Time)}" +
                 (record ? " · KỶ LỤC MỚI!" : string.Empty));
+        }
+
+        private void SetRaceResultsVisible(bool visible)
+        {
+            showRaceResults = visible;
+            if (race != null && race.Finished && driver != null)
+                driver.SetRaceStartHold(visible);
         }
 
         private void LoadBestTimes()
@@ -1505,7 +1382,7 @@ namespace TeslaRoadster.UI
             AuroraLiquidGlass.DrawGlassDivider(new Rect(innerX, footerY - 8f, innerW, 2f));
             AuroraLiquidGlass.DrawShadowedLabel(
                 new Rect(innerX, footerY + 6f, innerW, 22f),
-                "Shift: Kích hoạt Nitro  ·  R: Đặt lại xe  ·  Esc: Quay lại",
+                "Shift: Kích hoạt Nitro  ·  R: Dựng lại xe  ·  Esc: Quay lại",
                 AuroraLiquidGlass.MutedStyle);
         }
 
@@ -1558,7 +1435,7 @@ namespace TeslaRoadster.UI
             }
         }
 
-        public void DrawRaceTelemetryHud(float sw, float sh, float topY)
+        public bool DrawRaceTelemetryHud(float sw, float sh, float topY)
         {
             EnsureLocalStyles();
 
@@ -1619,9 +1496,14 @@ namespace TeslaRoadster.UI
             {
                 float toastW = Mathf.Min(availW, 450f);
                 var toast = new Rect(centerAnchorX(toastW), cursorY, toastW, 32f);
-                AuroraLiquidGlass.DrawGlassPill(toast, active: true, accent: new Color(.24f, .88f, .58f));
-                AuroraLiquidGlass.DrawShadowedLabel(toast, celebrationTimer > 0f
-                    ? celebrationText : "Nhấn R để đua lại", centeredHeaderStyle);
+                if (showRaceResults)
+                {
+                    AuroraLiquidGlass.DrawGlassPill(toast, active: true, accent: new Color(.24f, .88f, .58f));
+                    AuroraLiquidGlass.DrawShadowedLabel(toast, celebrationTimer > 0f
+                        ? celebrationText : "Đã về đích", centeredHeaderStyle);
+                }
+                else if (AuroraLiquidGlass.GlassButton(toast, "Xem bảng kết quả"))
+                    SetRaceResultsVisible(true);
                 cursorY = toast.yMax + 8f;
             }
 
@@ -1638,6 +1520,86 @@ namespace TeslaRoadster.UI
                 AuroraLiquidGlass.DrawGlassPill(warnRect, active: true, accent: warnAccent);
                 AuroraLiquidGlass.DrawShadowedLabel(warnRect, warningText, centeredHeaderStyle);
             }
+
+            if (showRaceResults && race != null && race.Finished)
+            {
+                DrawRaceResultsPanel(sw, sh, race);
+                return true;
+            }
+            return false;
+        }
+
+        private void DrawRaceResultsPanel(float sw, float sh, AuroraRaceSession finishedRace)
+        {
+            IReadOnlyList<AuroraRaceSession.RaceStanding> standings = finishedRace.ResultsReady
+                ? finishedRace.ResultStandings : finishedRace.ProvisionalStandings;
+            bool compact = sh < 485f;
+            float titleH = compact ? 26f : 34f;
+            float rowStep = compact ? 30f : 38f;
+            float buttonH = compact ? 32f : 40f;
+            float tableH = standings.Count * rowStep;
+            float panelW = Mathf.Min(580f, sw - 28f);
+            float overhead = 14f + titleH + 26f + 22f + 8f + buttonH + 14f;
+            float panelH = Mathf.Min(overhead + tableH, sh - 20f);
+            Rect panel = new Rect((sw - panelW) * .5f, (sh - panelH) * .5f, panelW, panelH);
+
+            AuroraLiquidGlass.DrawBackdropDim(new Rect(0f, 0f, sw, sh), .56f);
+            AuroraLiquidGlass.DrawGlassPanel(panel, 24f, 1.10f, highlighted: true);
+
+            float x = panel.x + 14f;
+            float w = panel.width - 28f;
+            float y = panel.y + 14f;
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(x, y, w, titleH), "KẾT QUẢ CUỘC ĐUA", AuroraLiquidGlass.TitleStyle);
+            y += titleH;
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(x, y, w, 23f),
+                $"Hạng {finishedRace.Position}/{finishedRace.FieldSize}  ·  {FormatRaceTime(finishedRace.Time)}", centeredHeaderStyle);
+            y += 26f;
+
+            float footerY = panel.yMax - buttonH - 14f;
+            float visibleH = Mathf.Max(1f, footerY - y - 30f);
+            float rowsW = w - (visibleH < tableH ? 18f : 0f);
+            float rankW = Mathf.Min(72f, rowsW * .18f);
+            float timeW = Mathf.Min(120f, rowsW * .36f);
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(x, y, rankW, 19f), "Hạng", centeredMutedStyle);
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(x + rankW, y, rowsW - rankW - timeW, 19f), "Tay đua", telemetryTitleStyle);
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(x + rowsW - timeW - 8f, y, timeW, 19f), "Thời gian", telemetryValueStyle);
+            y += 22f;
+
+            raceResultsScroll = GUI.BeginScrollView(new Rect(x, y, w, visibleH), raceResultsScroll,
+                new Rect(0f, 0f, rowsW, tableH), false, false);
+            try
+            {
+                for (int i = 0; i < standings.Count; i++)
+                {
+                    AuroraRaceSession.RaceStanding standing = standings[i];
+                    Rect row = new Rect(0f, i * rowStep, rowsW, rowStep - 4f);
+                    if (standing.IsPlayer)
+                        AuroraLiquidGlass.DrawGlassPanel(row, 9f, .94f, highlighted: true);
+                    else
+                        AuroraLiquidGlass.DrawGlassWell(row, 9f);
+
+                    AuroraLiquidGlass.DrawShadowedLabel(new Rect(0f, row.y, rankW, row.height),
+                        standing.Position > 0 ? standing.Position.ToString() : "–", centeredHeaderStyle);
+                    AuroraLiquidGlass.DrawShadowedLabel(new Rect(rankW, row.y, rowsW - rankW - timeW, row.height),
+                        standing.IsPlayer ? "Bạn" : standing.DriverName, telemetryTitleStyle);
+                    AuroraLiquidGlass.DrawShadowedLabel(new Rect(rowsW - timeW - 8f, row.y, timeW, row.height),
+                        float.IsPositiveInfinity(standing.FinishTime) ? "Đang đua" : FormatRaceTime(standing.FinishTime),
+                        telemetryValueStyle);
+                }
+            }
+            finally
+            {
+                GUI.EndScrollView();
+            }
+
+            const float buttonGap = 7f;
+            float buttonW = (w - buttonGap * 2f) / 3f;
+            if (AuroraLiquidGlass.GlassButton(new Rect(x, footerY, buttonW, buttonH), "Tiếp tục", primary: true))
+                SetRaceResultsVisible(false);
+            if (AuroraLiquidGlass.GlassButton(new Rect(x + buttonW + buttonGap, footerY, buttonW, buttonH), "Đua lại"))
+                RestartActiveMode();
+            if (AuroraLiquidGlass.GlassButton(new Rect(x + (buttonW + buttonGap) * 2f, footerY, buttonW, buttonH), "Về sảnh"))
+                OpenLobby();
         }
 
         // ---- Helpers & Styles ----

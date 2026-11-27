@@ -183,11 +183,23 @@ def lower_body(mesh, variant):
                       "reflective", .059, 14, calf)
 
 
-def create_person(mesh, variant, collection, label, separate_head=False, outfit=None):
+def create_person(mesh, variant, collection, label, separate_head=False, outfit=None, detail="realistic"):
     head_mesh = type(mesh)(mesh.palette) if separate_head else mesh
-    face(head_mesh, variant)
-    upper_body(mesh, variant)
-    lower_body(mesh, variant)
+    for buffer in (mesh, head_mesh):
+        buffer.character_label = label
+        buffer.is_driver = separate_head
+    if detail == "realistic":
+        from aurora_realistic_heads import build_head
+        from aurora_realistic_outfits import build_upper_body, build_lower_body
+        build_head(head_mesh, variant)
+        build_upper_body(mesh, variant)
+        build_lower_body(mesh, variant)
+    elif detail == "classic":
+        face(head_mesh, variant)
+        upper_body(mesh, variant)
+        lower_body(mesh, variant)
+    else:
+        raise ValueError("Unknown Aurora character detail: " + detail)
     if outfit:
         outfit(mesh)
     style = ROLES[variant]
@@ -198,6 +210,13 @@ def create_person(mesh, variant, collection, label, separate_head=False, outfit=
 
     mesh.vertices = [scaled(vertex) for vertex in mesh.vertices]
     character = mesh.finish(label + " · Mesh", collection)
+    for name, targets in getattr(mesh, "hand_grip_targets", {}).items():
+        if character.data.shape_keys is None:
+            character.shape_key_add(name="Basis", from_mix=False)
+        grip = character.shape_key_add(name=name, from_mix=False)
+        grip.value = 0.0
+        for index, point in targets.items():
+            grip.data[index].co = scaled(point)
     if separate_head:
         head_mesh.vertices = [scaled(vertex) for vertex in head_mesh.vertices]
         head = head_mesh.finish("DriverHead", collection)

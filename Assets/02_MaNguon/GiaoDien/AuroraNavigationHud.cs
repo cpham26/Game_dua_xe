@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 
 namespace TeslaRoadster.UI
@@ -34,6 +35,7 @@ namespace TeslaRoadster.UI
             new Place("Bến cảng", "Harbour", 4290f, -226f),
             new Place("Trường đua Aurora", "Circuit", 690f, -4370f),
             new Place("Sân vận động Tây Vịnh", "Stadium", -2910f, 250f, true),
+            new Place("Sân bay Aurora", "Airport", 1776f, -2530f),
         };
 
         private readonly struct MapView
@@ -84,7 +86,15 @@ namespace TeslaRoadster.UI
         public AuroraNavigationHud()
         {
             TextAsset graph = Resources.Load<TextAsset>("AuroraMap/Roads");
-            if (graph != null) navigation = new AuroraNavigationMap(graph);
+            if (graph == null) return;
+            try
+            {
+                navigation = new AuroraNavigationMap(graph);
+            }
+            catch (InvalidDataException error)
+            {
+                Debug.LogWarning("Aurora navigation graph could not be loaded: " + error.Message);
+            }
         }
 
         private static bool IsRestrictedModeActive(out AuroraPlayMode activeMode)
@@ -115,6 +125,7 @@ namespace TeslaRoadster.UI
 
         public void OpenOverview()
         {
+            ReleasePointer();
             warningUntil = 0f;
             if (IsRestrictedModeActive(out AuroraPlayMode mode))
             {
@@ -154,11 +165,10 @@ namespace TeslaRoadster.UI
             {
                 AuroraLiquidGlass.DrawGlassPanel(panel, 17f, 1.08f, highlighted: true);
                 bool restricted = IsRestrictedModeActive(out AuroraPlayMode activeMode);
-                string guidance = restricted
-                    ? AuroraGameModeController.Current.ActiveModeDisplayName
-                    : Guidance(out _);
-                string distance = restricted ? "KHÓA" : string.Empty;
-                if (!restricted) Guidance(out distance);
+                AuroraRaceSession race = restricted ? AuroraGameModeController.Current.ActiveRace : null;
+                string distance = string.Empty;
+                string guidance = restricted ? RaceGuidance(race, car, speed) : Guidance(out distance);
+                if (race != null && !race.Finished) distance = FormatDistance(race.RemainingDistance);
 
                 var summary = new Rect(panel.x + 12f, panel.y + 1f, panel.width - 82f, 32f);
                 AuroraLiquidGlass.DrawShadowedLabel(summary, guidance, routeLabel);
@@ -216,7 +226,11 @@ namespace TeslaRoadster.UI
 
             AuroraLiquidGlass.DrawShadowedLabel(new Rect(left + 5f, card.y + 7f, titleMaxW, 42f),
                 "Bản đồ đảo Aurora", title);
-            if (AuroraLiquidGlass.GlassButton(new Rect(closeX, card.y + 12f, closeW, 28f), "Đóng (M)")) return true;
+            if (AuroraLiquidGlass.GlassButton(new Rect(closeX, card.y + 12f, closeW, 28f), "Đóng (M)"))
+            {
+                ReleasePointer();
+                return true;
+            }
 
             var map = new Rect(left, card.y + 52f, card.width - (wide ? 280f : 32f), card.height - (wide ? 85f : 154f));
             Rect bounds = AuroraNavigationMap.AtlasBounds;
@@ -266,7 +280,8 @@ namespace TeslaRoadster.UI
             // Draw after pointer handling so the map and its markers use the same view in this frame.
             bool inside = map.Contains(input.mousePosition);
             var view = new MapView(map, overviewCenter, fit * overviewZoom);
-            if (mapControl != 0 && input.type == EventType.Repaint && !Input.GetMouseButton(0)) ReleasePointer();
+            if (mapControl != 0 && (GUIUtility.hotControl != mapControl ||
+                (input.type == EventType.Repaint && !Input.GetMouseButton(0)))) ReleasePointer();
             switch (input.GetTypeForControl(control))
             {
                 case EventType.MouseDown when input.button == 0 && inside && GUIUtility.hotControl == 0:
@@ -386,12 +401,14 @@ namespace TeslaRoadster.UI
 
             if (restricted)
             {
-                string modeTag = "Đi theo tuyến đua và các điểm kiểm soát.";
+                AuroraRaceSession race = AuroraGameModeController.Current.ActiveRace;
+                string modeTag = race == null ? "Chỉ đường tới đích"
+                    : race.Finished ? "Đã về đích" : $"Còn {FormatDistance(race.RemainingDistance)} tới đích";
                 GUI.Label(new Rect(textX, textY + 24f, textW, 21f), modeTag, routeLabel);
                 if (wide)
                 {
                     GUI.Label(new Rect(textX, textY + 48f, textW, 42f),
-                        "Chỉ đường toàn đảo khả dụng trong chế độ Khám phá.", wrappedMuted);
+                        "Tuyến màu vàng dẫn tới cờ đích.", wrappedMuted);
                 }
             }
             else
@@ -439,12 +456,12 @@ namespace TeslaRoadster.UI
                 DrawAtlas(view);
                 if (IsRestrictedModeActive(out _))
                 {
-                    var game = AuroraGameModeController.Current;
-                    if (game.ActiveRacePath != null) DrawRoute(view, game.ActiveRacePath);
-                    if (game.ShowRaceCheckpoint)
+                    AuroraRaceSession race = AuroraGameModeController.Current.ActiveRace;
+                    if (race != null)
                     {
-                        Vector2 checkpoint = view.ToGui(game.NextRacePoint);
-                        if (frame.Contains(checkpoint)) DrawDestination(checkpoint);
+                        if (!race.Finished) DrawRoute(view, race.MapPath, race.NextMapSample, race.MapStart);
+                        Vector2 finish = view.ToGui(race.FinishPoint);
+                        if (frame.Contains(finish)) DrawRaceFinish(finish);
                     }
                 }
                 else if (navigation != null && navigation.HasDestination)
@@ -503,7 +520,7 @@ namespace TeslaRoadster.UI
                 Mathf.Clamp(position.y - size.y - 8f, view.Frame.yMin + 2f, view.Frame.yMax - size.y - 2f), size.x, size.y);
         }
 
-        private static void DrawRoute(MapView view, IReadOnlyList<Vector2> path)
+        private static void DrawRoute(MapView view, IReadOnlyList<Vector2> path, int firstIndex = 0, Vector2? start = null)
         {
             if (path.Count == 0) return;
             Rect clip = Rect.MinMaxRect(4f, 4f, view.Frame.xMax - 4f, view.Frame.yMax - 4f);
@@ -512,8 +529,8 @@ namespace TeslaRoadster.UI
             {
                 float width = pass == 0 ? 7f : 3.5f;
                 Color color = pass == 0 ? Panel : RouteColor;
-                Vector2 previous = view.ToGui(path[0]);
-                for (int i = 1; i < path.Count; i++)
+                Vector2 previous = view.ToGui(start ?? path[firstIndex]);
+                for (int i = start.HasValue ? firstIndex : firstIndex + 1; i < path.Count; i++)
                 {
                     Vector2 point = view.ToGui(path[i]);
                     if (i < path.Count - 1 && (point - previous).sqrMagnitude < 6.25f) continue;
@@ -522,9 +539,9 @@ namespace TeslaRoadster.UI
                     if (ClipAxis(previous.x, delta.x, clip.xMin, clip.xMax, ref first, ref last) &&
                         ClipAxis(previous.y, delta.y, clip.yMin, clip.yMax, ref first, ref last))
                     {
-                        Vector2 start = previous + delta * first;
-                        Line(start, previous + delta * last, width, color);
-                        Paint(new Rect(start.x - width * .5f, start.y - width * .5f, width, width), color, width * .5f);
+                        Vector2 clippedStart = previous + delta * first;
+                        Line(clippedStart, previous + delta * last, width, color);
+                        Paint(new Rect(clippedStart.x - width * .5f, clippedStart.y - width * .5f, width, width), color, width * .5f);
                     }
                     previous = point;
                 }
@@ -545,6 +562,30 @@ namespace TeslaRoadster.UI
             Paint(new Rect(point.x - 8f, point.y - 8f, 16f, 16f), Panel, 8f);
             Paint(new Rect(point.x - 5f, point.y - 5f, 10f, 10f), RouteColor, 5f);
             Paint(new Rect(point.x - 2f, point.y - 2f, 4f, 4f), Panel, 2f);
+        }
+
+        private static void DrawRaceFinish(Vector2 point)
+        {
+            Paint(new Rect(point.x - 10f, point.y - 10f, 20f, 20f), Panel, 5f);
+            Paint(new Rect(point.x - 6f, point.y - 6f, 2f, 13f), Color.white, 0f);
+            for (int row = 0; row < 2; row++)
+            for (int col = 0; col < 3; col++)
+                if ((row + col) % 2 == 0)
+                    Paint(new Rect(point.x - 4f + col * 4f, point.y - 6f + row * 4f, 4f, 4f), Color.white, 0f);
+        }
+
+        private static string RaceGuidance(AuroraRaceSession race, Transform car, float speedKmh)
+        {
+            if (race == null || race.Countdown > 0f) return "GPS tới đích";
+            if (race.Finished) return "Đã về đích";
+            if (race.RemainingDistance <= 18f) return "Sắp tới đích";
+
+            Vector2 direction = race.GuidePoint(Mathf.Clamp(20f + speedKmh / 3.6f * .65f, 20f, 64f)) - Flat(car.position);
+            float angle = Vector2.SignedAngle(Flat(car.forward), direction);
+            if (Mathf.Abs(angle) >= 120f) return "Quay đầu";
+            if (angle < -19f) return "Rẽ phải";
+            if (angle > 19f) return "Rẽ trái";
+            return "Đi thẳng";
         }
 
         private static void DrawVehicle(Vector2 point, Vector3 forward)

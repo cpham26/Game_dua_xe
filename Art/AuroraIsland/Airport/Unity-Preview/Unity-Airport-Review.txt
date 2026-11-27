@@ -1,0 +1,11 @@
+PASS - Aurora airport Unity import and prefab review
+Unity: 6000.6.5f1
+Color space: Linear
+Meshes (including parked LODs): 56
+Airliner LOD triangles: 67110 / 41070 / 17028
+Airliner bounds metres: (35.910, 11.767, 37.570)
+Ground mesh colliders: 17
+Runway / taxiway / apron / landside / airport access / facilities raycasts: 17/17 PASS
+Prepared pavement collision: continuous surfaces, cells at most 50 metres
+Normals, UV0, materials, shader support, 3 LODs, dimensions, ground contact: PASS
+The original island scene was not opened or changed.

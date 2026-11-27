@@ -19,7 +19,8 @@ namespace TeslaRoadster.UI
             "Ánh sáng & AA",
             "Thời tiết",
             "Camera & Lái",
-            "Giao diện & FPS"
+            "Giao diện & FPS",
+            "Âm thanh"
         };
 
         private static readonly string[] QualityLabels = { "Thấp", "Trung bình", "Cao", "Rất cao", "Siêu cao", "Tùy chỉnh" };
@@ -146,10 +147,11 @@ namespace TeslaRoadster.UI
         public static void Open(int tabIndex = 0)
         {
             if (!Application.isPlaying || shuttingDown) return;
-            if (Ensure() == null) return;
+            if (Ensure() == null || !instance.isActiveAndEnabled) return;
             if (!isOpen)
             {
                 FindAnyObjectByType<AuroraIslandCamera>()?.CloseNavigationMap();
+                GUIUtility.hotControl = 0;
                 previousTimeScale = Time.timeScale;
                 Time.timeScale = 0f;
                 isOpen = true;
@@ -162,6 +164,7 @@ namespace TeslaRoadster.UI
         {
             if (!isOpen) return;
             isOpen = false;
+            GUIUtility.hotControl = 0;
             Time.timeScale = previousTimeScale;
         }
 
@@ -198,7 +201,11 @@ namespace TeslaRoadster.UI
 
         private void OnDestroy()
         {
-            if (instance == this) instance = null;
+            if (instance == this)
+            {
+                Close();
+                instance = null;
+            }
         }
 
         private void Update()
@@ -409,6 +416,7 @@ namespace TeslaRoadster.UI
                 case 2: dirty = DrawWeatherTab(settings, contentW); break;
                 case 3: dirty = DrawCameraAndDriveTab(settings, contentW); break;
                 case 4: dirty = DrawUiAndFpsTab(settings, contentW); break;
+                case 5: dirty = DrawAudioTab(settings, contentW); break;
             }
             GUI.EndScrollView();
 
@@ -475,7 +483,8 @@ namespace TeslaRoadster.UI
                 case 1: return 388f;
                 case 2: return 372f;
                 case 3: return 384f;
-                case 4: return 516f;
+                case 4: return 544f;
+                case 5: return 322f;
                 default: return 380f;
             }
         }
@@ -805,6 +814,50 @@ namespace TeslaRoadster.UI
             if (nextCompass != s.ShowCompass) { s.ShowCompass = nextCompass; changed = true; }
 
             return changed;
+        }
+
+        private static bool DrawAudioTab(AuroraGameSettings s, float w)
+        {
+            bool changed = false;
+            float y = 4f;
+
+            changed |= DrawAudioSlider(w, ref y, "Âm lượng tổng", s.MasterVolume, value => s.MasterVolume = value);
+            changed |= DrawAudioSlider(w, ref y, "Nhạc", s.MusicVolume, value => s.MusicVolume = value);
+            changed |= DrawAudioSlider(w, ref y, "Hiệu ứng", s.EffectsVolume, value => s.EffectsVolume = value);
+            changed |= DrawAudioSlider(w, ref y, "Động cơ", s.EngineVolume, value => s.EngineVolume = value);
+            changed |= DrawAudioSlider(w, ref y, "Môi trường", s.AmbienceVolume, value => s.AmbienceVolume = value);
+
+            AuroraLiquidGlass.DrawGlassPanel(new Rect(0f, y + 2f, w, 46f), 12f, 0.85f);
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(13f, y + 2f, w - 26f, 46f),
+                "Âm thanh được tổng hợp trực tiếp trong trò chơi; thiết lập được lưu tự động.",
+                AuroraLiquidGlass.MutedStyle);
+            return changed;
+        }
+
+        private static bool DrawAudioSlider(float w, ref float y, string label, float current, Action<float> apply)
+        {
+            float requested = AuroraLiquidGlass.GlassSlider(
+                new Rect(0f, y, w, 48f), label, current, 0f, 1f, GetAudioVolumeLabel(current));
+            y += 54f;
+            if (!TryGetAudioSliderChange(current, requested, out float next)) return false;
+            apply(next);
+            return true;
+        }
+
+        private static bool TryGetAudioSliderChange(float current, float requested, out float next)
+        {
+            next = Mathf.Clamp01(requested);
+            // GlassSlider returns its input unchanged until interaction; an epsilon loses endpoint changes.
+            return next != current;
+        }
+
+        private static string GetAudioVolumeLabel(float volume)
+        {
+            volume = Mathf.Clamp01(volume);
+            int percent = Mathf.RoundToInt(volume * 100f);
+            if (volume > 0f && percent == 0) return "<1%";
+            if (volume < 1f && percent == 100) return ">99%";
+            return $"{percent}%";
         }
 
         private static void DrawRowHeading(float w, ref float y, string text)

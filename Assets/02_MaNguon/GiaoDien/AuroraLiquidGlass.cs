@@ -409,6 +409,7 @@ namespace TeslaRoadster.UI
                 GUI.color = prev;
             }
 
+            if (clicked) AuroraAudioSystem.PlayUiClickIfAvailable();
             return clicked;
         }
 
@@ -475,6 +476,7 @@ namespace TeslaRoadster.UI
                     new Color(1f, 1f, 1f, 1.00f), sheen: 0.22f, alphaMul: alpha, useBackdrop: false);
             }
 
+            if (next != value) AuroraAudioSystem.PlayUiClickIfAvailable();
             return next;
         }
 
@@ -503,6 +505,7 @@ namespace TeslaRoadster.UI
                         if (e.button == 0 && hitRect.Contains(e.mousePosition))
                         {
                             GUIUtility.hotControl = controlId;
+                            AuroraAudioSystem.PlayUiClickIfAvailable();
                             float nt = Mathf.Clamp01((e.mousePosition.x - trackRect.x) / Mathf.Max(1f, trackRect.width));
                             clamped = Mathf.Lerp(min, max, nt);
                             t = nt;
@@ -694,6 +697,7 @@ namespace TeslaRoadster.UI
                 }
             }
 
+            if (next != selected) AuroraAudioSystem.PlayUiClickIfAvailable();
             return next;
         }
 

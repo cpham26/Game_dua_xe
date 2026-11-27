@@ -93,23 +93,28 @@ namespace TeslaRoadster.Vehicle
         private Material dirtDustMat;
         private ReflectedParticleEmitter nitroTrailEmitter;
         private ReflectedParticleEmitter[] dirtDustEmitters;
+        private AuroraVehicleAudio vehicleAudio;
 
         /// <summary>
-        /// Optional mode-aware reset hook. When subscribed and returning true,
-        /// overrides default Restart() on pressing R or falling into water.
+        /// Mode-aware recovery hook. The argument is true for an automatic fall recovery.
         /// </summary>
-        public Func<bool> OnResetRequested;
+        public Func<bool, bool> OnResetRequested;
 
         public SpawnZone CurrentZone { get; private set; }
         internal AuroraPlayerCar VehicleModel => AuroraPlayerCars.Get(finish != null ? finish.CurrentCarModelIndex : 0);
         public string ModelName => VehicleModel.Name;
         public float SpeedKmh => body != null ? body.linearVelocity.magnitude * 3.6f : 0f;
+        public float ModelTopSpeedKmh => VehicleModel.TopSpeed * 3.6f;
+        public int VehicleModelIndex => finish != null ? finish.CurrentCarModelIndex : 0;
         public bool Reversing { get; private set; }
         public bool Braking { get; private set; }
         public bool OnDirtSurface { get; private set; }
+        public int GroundedWheelCount { get; private set; }
         public bool HeadlightsOn => lights;
         public bool IsWetSurface { get; private set; }
         public bool TractionIntervention { get; private set; }
+        public float PeakForwardSlip { get; private set; }
+        public float PeakSideSlip { get; private set; }
         public bool IsThrustModel => finish != null && finish.CurrentCarModelIndex == 1;
         public bool ActiveAeroDeployed => IsThrustModel && aero != null &&
             (aero.IsDeployed || aero.Mode == RoadsterActiveAero.WingMode.Deployed);
@@ -154,8 +159,10 @@ namespace TeslaRoadster.Vehicle
 
         public void SetHeadlights(bool on)
         {
+            bool changed = lights != on;
             lights = on;
             manualLightOverride = true;
+            if (changed) AuroraAudioSystem.Current?.PlayLightSwitch(transform.position);
             if (finish != null)
             {
                 finish.UpdateDynamicLightStates(lights, Braking, Reversing);
@@ -237,12 +244,14 @@ namespace TeslaRoadster.Vehicle
 
             BuildRuntimeVfx();
             EnsureCabinAndDriver();
+            vehicleAudio = GetComponent<AuroraVehicleAudio>();
+            if (vehicleAudio == null) vehicleAudio = gameObject.AddComponent<AuroraVehicleAudio>();
             if (driverAvatar != null) driverAvatar.SetFirstPersonMode(firstPersonInteriorView);
         }
 
         internal void RefreshVehicleModel()
         {
-            if (body == null || wheels[0] == null) return;
+            if (body == null) return;
 
             AuroraPlayerCar model = VehicleModel;
             body.mass = model.Mass;
@@ -259,6 +268,7 @@ namespace TeslaRoadster.Vehicle
                 rims[i] = hubs[i] != null ? hubs[i].Find("Wheel_SpinRoot") : null;
                 defaultHubLocalPositions[i] = model.WheelPosition(i);
                 WheelCollider wheel = wheels[i];
+                if (wheel == null) continue;
                 wheel.transform.localPosition = defaultHubLocalPositions[i] + Vector3.up * model.Suspension * .5f;
                 wheel.radius = i < 2 ? model.FrontRadius : model.RearRadius;
                 wheel.mass = model.OffRoad ? wheel.radius * 75f : 22f;
@@ -273,15 +283,32 @@ namespace TeslaRoadster.Vehicle
                 wheel.forceAppPointDistance = .15f + model.RideLift * .25f;
             }
             SnapHubsToRestPose();
+            ResetGroundContactState();
+        }
+
+        private void OnDisable()
+        {
+            ResetControlAndTelemetryState();
+            ClearWheelActuation();
+            SetAllVfxOffImmediate();
         }
 
         private void OnDestroy()
         {
             if (firstPersonInteriorView)
             {
-                SetFirstPersonInteriorView(false);
+                // Teardown must not call EnsureCabinAndDriver and recreate already-destroyed children.
+                if (finish != null) finish.SetCockpitInteriorView(false);
+                if (driverAvatar != null) driverAvatar.SetFirstPersonMode(false);
             }
             CleanupRuntimeVfx();
+            for (int i = 0; i < wheels.Length; i++)
+            {
+                if (wheels[i] == null) continue;
+                wheels[i].enabled = false;
+                SafeDestroy(wheels[i].gameObject);
+                wheels[i] = null;
+            }
         }
 
         public void StartDriving(bool headlights)
@@ -326,6 +353,7 @@ namespace TeslaRoadster.Vehicle
                 wheel.motorTorque = 0f;
                 wheel.brakeTorque = 0f;
                 wheel.steerAngle = 0f;
+                wheel.rotationSpeed = 0f;
                 wheel.enabled = active;
             }
 
@@ -367,6 +395,7 @@ namespace TeslaRoadster.Vehicle
                     wheel.motorTorque = 0f;
                     wheel.brakeTorque = 0f;
                     wheel.steerAngle = 0f;
+                    wheel.rotationSpeed = 0f;
                     wheel.enabled = false;
                 }
 
@@ -403,6 +432,7 @@ namespace TeslaRoadster.Vehicle
                     wheel.motorTorque = 0f;
                     wheel.brakeTorque = 0f;
                     wheel.steerAngle = 0f;
+                    wheel.rotationSpeed = 0f;
                 }
 
                 if (aero != null)
@@ -438,12 +468,18 @@ namespace TeslaRoadster.Vehicle
             SetShowcaseParked(parkForShowcase);
         }
 
-        public void TeleportToPose(Vector3 position, Vector3 heading, bool keepSpeed = false)
+        public void TeleportToPose(Vector3 position, Vector3 heading, bool keepSpeed = false) =>
+            TeleportToPose(position, heading, keepSpeed, preferRoadHeight: false);
+
+        internal void TeleportToRaceRoad(Vector3 position, Vector3 heading) =>
+            TeleportToPose(position, heading, keepSpeed: false, preferRoadHeight: true);
+
+        private void TeleportToPose(Vector3 position, Vector3 heading, bool keepSpeed, bool preferRoadHeight)
         {
             Vector3 cleanHeading = heading.sqrMagnitude > 0.001f ? heading.normalized : transform.forward;
             if (cleanHeading.sqrMagnitude < 0.001f) cleanHeading = Vector3.forward;
 
-            RaycastHit ground = FindGroundHitNear(position);
+            RaycastHit ground = FindGroundHitNear(position, preferRoadHeight);
             if (ground.collider == null)
             {
                 // Fallback direct placement if raycast misses
@@ -479,6 +515,13 @@ namespace TeslaRoadster.Vehicle
         public void Restart()
         {
             SpawnAt(CurrentZone, parkForShowcase: false);
+        }
+
+        private void RequestRecovery(bool automatic)
+        {
+            if (OnResetRequested != null && OnResetRequested(automatic)) return;
+            if (automatic) Restart();
+            else TeleportToPose(transform.position, transform.forward, keepSpeed: false, preferRoadHeight: true);
         }
 
         private static void GetSpawnOrigin(SpawnZone zone, out Vector3 origin, out Vector3 heading)
@@ -536,10 +579,9 @@ namespace TeslaRoadster.Vehicle
 
             Physics.SyncTransforms();
 
-            EnsureDirtCollider(force: true);
-            OnDirtSurface = dirt != null && ground.collider == dirt;
-
             ResetDynamicTransientState(keepSpeed);
+            EnsureDirtCollider(force: true);
+            OnDirtSurface = IsLooseSurface(ground.collider);
             if (showcaseHeight) SnapHubsToRestPose();
         }
 
@@ -553,7 +595,12 @@ namespace TeslaRoadster.Vehicle
 
         private void ResetDynamicTransientState(bool keepSpeed)
         {
+            ResetGroundContactState();
+            ClearWheelActuation(resetRotation: !keepSpeed);
             rack = 0f;
+            NitroActive = false;
+            NitroRecharging = false;
+            SetAllVfxOffImmediate();
             AbsActive = false;
             AbsPulse = 0f;
             absHoldTimer = 0f;
@@ -577,19 +624,12 @@ namespace TeslaRoadster.Vehicle
                 Braking = false;
                 Reversing = false;
                 TractionIntervention = false;
-                NitroActive = false;
-                for (int i = 0; i < wheels.Length; i++)
-                {
-                    if (wheels[i] == null) continue;
-                    wheels[i].motorTorque = 0f;
-                    wheels[i].brakeTorque = 0f;
-                    wheels[i].steerAngle = 0f;
-                }
             }
         }
 
         private void ResetControlAndTelemetryState()
         {
+            ResetGroundContactState();
             pedal = 0f;
             steering = 0f;
             rack = 0f;
@@ -612,6 +652,33 @@ namespace TeslaRoadster.Vehicle
             }
             SetTurnSignal(TurnSignalMode.Off);
         }
+
+        private void ResetGroundContactState()
+        {
+            GroundedWheelCount = 0;
+            OnDirtSurface = false;
+            PeakForwardSlip = 0f;
+            PeakSideSlip = 0f;
+            Array.Clear(wheelGrounded, 0, wheelGrounded.Length);
+            Array.Clear(wheelHits, 0, wheelHits.Length);
+            vehicleAudio?.ResetContactAudio();
+        }
+
+        private void ClearWheelActuation(bool resetRotation = false)
+        {
+            foreach (WheelCollider wheel in wheels)
+            {
+                if (wheel == null) continue;
+                wheel.motorTorque = 0f;
+                wheel.brakeTorque = 0f;
+                wheel.steerAngle = 0f;
+                if (resetRotation) wheel.rotationSpeed = 0f;
+            }
+        }
+
+        private bool IsLooseSurface(Collider surface) => surface != null &&
+            (surface == dirt || surface is TerrainCollider || surface.name == "Mặt đèo đất nện" ||
+             surface.name == "Lề sỏi và đất");
 
         private void SnapHubsToRestPose()
         {
@@ -655,16 +722,21 @@ namespace TeslaRoadster.Vehicle
             return best;
         }
 
-        private RaycastHit FindGroundHitNear(Vector3 nearPoint)
+        private RaycastHit FindGroundHitNear(Vector3 nearPoint, bool preferRoadHeight)
         {
             // Check local band first (handles bridges/ramps), then full island height fallback
             Vector3 localOrigin = nearPoint + Vector3.up * 14f;
             RaycastHit best = default;
+            float bestScore = float.PositiveInfinity;
             foreach (var hit in Physics.RaycastAll(localOrigin, Vector3.down, 45f, ~0, QueryTriggerInteraction.Ignore))
             {
-                if (!hit.rigidbody && !hit.transform.IsChildOf(transform) && (best.collider == null || hit.distance < best.distance))
+                if (hit.rigidbody || hit.transform.IsChildOf(transform)) continue;
+                // A course can pass under a start gantry or another structure at the same GPS coordinates.
+                float score = preferRoadHeight ? Mathf.Abs(hit.point.y - nearPoint.y) : hit.distance;
+                if (score < bestScore)
                 {
                     best = hit;
+                    bestScore = score;
                 }
             }
             if (best.collider != null) return best;
@@ -714,16 +786,14 @@ namespace TeslaRoadster.Vehicle
                 SetTurnSignal(TurnSignal == TurnSignalMode.Hazard ? TurnSignalMode.Off : TurnSignalMode.Hazard);
             }
 
-            if (Input.GetKeyDown(KeyCode.R))
-            {
-                if (OnResetRequested == null || !OnResetRequested())
-                {
-                    Restart();
-                }
-            }
+            if (Input.GetKeyDown(KeyCode.R)) RequestRecovery(automatic: false);
             if (Input.GetKeyDown(KeyCode.L))
             {
                 SetHeadlights(!lights);
+            }
+            if (Input.GetKeyDown(KeyCode.H))
+            {
+                AuroraAudioSystem.Current?.PlayHorn(transform.position);
             }
 
             UpdateTurnSignalBlink(Time.deltaTime, allowAutoCancel: true);
@@ -782,14 +852,14 @@ namespace TeslaRoadster.Vehicle
 
             if (body.position.y < -0.8f)
             {
-                if (OnResetRequested == null || !OnResetRequested())
-                {
-                    Restart();
-                }
+                RequestRecovery(automatic: true);
                 return;
             }
 
             EnsureDirtCollider(force: false);
+
+            PeakForwardSlip = 0f;
+            PeakSideSlip = 0f;
 
             AuroraGameSettings settings = AuroraGameSettings.Instance;
             float steerSens = settings != null ? settings.SteerSensitivity : 1.0f;
@@ -799,9 +869,10 @@ namespace TeslaRoadster.Vehicle
             float wetGrip = env != null ? Mathf.Clamp(env.WetGripMultiplier, 0.55f, 1.0f) : 1.0f;
             IsWetSurface = wetGrip < 0.96f;
 
-            float activePedal = pedal;
-            float activeSteering = steering;
-            bool activeBrake = brake;
+            // FixedUpdate can run before the next Update after a recovery or countdown transition.
+            float activePedal = raceStartHold ? 0f : pedal;
+            float activeSteering = raceStartHold ? 0f : steering;
+            bool activeBrake = raceStartHold || brake;
 
             Vector3 velocity = body.linearVelocity;
             float forward = Vector3.Dot(velocity, transform.forward);
@@ -817,14 +888,6 @@ namespace TeslaRoadster.Vehicle
 
             AuroraPlayerCar model = VehicleModel;
             float dirtGrip = model.DirtGrip;
-            float effectiveFriction = (model.OffRoad ? 1.20f : 1.40f) * wetGrip *
-                (OnDirtSurface ? Mathf.Min(1f, dirtGrip + .04f) : 1.0f);
-            float maxAngle = Mathf.Lerp(32f, 40f, Mathf.InverseLerp(0.5f, 1.6f, steerSens));
-            var angles = RoadsterTireDynamics.Steering(rack, speed * 3.6f, steerSens, effectiveFriction, maxAngle);
-            wheels[0].steerAngle = angles.FrontLeft;
-            wheels[1].steerAngle = angles.FrontRight;
-            wheels[2].steerAngle = angles.RearLeft;
-            wheels[3].steerAngle = angles.RearRight;
 
             Braking = activeBrake || activePedal * forward < -0.45f;
             Reversing = forward < -0.55f || (activePedal < 0f && !Braking);
@@ -838,9 +901,11 @@ namespace TeslaRoadster.Vehicle
             for (int i = 0; i < wheels.Length; i++)
             {
                 var wheel = wheels[i];
-                bool grounded = wheel.GetGroundHit(out WheelHit hit);
+                WheelHit hit = default;
+                bool grounded = wheel != null && wheel.enabled && wheel.GetGroundHit(out hit);
                 wheelGrounded[i] = grounded;
                 wheelHits[i] = hit;
+                if (wheel == null) continue;
 
                 if (grounded)
                 {
@@ -851,7 +916,7 @@ namespace TeslaRoadster.Vehicle
                     if (sSlip > maxSideSlip) maxSideSlip = sSlip;
                 }
 
-                bool onDirt = dirt != null && grounded && hit.collider == dirt;
+                bool onDirt = grounded && IsLooseSurface(hit.collider);
                 if (onDirt) dirtWheelCount++;
 
                 float rearDriftMul = (!tcEnabled && i >= 2) ? 0.84f : 1.0f;
@@ -875,11 +940,25 @@ namespace TeslaRoadster.Vehicle
             }
 
             OnDirtSurface = dirtWheelCount > 0;
+            PeakForwardSlip = maxForwardSlip;
+            PeakSideSlip = maxSideSlip;
+            GroundedWheelCount = groundedCount;
+            vehicleAudio?.UpdateGroundContact(groundedCount, velocity, dt);
             float groundedRatio = groundedCount * 0.25f;
             float surfaceGrip = wetGrip * (OnDirtSurface ? dirtGrip : 1.0f);
 
+            float effectiveFriction = (model.OffRoad ? 1.20f : 1.40f) * wetGrip *
+                (OnDirtSurface ? Mathf.Min(1f, dirtGrip + .04f) : 1.0f);
+            float maxAngle = Mathf.Lerp(32f, 40f, Mathf.InverseLerp(0.5f, 1.6f, steerSens));
+            var angles = RoadsterTireDynamics.Steering(rack, speed * 3.6f, steerSens, effectiveFriction, maxAngle,
+                wheelbase: model.FrontAxle - model.RearAxle, track: model.Track * 2f, massKg: model.Mass);
+            if (wheels[0] != null) wheels[0].steerAngle = angles.FrontLeft;
+            if (wheels[1] != null) wheels[1].steerAngle = angles.FrontRight;
+            if (wheels[2] != null) wheels[2].steerAngle = angles.RearLeft;
+            if (wheels[3] != null) wheels[3].steerAngle = angles.RearRight;
+
             // Update Shift Nitro boost resource state
-            UpdateNitroState(dt, nitroRequested, activePedal, forward, speed);
+            UpdateNitroState(dt, !raceStartHold && nitroRequested, activePedal, forward, speed);
 
             // Natural & Nitro-boosted speed caps + fast electric AWD torque curve
             bool thrust = IsThrustModel;
@@ -942,6 +1021,7 @@ namespace TeslaRoadster.Vehicle
             for (int i = 0; i < wheels.Length; i++)
             {
                 WheelCollider wheel = wheels[i];
+                if (wheel == null) continue;
                 wheel.motorTorque = (i < 2 ? frontDriveSplit : rearDriveSplit) * torque;
                 float demand = brakeTorque;
                 float release = 0f;

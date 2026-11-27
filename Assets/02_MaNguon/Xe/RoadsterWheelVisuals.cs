@@ -96,7 +96,12 @@ namespace TeslaRoadster.Vehicle
             SafeDestroy(suspensionWishboneMat);
         }
 
-        private static void SafeDestroy(Object item) => RoadsterQuickSetup.SafeDestroy(item);
+        private static void SafeDestroy(Object item)
+        {
+            // Destroy is deferred in Play Mode; decorative suspension must never enter a physics step.
+            if (item is Collider collider) collider.enabled = false;
+            RoadsterQuickSetup.SafeDestroy(item);
+        }
 
         private void EnsureCoiloverSuspensionStruts(Transform visual, int wheelIdx)
         {

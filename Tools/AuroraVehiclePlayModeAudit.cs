@@ -1,0 +1,805 @@
+// Copy only this harness into Assets/Editor in an isolated project fixture.
+// Entry point: TeslaRoadster.EditorTools.AuroraVehiclePlayModeAudit.RunBatch
+// MainScene is booted normally. Subsequent controlled steps use real PhysX simulation,
+// real player WheelColliders, and reflected input injection; no input-device or course-handling claim.
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using TeslaRoadster.UI;
+using TeslaRoadster.Vehicle;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace TeslaRoadster.EditorTools
+{
+    [InitializeOnLoad]
+    public static class AuroraVehiclePlayModeAudit
+    {
+        private const string ArmedKey = "AuroraVehiclePlayModeAudit.Armed";
+        private const string ExitKey = "AuroraVehiclePlayModeAudit.Exit";
+        private const string StateKey = "AuroraVehiclePlayModeAudit.State";
+        private const float Epsilon = .025f;
+        private static readonly Stack<IEnumerator> Routines = new Stack<IEnumerator>();
+        private static readonly Vector3 AsphaltTop = new Vector3(14000f, 600f, 14000f);
+        private static readonly Vector3 GravelTop = AsphaltTop + Vector3.right * 80f;
+        private static AuditState state;
+        private static bool finishing, finishScheduled, environmentSaved;
+        private static int simulatedSteps;
+        private static float savedTimeScale;
+        private static SimulationMode savedSimulationMode;
+        private static RigidbodyInterpolation savedInterpolation;
+        private static bool savedGameEnabled;
+        private static GameObject fixtureRoot;
+        private static BoxCollider asphalt, gravel;
+        private static TerrainData terrainData;
+        private static RoadsterIslandDrive driver;
+        private static AuroraGameModeController game;
+        private static Rigidbody body;
+        private static WheelCollider[] wheels;
+
+        [Serializable]
+        private sealed class AuditState
+        {
+            public bool failed;
+            public List<string> checks = new List<string>();
+            public List<string> errors = new List<string>();
+        }
+
+        static AuroraVehiclePlayModeAudit()
+        {
+            EditorApplication.playModeStateChanged -= OnPlayModeChanged;
+            EditorApplication.playModeStateChanged += OnPlayModeChanged;
+            if (SessionState.GetBool(ArmedKey, false)) SubscribeLog();
+            if (SessionState.GetBool(ExitKey, false) && !EditorApplication.isPlayingOrWillChangePlaymode)
+                ScheduleFinish();
+        }
+
+        [MenuItem("Tools/Validation/Run Aurora Vehicle Play Mode Audit")]
+        public static void RunBatch()
+        {
+            state = new AuditState();
+            finishing = finishScheduled = false;
+            SessionState.SetBool(ExitKey, false);
+            SessionState.SetBool(ArmedKey, true);
+            SaveState();
+            SubscribeLog();
+            try
+            {
+                EditorSceneManager.OpenScene(Path.Combine(Application.dataPath, "01_Canh/MainScene.unity"), OpenSceneMode.Single);
+                EditorApplication.EnterPlaymode();
+            }
+            catch (Exception error)
+            {
+                Check(false, "Could not bootstrap MainScene: " + error);
+                SessionState.SetBool(ArmedKey, false);
+                WriteReport();
+                EditorApplication.Exit(1);
+            }
+        }
+
+        private static void OnPlayModeChanged(PlayModeStateChange change)
+        {
+            if (!SessionState.GetBool(ArmedKey, false)) return;
+            if (change == PlayModeStateChange.EnteredPlayMode && !SessionState.GetBool(ExitKey, false))
+            {
+                state = LoadState();
+                SubscribeLog();
+                Routines.Clear();
+                Routines.Push(RunRegression());
+                EditorApplication.update -= Advance;
+                EditorApplication.update += Advance;
+            }
+            else if (change == PlayModeStateChange.EnteredEditMode)
+            {
+                if (!SessionState.GetBool(ExitKey, false))
+                {
+                    Check(false, "Play Mode exited before the audit completed");
+                    SessionState.SetBool(ExitKey, true);
+                }
+                ScheduleFinish();
+            }
+        }
+
+        private static void SubscribeLog()
+        {
+            Application.logMessageReceived -= OnLogMessage;
+            Application.logMessageReceived += OnLogMessage;
+        }
+
+        private static void OnLogMessage(string message, string stack, LogType type)
+        {
+            if (type != LogType.Error && type != LogType.Exception && type != LogType.Assert) return;
+            // A fresh editor fixture can hit Unity's independent Search indexer startup race.
+            if (stack != null && stack.Contains("UnityEditor.Search.SearchDatabase")) return;
+            if (state == null) state = LoadState();
+            state.failed = true;
+            state.errors.Add(type + ": " + message + (string.IsNullOrEmpty(stack) ? "" : "\n" + stack));
+            SaveState();
+        }
+
+        private static void Advance()
+        {
+            if (finishing || Routines.Count == 0) return;
+            try
+            {
+                while (Routines.Count > 0)
+                {
+                    IEnumerator current = Routines.Peek();
+                    if (!current.MoveNext())
+                    {
+                        (Routines.Pop() as IDisposable)?.Dispose();
+                        continue;
+                    }
+                    if (current.Current is IEnumerator nested) { Routines.Push(nested); continue; }
+                    return;
+                }
+            }
+            catch (Exception error)
+            {
+                Check(false, "Unhandled audit exception: " + error);
+                // Dispose iterator stacks so the fixture's finally block restores global physics/time settings.
+                while (Routines.Count > 0)
+                {
+                    try { (Routines.Pop() as IDisposable)?.Dispose(); }
+                    catch (Exception cleanup) { Check(false, "Iterator cleanup: " + cleanup); }
+                }
+            }
+
+            finishing = true;
+            SaveState();
+            WriteReport();
+            SessionState.SetBool(ExitKey, true);
+            EditorApplication.update -= Advance;
+            if (EditorApplication.isPlaying) EditorApplication.isPlaying = false;
+            else ScheduleFinish();
+        }
+
+        private static IEnumerator RunRegression()
+        {
+            yield return WaitUntil(() => SceneManager.GetActiveScene().name == "AuroraIsland" &&
+                UnityEngine.Object.FindAnyObjectByType<AuroraGameModeController>() != null &&
+                UnityEngine.Object.FindAnyObjectByType<RoadsterIslandDrive>() != null, 150f,
+                "MainScene bootstraps AuroraIsland, its game controller, and a live player vehicle");
+
+            game = UnityEngine.Object.FindAnyObjectByType<AuroraGameModeController>();
+            driver = game != null ? GetMember(game, "driver") as RoadsterIslandDrive : null;
+            Require(game != null && driver != null, "The game controller is bound to the audited live vehicle");
+            body = driver.GetComponent<Rigidbody>();
+            wheels = GetMember(driver, "wheels") as WheelCollider[];
+            Require(body != null && wheels != null && wheels.Length == 4 && AllWheelsPresent(),
+                "The live player owns a Rigidbody and four real WheelColliders");
+
+            try
+            {
+                PrepareEnvironment();
+                Note("Coverage: real native WheelCollider contacts and Physics.Simulate steps; controller inputs are injected, not read from hardware.");
+                Note("Immediate reset checks run synchronously before another native physics step or render frame. Contact-cache assertions concern controller telemetry, not invalidation of PhysX's previous GetGroundHit result.");
+                Note("Vehicle model: " + driver.ModelName + "; fixed step: " + Time.fixedDeltaTime.ToString("F4") + "s");
+
+                yield return SettleOn(asphalt, AsphaltTop, "Initial asphalt contact");
+                TestSurfaceHelpers();
+                yield return TestSurfaceTransitions();
+                yield return TestHardResets();
+                TestKeepSpeedTeleport();
+                TestCountdownBeforeUpdate();
+                yield return TestDisableAndReenable();
+                yield return TestMissingWheelSlot();
+                TestManualRecoveryBelowRoof();
+                yield return TestDecorativeColliders();
+                Check(simulatedSteps > 20, "Audit exercised native physics (" + simulatedSteps + " controlled simulation steps)");
+            }
+            finally { CleanupEnvironment(); }
+
+            // Keep the error listener alive through delayed Destroy and the final Play Mode teardown.
+            yield return WaitRenderFrames(2);
+        }
+
+        private static void PrepareEnvironment()
+        {
+            AuroraSettingsOverlay.Close();
+            (GetMember(game, "islandCamera") as AuroraIslandCamera)?.CloseNavigationMap();
+            savedTimeScale = Time.timeScale;
+            savedSimulationMode = Physics.simulationMode;
+            savedInterpolation = body.interpolation;
+            savedGameEnabled = game.enabled;
+            environmentSaved = true;
+            game.StartMode(AuroraPlayMode.FreeRoam);
+            game.enabled = false;
+            // Native simulation is controlled explicitly, avoiding a FixedUpdate/Update race in assertions.
+            Time.timeScale = 0f;
+            Physics.simulationMode = SimulationMode.Script;
+            body.interpolation = RigidbodyInterpolation.None;
+            Require(Time.fixedDeltaTime > 0f && Physics.simulationMode == SimulationMode.Script && Time.timeScale == 0f &&
+                !body.isKinematic && !driver.IsShowcaseParked && driver.enabled,
+                "The fixture controls a dynamic, enabled vehicle with script-driven native physics");
+
+            fixtureRoot = new GameObject("Aurora Vehicle Play Mode Audit Fixture");
+            fixtureRoot.hideFlags = HideFlags.DontSave;
+            asphalt = CreatePad("Vehicle Audit Asphalt", AsphaltTop);
+            gravel = CreatePad("Lề sỏi và đất", GravelTop);
+            simulatedSteps = 0;
+            driver.TeleportToPose(AsphaltTop, Vector3.forward);
+        }
+
+        private static BoxCollider CreatePad(string name, Vector3 top)
+        {
+            var pad = new GameObject(name);
+            pad.transform.SetParent(fixtureRoot.transform, false);
+            pad.transform.position = top - Vector3.up * .5f;
+            var collider = pad.AddComponent<BoxCollider>();
+            collider.size = new Vector3(65f, 1f, 65f);
+            return collider;
+        }
+
+        private static IEnumerator SettleOn(Collider pad, Vector3 top, string label)
+        {
+            driver.TeleportToPose(top, Vector3.forward);
+            int stableSteps = 0;
+            double deadline = EditorApplication.timeSinceStartup + 30f;
+            for (int attempt = 0; attempt < 360 && EditorApplication.timeSinceStartup < deadline; attempt++)
+            {
+                Step(0f, 0f, false, false);
+                stableSteps = CountContacts(pad) == 4 ? stableSteps + 1 : 0;
+                if (stableSteps >= 8) break;
+                if (attempt % 6 == 5) yield return null;
+            }
+            Tick(0f, 0f, false, false);
+            Require(stableSteps >= 8 && CountContacts(pad) == 4 && driver.GroundedWheelCount == 4,
+                label + ": all four native wheels settle on the fixture pad and feed live controller telemetry" +
+                " (contacts=" + CountContacts(pad) + ", telemetry=" + driver.GroundedWheelCount + ", position=" + body.position + ")");
+        }
+
+        private static void TestSurfaceHelpers()
+        {
+            var terrainObject = new GameObject("Vehicle Audit Terrain");
+            terrainObject.transform.SetParent(fixtureRoot.transform, false);
+            terrainObject.transform.position = AsphaltTop + Vector3.right * 200f;
+            terrainData = new TerrainData { heightmapResolution = 33, size = new Vector3(8f, 2f, 8f), hideFlags = HideFlags.DontSave };
+            var terrain = terrainObject.AddComponent<TerrainCollider>();
+            terrain.terrainData = terrainData;
+            Check(!(bool)Invoke(driver, "IsLooseSurface", asphalt) && (bool)Invoke(driver, "IsLooseSurface", gravel) &&
+                  (bool)Invoke(driver, "IsLooseSurface", terrain) && !(bool)Invoke(driver, "IsLooseSurface", new object[] { null }),
+                "Real asphalt/gravel/Terrain colliders and a null contact classify as paved/loose/loose/absent");
+        }
+
+        private static IEnumerator TestSurfaceTransitions()
+        {
+            Check(!driver.OnDirtSurface, "Four real asphalt contacts start with paved-surface telemetry");
+            CheckForwardGrip(1f, "Asphalt contacts use wet-adjusted paved grip");
+            // Move the actual body without calling a reset helper, so the subsequent native hits must change the surface state.
+            MoveBody(GravelTop + Vector3.up * .14f, Quaternion.identity);
+            yield return WaitForSurface(gravel, true, "Asphalt -> gravel");
+            float looseGrip = Convert.ToSingle(GetMember(GetMember(driver, "VehicleModel"), "DirtGrip"));
+            CheckForwardGrip(looseGrip, "Real gravel contacts apply this model's loose-surface tire grip");
+            MoveBody(AsphaltTop + Vector3.up * .14f, Quaternion.identity);
+            yield return WaitForSurface(asphalt, false, "Gravel -> asphalt");
+            CheckForwardGrip(1f, "Returning to asphalt restores paved tire grip");
+        }
+
+        private static IEnumerator WaitForSurface(Collider expected, bool loose, string label)
+        {
+            double deadline = EditorApplication.timeSinceStartup + 30f;
+            int stable = 0;
+            for (int attempt = 0; attempt < 360 && EditorApplication.timeSinceStartup < deadline; attempt++)
+            {
+                Step(0f, 0f, false, false);
+                Tick(0f, 0f, false, false);
+                stable = CountContacts(expected) == 4 && driver.OnDirtSurface == loose ? stable + 1 : 0;
+                if (stable >= 8) break;
+                if (attempt % 6 == 5) yield return null;
+            }
+            Require(stable >= 8 && driver.GroundedWheelCount == 4,
+                label + " updates live surface telemetry from four native contacts without a controller reset");
+        }
+
+        private static void CheckForwardGrip(float surfaceMultiplier, string label)
+        {
+            float wet = AuroraEnvironmentController.Current != null ?
+                Mathf.Clamp(AuroraEnvironmentController.Current.WetGripMultiplier, .55f, 1f) : 1f;
+            bool correct = true;
+            foreach (WheelCollider wheel in wheels)
+                correct &= Near(wheel.forwardFriction.stiffness, surfaceMultiplier * wet, .006f);
+            Check(correct, label);
+        }
+
+        private static IEnumerator TestHardResets()
+        {
+            ArmBoostAndSpin("Hard teleport precondition");
+            int step = simulatedSteps, frame = Time.frameCount;
+            float charge = driver.NitroLevel;
+            driver.TeleportToPose(AsphaltTop, Vector3.forward, keepSpeed: false);
+            Check(simulatedSteps == step && Time.frameCount == frame,
+                "Hard-teleport assertions run before any further native simulation or render frame");
+            CheckHardReset("Hard teleport");
+            Check(Near(charge, driver.NitroLevel, .0001f), "A hard teleport stops boost without silently refilling its resource");
+
+            yield return SettleOn(asphalt, AsphaltTop, "Restart setup contact");
+            ArmBoostAndSpin("Restart precondition");
+            driver.Restart();
+            CheckHardReset("Public Restart/SpawnAt");
+            Check(Near(driver.NitroLevel, 1f, .0001f), "Public Restart also performs its documented full nitro refill");
+
+            yield return SettleOn(asphalt, AsphaltTop, "Parking setup contact");
+            ArmBoostAndSpin("Showcase parking precondition");
+            driver.SetShowcaseParked(true);
+            CheckHardReset("Showcase parking");
+            Check(body.isKinematic && AllWheelEnabled(false), "Showcase parking actually disables wheel physics and parks the Rigidbody");
+            driver.SetShowcaseParked(false);
+            Check(!body.isKinematic && AllWheelEnabled(true) && RotationsZero() && CommandsZero(),
+                "Unparking restores all four wheel colliders without stale wheel spin or commands");
+
+            yield return SettleOn(asphalt, AsphaltTop, "Driving-switch setup contact");
+            ArmBoostAndSpin("Driving-switch precondition");
+            driver.SetDriving(false);
+            CheckHardReset("SetDriving(false)");
+            Check(!driver.enabled && body.isKinematic && AllWheelEnabled(false),
+                "SetDriving(false) disables the actual controller, body simulation, and wheels");
+            driver.SetDriving(true);
+            Check(driver.enabled && !body.isKinematic && AllWheelEnabled(true) && RotationsZero() && CommandsZero(),
+                "SetDriving(true) restores physics without residual wheel spin or actuation");
+
+            yield return SettleOn(asphalt, AsphaltTop, "Recharge reset setup contact");
+            driver.RefillNitro();
+            body.linearVelocity = Vector3.forward * 12f;
+            for (int i = 0; i < 8; i++) Tick(1f, 0f, false, true);
+            Invoke(driver, "UpdateNitroState", 2f, false, 0f, 0f, 0f);
+            Invoke(driver, "UpdateNitroState", .02f, false, 0f, 0f, 0f);
+            Require(driver.NitroRecharging && !driver.NitroActive && driver.NitroLevel < 1f,
+                "The production nitro state machine reaches real recharge telemetry after boost consumption/cooldown");
+            driver.TeleportToPose(AsphaltTop, Vector3.forward);
+            Check(!driver.NitroRecharging && !driver.NitroActive, "Hard reset clears active recharge telemetry as well as boost");
+            yield return SettleOn(asphalt, AsphaltTop, "Keep-speed setup contact");
+        }
+
+        private static void ArmBoostAndSpin(string label)
+        {
+            Require(CountContacts(asphalt) == 4, label + ": four actual asphalt wheel contacts exist before boosting");
+            driver.RefillNitro();
+            body.linearVelocity = driver.transform.forward * 12f;
+            SetMember(driver, "rack", .4f);
+            Tick(1f, .4f, false, true);
+            Invoke(driver, "UpdateRuntimeVfx", .05f);
+            Require(driver.NitroActive && driver.NitroLevel < 1f && driver.GroundedWheelCount == 4 &&
+                wheels[0].motorTorque > 0f && Mathf.Abs(wheels[0].steerAngle) > .1f && VfxVisible(),
+                label + ": production input processing ignites nitro, drives/steers native wheels, and lights real boost VFX");
+            bool seeded = true;
+            for (int i = 0; i < wheels.Length; i++)
+            {
+                float degreesPerSecond = 1800f + i * 137f;
+                wheels[i].rotationSpeed = degreesPerSecond;
+                // Preserve active motor/steering commands and additionally contaminate the real brake command.
+                wheels[i].brakeTorque = 120f + i * 10f;
+                seeded &= Near(wheels[i].rotationSpeed, degreesPerSecond, Epsilon) && Mathf.Abs(wheels[i].rpm) > 1f;
+            }
+            body.angularVelocity = new Vector3(.2f, .4f, .1f);
+            Require(seeded, label + ": native rotationSpeed setters establish nonzero wheel speed/RPM immediately, before a physics step" +
+                (seeded ? "" : WheelDiagnostics()));
+        }
+
+        private static void CheckHardReset(string label)
+        {
+            bool rotationsZero = RotationsZero(), commandsZero = CommandsZero();
+            Check(rotationsZero, label + " immediately zeroes native wheel rotationSpeed AND RPM before the next physics step" +
+                (rotationsZero ? "" : WheelDiagnostics()));
+            Check(commandsZero, label + " immediately clears native motor, brake, and steering commands" +
+                (commandsZero ? "" : WheelDiagnostics()));
+            Check(ContactsCleared(), label + " invalidates controller grounded-count/contact/slip caches");
+            Check(!driver.NitroActive && !driver.NitroRecharging && !ReadBool(driver, "nitroRequested") && VfxOff(),
+                label + " clears boost/recharge/request state and switches off existing boost VFX");
+            Check(body.isKinematic || (body.linearVelocity.sqrMagnitude < .0001f && body.angularVelocity.sqrMagnitude < .0001f),
+                label + " leaves no Rigidbody linear/angular momentum");
+        }
+
+        private static void TestKeepSpeedTeleport()
+        {
+            ArmBoostAndSpin("Keep-speed precondition");
+            var rotations = new float[4];
+            var rpm = new float[4];
+            for (int i = 0; i < 4; i++) { rotations[i] = wheels[i].rotationSpeed; rpm[i] = wheels[i].rpm; }
+            Vector3 before = body.linearVelocity = new Vector3(3f, 0f, 12f);
+            int step = simulatedSteps, frame = Time.frameCount;
+            driver.TeleportToPose(AsphaltTop + Vector3.forward * 3f, Vector3.right, keepSpeed: true);
+            bool preserved = true;
+            for (int i = 0; i < 4; i++)
+                preserved &= Near(wheels[i].rotationSpeed, rotations[i], Epsilon) && Near(wheels[i].rpm, rpm[i], Epsilon);
+            Check(preserved && simulatedSteps == step && Time.frameCount == frame,
+                "keepSpeed teleport preserves every native wheel rotation speed/RPM in the same synchronous observation window");
+            Check(Vector3.Distance(body.linearVelocity, Vector3.right * before.magnitude) < .03f &&
+                body.angularVelocity.sqrMagnitude < .0001f, "keepSpeed retains travel speed along the new heading while removing body angular velocity");
+            Check(CommandsZero() && ContactsCleared() && !driver.NitroActive && !driver.NitroRecharging && VfxOff(),
+                "keepSpeed preserves momentum while invalidating old contact, command, and boost presentation state");
+            driver.TeleportToPose(AsphaltTop, Vector3.forward);
+        }
+
+        private static void TestCountdownBeforeUpdate()
+        {
+            game.StartMode(AuroraPlayMode.RaceCircuit);
+            Require(ReadBool(driver, "raceStartHold") && GetMember(game, "race") != null,
+                "A real race session establishes the production countdown hold");
+            driver.TeleportToPose(AsphaltTop, Vector3.forward);
+            Require(ReadBool(driver, "raceStartHold") && !ReadBool(driver, "brake"),
+                "Reset during countdown retains the hold but clears the previously sampled brake input");
+            driver.RefillNitro();
+            // A reset starts at rest. Avoid an unrelated ABS release caused by imposing
+            // forward body speed while the freshly reset wheels correctly have zero RPM.
+            body.linearVelocity = Vector3.zero;
+            int step = simulatedSteps, frame = Time.frameCount;
+            // Simulate stale/held input arriving before Update has had a chance to suppress it.
+            Tick(1f, 1f, false, true);
+            bool held = driver.Braking && !driver.NitroActive && Near(driver.NitroLevel, 1f, .0001f);
+            foreach (WheelCollider wheel in wheels)
+                held &= Mathf.Abs(wheel.motorTorque) < Epsilon && wheel.brakeTorque > 100f && Mathf.Abs(wheel.steerAngle) < Epsilon;
+            Check(held && step == simulatedSteps && frame == Time.frameCount,
+                "Countdown FixedUpdate before Update rejects held throttle/steer/boost after reset and applies real wheel brakes");
+            Invoke(driver, "SetRaceStartHold", false);
+            Tick(1f, 0f, false, true);
+            Check(!driver.Braking && driver.NitroActive && wheels[0].motorTorque > 0f,
+                "Releasing the same countdown hold restores throttle/nitro in the same fixture (positive control)");
+            game.StartMode(AuroraPlayMode.FreeRoam);
+            driver.TeleportToPose(AsphaltTop, Vector3.forward);
+        }
+
+        private static IEnumerator TestDisableAndReenable()
+        {
+            yield return SettleOn(asphalt, AsphaltTop, "Disable setup contact");
+            driver.SetFirstPersonInteriorView(true);
+            object cabin = GetMember(driver, "cabinDetail"), avatar = GetMember(driver, "driverAvatar");
+            Require(cabin != null && avatar != null, "First-person lifecycle setup has live cabin and avatar components");
+            ArmBoostAndSpin("OnDisable precondition");
+            int descendants = driver.GetComponentsInChildren<Transform>(true).Length;
+            SetMember(driver, "cabinDetail", null);
+            SetMember(driver, "driverAvatar", null);
+            try
+            {
+                driver.enabled = false; // Exercise Unity's real lifecycle callback, not reflected OnDisable.
+                Check(CommandsZero() && ContactsCleared() && !driver.NitroActive && !driver.NitroRecharging && VfxOff(),
+                    "Actual component disable clears live wheel commands, contact telemetry, boost, and boost VFX immediately");
+                Check(GetMember(driver, "cabinDetail") == null && GetMember(driver, "driverAvatar") == null &&
+                    driver.GetComponentsInChildren<Transform>(true).Length == descendants,
+                    "OnDisable neither resolves missing cabin/avatar caches nor recreates vehicle hierarchy objects");
+                driver.enabled = true;
+                yield return WaitRenderFrames(2);
+                Check(ReferenceEquals(GetMember(driver, "cabinDetail"), cabin) && ReferenceEquals(GetMember(driver, "driverAvatar"), avatar) &&
+                    driver.GetComponentsInChildren<Transform>(true).Length == descendants,
+                    "Reenabled Update/LateUpdate safely reacquire existing cabin/avatar components without duplicates");
+                Tick(1f, 0f, false, false);
+                Check(driver.isActiveAndEnabled && !body.isKinematic && wheels[0].motorTorque > 0f,
+                    "The same reenabled controller resumes positive native wheel torque");
+            }
+            finally
+            {
+                SetMember(driver, "cabinDetail", cabin);
+                SetMember(driver, "driverAvatar", avatar);
+                driver.enabled = true;
+                driver.SetFirstPersonInteriorView(false);
+                driver.TeleportToPose(AsphaltTop, Vector3.forward);
+            }
+        }
+
+        private static IEnumerator TestMissingWheelSlot()
+        {
+            yield return SettleOn(asphalt, AsphaltTop, "Missing-wheel setup contact");
+            WheelCollider removed = wheels[0];
+            bool wasEnabled = removed.enabled;
+            try
+            {
+                removed.motorTorque = removed.brakeTorque = 0f;
+                removed.enabled = false;
+                wheels[0] = null;
+                Invoke(driver, "RefreshVehicleModel");
+                body.linearVelocity = Vector3.forward * 8f;
+                Step(.6f, .3f, false, false);
+                Tick(.6f, .3f, false, false);
+                Invoke(driver, "LateUpdate");
+                Check(driver.GroundedWheelCount >= 1 && driver.GroundedWheelCount <= 3 && wheels[1].motorTorque > 0f,
+                    "A missing front wheel slot survives model refresh, real physics, controller FixedUpdate, and visual LateUpdate while surviving wheels still drive");
+            }
+            finally
+            {
+                wheels[0] = removed;
+                removed.enabled = wasEnabled;
+                Invoke(driver, "RefreshVehicleModel");
+                driver.TeleportToPose(AsphaltTop, Vector3.forward);
+            }
+            yield return SettleOn(asphalt, AsphaltTop, "Restored-wheel contact");
+        }
+
+        private static void TestManualRecoveryBelowRoof()
+        {
+            var roofObject = new GameObject("Vehicle Audit Overhead Gantry");
+            roofObject.transform.SetParent(fixtureRoot.transform, false);
+            roofObject.transform.position = AsphaltTop + Vector3.up * 6f;
+            var roof = roofObject.AddComponent<BoxCollider>();
+            roof.size = new Vector3(12f, .5f, 12f);
+            Func<bool, bool> resetHook = driver.OnResetRequested;
+            try
+            {
+                driver.OnResetRequested = null;
+                MoveBody(AsphaltTop + Vector3.up * .8f, Quaternion.AngleAxis(180f, Vector3.forward));
+                Physics.SyncTransforms();
+                RaycastHit[] hits = Physics.RaycastAll(AsphaltTop + Vector3.up * 14f, Vector3.down, 20f,
+                    ~0, QueryTriggerInteraction.Ignore);
+                bool sawRoad = false, sawRoof = false;
+                foreach (RaycastHit hit in hits) { sawRoad |= hit.collider == asphalt; sawRoof |= hit.collider == roof; }
+                Require(sawRoad && sawRoof, "Recovery fixture has both real road and overhead gantry ray hits at the same coordinates");
+                Invoke(driver, "RequestRecovery", false);
+                Check(Mathf.Abs(body.position.y - (AsphaltTop.y + .14f)) < .04f &&
+                    Vector3.Dot(driver.transform.up, Vector3.up) > .99f,
+                    "Manual recovery rights the car onto the nearby road instead of the higher gantry roof");
+            }
+            finally { driver.OnResetRequested = resetHook; roof.enabled = false; UnityEngine.Object.Destroy(roofObject); }
+        }
+
+        private static IEnumerator TestDecorativeColliders()
+        {
+            var visuals = driver.GetComponent<RoadsterWheelVisuals>();
+            Require(visuals != null, "The live vehicle contains its production wheel-visual builder");
+            var probe = new GameObject("Vehicle Audit Decorative Suspension Probe");
+            probe.transform.SetParent(fixtureRoot.transform, false);
+            probe.transform.position = AsphaltTop + Vector3.up * 10f;
+            Invoke(visuals, "EnsureCoiloverSuspensionStruts", probe.transform, 0);
+            Collider[] decorative = probe.GetComponentsInChildren<Collider>(true);
+            bool disabled = decorative.Length > 0;
+            foreach (Collider collider in decorative) disabled &= !collider.enabled;
+            Check(disabled, "The production suspension builder disables every native primitive collider immediately, before deferred Destroy");
+            yield return WaitUntil(() => probe == null || probe.GetComponentsInChildren<Collider>(true).Length == 0, 10f,
+                "Decorative suspension colliders are subsequently destroyed by the real Play Mode lifecycle");
+            UnityEngine.Object.Destroy(probe);
+        }
+
+        private static void Tick(float throttle, float steering, bool brake, bool nitro)
+        {
+            SetMember(driver, "pedal", throttle);
+            SetMember(driver, "steering", steering);
+            SetMember(driver, "brake", brake);
+            SetMember(driver, "nitroRequested", nitro);
+            Invoke(driver, "FixedUpdate");
+        }
+
+        private static void Step(float throttle, float steering, bool brake, bool nitro)
+        {
+            if (Physics.simulationMode != SimulationMode.Script || Time.timeScale != 0f)
+                throw new InvalidOperationException("Controlled native stepping lost its script-simulation/time-scale isolation");
+            Tick(throttle, steering, brake, nitro);
+            Physics.SyncTransforms();
+            Physics.Simulate(Time.fixedDeltaTime);
+            simulatedSteps++;
+        }
+
+        private static void MoveBody(Vector3 position, Quaternion rotation)
+        {
+            driver.transform.SetPositionAndRotation(position, rotation);
+            body.position = position;
+            body.rotation = rotation;
+            body.linearVelocity = body.angularVelocity = Vector3.zero;
+            body.WakeUp();
+            Physics.SyncTransforms();
+        }
+
+        private static int CountContacts(Collider expected)
+        {
+            int count = 0;
+            foreach (WheelCollider wheel in wheels)
+                if (wheel != null && wheel.enabled && wheel.GetGroundHit(out WheelHit hit) && hit.collider == expected) count++;
+            return count;
+        }
+
+        private static bool AllWheelsPresent()
+        {
+            foreach (WheelCollider wheel in wheels) if (wheel == null) return false;
+            return true;
+        }
+
+        private static bool AllWheelEnabled(bool expected)
+        {
+            foreach (WheelCollider wheel in wheels) if (wheel == null || wheel.enabled != expected) return false;
+            return true;
+        }
+
+        private static bool RotationsZero()
+        {
+            foreach (WheelCollider wheel in wheels)
+                if (wheel == null || !Near(wheel.rotationSpeed, 0f, Epsilon) || !Near(wheel.rpm, 0f, Epsilon)) return false;
+            return true;
+        }
+
+        private static bool CommandsZero()
+        {
+            foreach (WheelCollider wheel in wheels)
+                if (wheel == null || !Near(wheel.motorTorque, 0f, Epsilon) || !Near(wheel.brakeTorque, 0f, Epsilon) ||
+                    !Near(wheel.steerAngle, 0f, Epsilon)) return false;
+            return true;
+        }
+
+        private static string WheelDiagnostics()
+        {
+            var values = new List<string>();
+            for (int i = 0; i < wheels.Length; i++)
+            {
+                WheelCollider wheel = wheels[i];
+                values.Add(wheel == null ? i + ":missing" : i + ":deg/s=" + wheel.rotationSpeed.ToString("F3") +
+                    ",rpm=" + wheel.rpm.ToString("F3") + ",motor=" + wheel.motorTorque.ToString("F2") +
+                    ",brake=" + wheel.brakeTorque.ToString("F2") + ",steer=" + wheel.steerAngle.ToString("F2"));
+            }
+            return " [" + string.Join("; ", values) + "]";
+        }
+
+        private static bool ContactsCleared()
+        {
+            var grounded = GetMember(driver, "wheelGrounded") as bool[];
+            var hits = GetMember(driver, "wheelHits") as WheelHit[];
+            if (grounded == null || hits == null || grounded.Length != 4 || hits.Length != 4 ||
+                driver.GroundedWheelCount != 0 || driver.PeakForwardSlip != 0f || driver.PeakSideSlip != 0f) return false;
+            for (int i = 0; i < 4; i++) if (grounded[i] || hits[i].collider != null) return false;
+            return true;
+        }
+
+        private static bool VfxVisible()
+        {
+            var cones = GetMember(driver, "nitroOuterCones") as Transform[];
+            var light = GetMember(driver, "nitroRearLight") as Light;
+            if (cones == null || cones.Length != 2 || light == null || !light.enabled || light.intensity <= 0f) return false;
+            foreach (Transform cone in cones) if (cone == null || !cone.gameObject.activeSelf) return false;
+            return true;
+        }
+
+        private static bool VfxOff()
+        {
+            foreach (string name in new[] { "nitroOuterCones", "nitroInnerCones" })
+            {
+                var cones = GetMember(driver, name) as Transform[];
+                if (cones == null || cones.Length != 2) return false;
+                foreach (Transform cone in cones) if (cone == null || cone.gameObject.activeSelf) return false;
+            }
+            var light = GetMember(driver, "nitroRearLight") as Light;
+            if (light == null || light.enabled || light.intensity > Epsilon ||
+                Convert.ToSingle(GetMember(driver, "nitroVfxIntensity")) > Epsilon) return false;
+            object trail = GetMember(driver, "nitroTrailEmitter");
+            return trail == null || !ReadBool(trail, "isEmitting");
+        }
+
+        private static IEnumerator WaitUntil(Func<bool> condition, float seconds, string label)
+        {
+            double deadline = EditorApplication.timeSinceStartup + seconds;
+            while (!condition() && EditorApplication.timeSinceStartup < deadline) yield return null;
+            Require(condition(), label);
+        }
+
+        private static IEnumerator WaitRenderFrames(int count)
+        {
+            int target = Time.frameCount + count;
+            double deadline = EditorApplication.timeSinceStartup + 15f;
+            while (Time.frameCount < target && EditorApplication.timeSinceStartup < deadline) yield return null;
+            Require(Time.frameCount >= target, "Play Mode advances render frames with unscaled timeout while physics is controlled");
+        }
+
+        private static void CleanupEnvironment()
+        {
+            if (fixtureRoot != null)
+            {
+                fixtureRoot.SetActive(false);
+                UnityEngine.Object.Destroy(fixtureRoot);
+                fixtureRoot = null;
+            }
+            if (terrainData != null) UnityEngine.Object.Destroy(terrainData);
+            if (!environmentSaved) return;
+            try
+            {
+                if (driver != null) { driver.enabled = true; driver.SetFirstPersonInteriorView(false); }
+                if (game != null) game.OpenLobby();
+            }
+            finally
+            {
+                if (body != null) body.interpolation = savedInterpolation;
+                if (game != null) game.enabled = savedGameEnabled;
+                Physics.simulationMode = savedSimulationMode;
+                Time.timeScale = savedTimeScale;
+                environmentSaved = false;
+            }
+        }
+
+        private static void Check(bool success, string label)
+        {
+            if (state == null) state = LoadState();
+            state.checks.Add((success ? "PASS: " : "FAIL: ") + label);
+            if (!success) state.failed = true;
+            SaveState();
+        }
+
+        private static void Require(bool success, string label)
+        {
+            Check(success, label);
+            if (!success) throw new InvalidOperationException("Audit precondition failed: " + label);
+        }
+
+        private static void Note(string text)
+        {
+            state.checks.Add("NOTE: " + text);
+            SaveState();
+        }
+
+        private static void SaveState() => SessionState.SetString(StateKey, JsonUtility.ToJson(state));
+
+        private static AuditState LoadState()
+        {
+            string json = SessionState.GetString(StateKey, "");
+            return string.IsNullOrEmpty(json) ? new AuditState() : JsonUtility.FromJson<AuditState>(json) ?? new AuditState();
+        }
+
+        private static void ScheduleFinish()
+        {
+            if (finishScheduled) return;
+            finishScheduled = true;
+            EditorApplication.delayCall += FinishAfterCleanup;
+        }
+
+        private static void FinishAfterCleanup()
+        {
+            state = LoadState();
+            WriteReport();
+            Application.logMessageReceived -= OnLogMessage;
+            SessionState.SetBool(ExitKey, false);
+            SessionState.SetBool(ArmedKey, false);
+            EditorApplication.Exit(state.failed ? 1 : 0);
+        }
+
+        private static void WriteReport()
+        {
+            if (state == null) state = LoadState();
+            string report = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "AuroraVehiclePlayModeAudit.txt");
+            var lines = new List<string> { "Outcome: " + (state.failed ? "FAIL" : "PASS") };
+            lines.AddRange(state.checks);
+            foreach (string error in state.errors) lines.Add("FAIL: Unity log: " + error);
+            File.WriteAllLines(report, lines.ToArray());
+            Debug.Log("Aurora vehicle Play Mode audit report: " + report);
+        }
+
+        private static object Invoke(object target, string name, params object[] args)
+        {
+            Type type = target.GetType();
+            for (Type current = type; current != null; current = current.BaseType)
+            {
+                foreach (MethodInfo method in current.GetMethods(BindingFlags.Instance | BindingFlags.Public |
+                    BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                {
+                    if (method.Name != name || method.GetParameters().Length != args.Length) continue;
+                    try { return method.Invoke(target, args); }
+                    catch (TargetInvocationException error) { throw new InvalidOperationException(type.Name + "." + name + " failed", error.InnerException ?? error); }
+                }
+            }
+            throw new MissingMethodException(type.FullName, name + "(" + args.Length + " arguments)");
+        }
+
+        private static object GetMember(object target, string name)
+        {
+            if (target == null) throw new ArgumentNullException(nameof(target), name);
+            for (Type current = target.GetType(); current != null; current = current.BaseType)
+            {
+                FieldInfo field = current.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+                if (field != null) return field.GetValue(target);
+                PropertyInfo property = current.GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+                if (property != null) return property.GetValue(target);
+            }
+            throw new MissingMemberException(target.GetType().FullName, name);
+        }
+
+        private static void SetMember(object target, string name, object value)
+        {
+            for (Type current = target.GetType(); current != null; current = current.BaseType)
+            {
+                FieldInfo field = current.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+                if (field != null) { field.SetValue(target, value); return; }
+            }
+            throw new MissingFieldException(target.GetType().FullName, name);
+        }
+
+        private static bool ReadBool(object target, string name) => Convert.ToBoolean(GetMember(target, name));
+        private static bool Near(float a, float b, float tolerance) => !float.IsNaN(a) && !float.IsNaN(b) && Mathf.Abs(a - b) <= tolerance;
+    }
+}
+#endif
