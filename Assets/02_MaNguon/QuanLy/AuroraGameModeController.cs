@@ -29,7 +29,7 @@ namespace TeslaRoadster.UI
         private const float CircuitPaddockY = 23.20f;
         private const float CircuitAccessCenterX = 480f;
         private const float CircuitAccessBarrierZ = -4355.5f;
-        private const float CircuitAccessBarrierWidth = 26f;
+        private const float CircuitAccessBarrierWidth = 35.5f;
         private const float BarrierHeight = 2.8f;
         private const float WarningDuration = 3.2f;
         private const float CelebrationDuration = 4.2f;
@@ -623,14 +623,14 @@ namespace TeslaRoadster.UI
 
             if (streetSpline == null)
             {
-                // A closed course across four existing streets in Phố ven vịnh.
+                // Run along the 4-lane right-hand carriageways (8.15 m offset from road centerlines) to clear central medians.
                 Vector2[] corners =
                 {
-                    new Vector2(2685f, -210f), new Vector2(2685f, 115f),
-                    new Vector2(2335f, 115f), new Vector2(2335f, -210f)
+                    new Vector2(2693.15f, -218.15f), new Vector2(2693.15f, 123.15f),
+                    new Vector2(2326.85f, 123.15f), new Vector2(2326.85f, -218.15f)
                 };
-                const float radius = 6.5f;
-                var points = new List<Vector2> { new Vector2(2415f, -210f) };
+                const float radius = 8.5f;
+                var points = new List<Vector2> { new Vector2(2415f, -218.15f) };
                 for (int i = 0; i < corners.Length; i++)
                 {
                     Vector2 corner = corners[i];

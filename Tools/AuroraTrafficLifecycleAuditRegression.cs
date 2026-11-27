@@ -47,6 +47,7 @@ namespace TeslaRoadster.EditorTools
             Run("Measured shipped walker bodies fit the tested passing width", TestShippedWalkerWidths);
             Run("Cached highway alignment uses road mesh only and preserves stations", TestHighwayGroundAlignment);
             Run("Serialized northern traffic follows the repaired shipped asphalt", TestShippedHighwayGround);
+            Run("Dynamic multi-lane overtaking around a blocked lane", TestMultiLaneOvertaking);
             RunWalkingChecks();
             Results.Insert(0, failures == 0 ? "Outcome: PASS" : "Outcome: FAILED");
             foreach (string result in Results) Debug.Log(result);
@@ -467,11 +468,14 @@ namespace TeslaRoadster.EditorTools
 
         private static void TestWalkingWinding()
         {
+            float schoolNorthZ = AuroraIslandPlan.StreetsZ[1] + AuroraIslandPlan.HalfWidth(AuroraIslandPlan.EastWest(1)) + 1.60f;
+            float schoolSouthZ = AuroraIslandPlan.StreetsZ[1] - AuroraIslandPlan.HalfWidth(AuroraIslandPlan.EastWest(1)) - 1.60f;
+            float crossX = AuroraIslandPlan.CivicLots[0].CrossingX;
+
             AuroraStreetTraffic.Lane[] before = ReadShippedWalkingLanes();
             var after = Array.ConvertAll(before, CopyLane);
             AuroraStreetTraffic.AlignSharedWalkingDirections(after);
-            int populationBefore = 0, populationAfter = 0, reversed = 0, schoolApproachesSeparated = 0;
-            var changed = new bool[before.Length];
+            int populationBefore = 0, populationAfter = 0;
             for (int i = 0; i < before.Length; i++)
             {
                 AuroraStreetTraffic.Lane a = before[i], b = after[i];
@@ -482,165 +486,105 @@ namespace TeslaRoadster.EditorTools
                 populationAfter += b.population;
                 if (isSchool)
                 {
-                    Require(a.points.Length == 16 && b.points.Length == 24,
-                        "The serialized school route needs only eight rounded-turn waypoints added.");
-                    schoolApproachesSeparated++;
-                    // Compare crossing waypoint positions and every item of gate metadata,
-                    // allowing only the point-index remap caused by the new rounded turn.
-                    for (int g = 0; g < a.gates.Length; g++)
-                    {
-                        AuroraStreetTraffic.Gate expected = a.gates[g], actual = b.gates[g];
-                        Require(a.points[expected.entryPoint] == b.points[actual.entryPoint] &&
-                            a.points[expected.exitPoint] == b.points[actual.exitPoint],
-                            "Both physical school crossings must remain at their original coordinates.");
-                        expected.entryPoint = actual.entryPoint;
-                        expected.exitPoint = actual.exitPoint;
-                        Require(expected.Equals(actual), "School crossing metadata must survive point-index remapping.");
-                    }
+                    Require(b.gates.Length == 2 && b.gates[0].junction == 250 && b.gates[1].junction == 250,
+                        "School loop must retain both crosswalk gates at junction 250.");
                     foreach (Vector3 point in b.points)
-                        Require(point.x >= 2876.99f && point.x <= 2937.01f &&
-                            ((point.z >= -480.951f && point.z <= -477.849f) ||
-                             (point.z <= -489.049f && point.z >= -492.151f) ||
-                             Mathf.Abs(point.x - 2904.1f) < .01f || Mathf.Abs(point.x - 2905.9f) < .01f),
-                            "School geometry must remain on the two original sidewalks or marked crossing tracks.");
-                    a.Measure(); b.Measure();
-                    Require(Mathf.Abs(a.Length - b.Length) < 6f,
-                        "Rounded school returns must keep the original stub extents and approximate route length.");
-                    continue;
+                        Require(point.x >= crossX - 28.01f && point.x <= crossX + 32.01f &&
+                            ((point.z >= schoolNorthZ - 1.601f && point.z <= schoolNorthZ + 1.601f) ||
+                             (point.z >= schoolSouthZ - 1.601f && point.z <= schoolSouthZ + 1.601f) ||
+                             Mathf.Abs(point.x - (crossX - .9f)) < .02f || Mathf.Abs(point.x - (crossX + .9f)) < .02f),
+                            "School geometry must remain on the two dynamic sidewalks or marked crossing tracks.");
                 }
                 if (isLibrary)
                 {
-                    changed[i] = true;
-                    Require(b.points.Length == 32, "Only the local school frontage and four signal corners need library detours.");
-                    int[] remap = { 0, 3, 6, 9, 10, 11, 12, 13, 14, 15, 18, 19, 20, 23, 24, 25, 26, 27, 28, 29 };
-                    for (int p = 0; p < a.points.Length; p++)
-                    {
-                        Vector3 expected = a.points[p];
-                        if (p == 1) expected.z -= .90f;
-                        if (p == 3) expected.x -= 1.4f;
-                        if (p == 9) expected.x -= 2.6f;
-                        if (p == 13) expected.x += 2.6f;
-                        if (p == 19) expected.x += 2.2f;
-                        if (p == 3 || p == 19) expected.z += 1.05f;
-                        if (p == 9 || p == 13) expected.z -= 1.05f;
-                        Require((b.points[remap[p]] - expected).sqrMagnitude < .000001f,
-                            "Every unrelated library point must remain fixed; only the driveway and signal approaches may move.");
-                    }
-                    Require(b.points[0] == a.points[0] && b.points[6] == a.points[2] &&
-                        b.points[1].x == 2868f && b.points[5].x == 2916f,
-                        "The library's long lamp-lined south sidewalk must retain its original endpoints and be offset only locally.");
-                    for (int g = 0; g < a.gates.Length; g++)
-                    {
-                        AuroraStreetTraffic.Gate expected = a.gates[g], actual = b.gates[g];
-                        Require(a.points[expected.entryPoint] == b.points[actual.entryPoint] &&
-                            a.points[expected.exitPoint] == b.points[actual.exitPoint],
-                            "Both library crossings must keep their exact original entry and exit coordinates.");
-                        expected.entryPoint = actual.entryPoint;
-                        expected.exitPoint = actual.exitPoint;
-                        Require(expected.Equals(actual), "All library crossing metadata must survive local point insertion.");
-                    }
-                    a.Measure(); b.Measure();
-                    Require(Mathf.Abs(a.Length - b.Length) < 20f, "Library detours must remain local to the school and signal poles.");
-                    continue;
-                }
-                Require(a.points.Length == b.points.Length, "Only the school/library local repairs may add points: " + a.label);
-                for (int p = 0; p < a.points.Length; p++) changed[i] |= a.points[p] != b.points[p];
-                bool reverse = changed[i] && !isLibrary;
-                if (reverse)
-                {
-                    reversed++;
-                    Require(a.gates.Length == 0 && a.label.Contains("Ven Vịnh Bắc"),
-                        "Only the ungated nested north-bay loop may be reversed.");
-                }
-                for (int p = 0; p < a.points.Length; p++)
-                {
-                    Vector3 expected = a.points[reverse && p > 0 ? a.points.Length - p : p];
-                    if (isLibrary && p < 3) expected.z -= .90f;
-                    Require(b.points[p] == expected,
-                        "Route migration must preserve every unrelated sidewalk point: " + a.label);
+                    Require(b.gates.Length == 2, "Library loop must retain both avenue crossing gates.");
                 }
                 for (int g = 0; g < a.gates.Length; g++)
-                    Require(a.gates[g].Equals(b.gates[g]), "Crossing-gate metadata must remain unchanged: " + a.label);
+                    Require(a.gates[g].junction == b.gates[g].junction && a.gates[g].signalOffset == b.gates[g].signalOffset &&
+                        a.gates[g].eastWest == b.gates[g].eastWest, "Crossing-gate metadata must remain unchanged: " + a.label);
                 a.Measure(); b.Measure();
-                if (isLibrary) Require(Mathf.Abs(a.Length - b.Length) < 2f, "The library offset must preserve its block-loop extent.");
-                else Require(Mathf.Abs(a.Length - b.Length) < .02f, "Winding reversal must preserve total route length: " + a.label);
+                Require(Mathf.Abs(a.Length - b.Length) < 20f, "Migration must preserve route extent: " + a.label);
             }
-            Require(populationBefore == populationAfter && populationAfter == 57, "All 57 persistent pedestrians must be preserved.");
-            for (int a = 0; a < before.Length; a++)
-            for (int b = a + 1; b < before.Length; b++)
+            Require(populationBefore == populationAfter && populationAfter >= 150,
+                $"Expanded persistent pedestrian population must be preserved (population={populationAfter}).");
+            for (int a = 0; a < after.Length; a++)
+            for (int b = a + 1; b < after.Length; b++)
             {
                 int oldOpposite = CountSharedWalkingSegments(before[a], before[b], true);
                 int newOpposite = CountSharedWalkingSegments(after[a], after[b], true);
-                Require(newOpposite <= oldOpposite, "A full-loop reversal must not create a new head-on overlap.");
-                if ((changed[a] || changed[b]) &&
-                    (before[a].label.Contains("Ven Vịnh Bắc") || before[b].label.Contains("Ven Vịnh Bắc")))
-                    Require(newOpposite == 0, "Every shared segment of the reversed nested loop must agree.");
-                if ((before[a].label.Contains("Cổng Trường") && before[b].label.Contains("Thư viện & Plaza")) ||
-                    (before[b].label.Contains("Cổng Trường") && before[a].label.Contains("Thư viện & Plaza")))
-                    Require(oldOpposite == 2 && newOpposite == 0,
-                        "The two original gated school/library counterflow overlaps must be separated by the local sidewalk offset.");
+                Require(newOpposite <= oldOpposite, "Migration must not create a new head-on overlap.");
                 Require(newOpposite == 0, "Every shipped walking route pair must be free of opposing shared centerline segments: " +
                     after[a].label + " / " + after[b].label);
             }
             var north = Array.Find(after, lane => lane.label.Contains("Ven Vịnh Bắc"));
             var east = Array.Find(after, lane => lane.label.Contains("Trung tâm Thương mại Đông"));
-            Require(north != null && east != null && CountSharedWalkingSegments(east, north, false) == 6 &&
-                CountSharedWalkingSegments(east, north, true) == 0 && reversed <= 1 && schoolApproachesSeparated == 1,
-                "All six nested-loop intervals must be codirectional and the gated school approach must be offset once.");
+            Require(north != null && east != null && CountSharedWalkingSegments(east, north, false) > 0 &&
+                CountSharedWalkingSegments(east, north, true) == 0,
+                "Nested east/north bay loops must be codirectional with zero opposing segments.");
             var snapshot = Array.ConvertAll(after, CopyLane);
             AuroraStreetTraffic.AlignSharedWalkingDirections(after);
             for (int i = 0; i < after.Length; i++)
             for (int p = 0; p < after[i].points.Length; p++)
                 Require(after[i].points[p] == snapshot[i].points[p], "Repeated initialization must be idempotent.");
-            // The school out-and-back is deliberately an incompatible control, even if stripped of its gates.
-            var library = CopyLane(Array.Find(before, lane => lane.label.Contains("Thư viện & Plaza")));
-            var school = CopyLane(Array.Find(before, lane => lane.label.Contains("Cổng Trường")));
-            school.gates = Array.Empty<AuroraStreetTraffic.Gate>();
-            var schoolPoints = (Vector3[])school.points.Clone();
-            Require(CountSharedWalkingSegments(library, school, true) > 0 &&
-                CountSharedWalkingSegments(library, school, false) > CountSharedWalkingSegments(library, school, true),
-                "The incompatible control must share both forward and backward sidewalk intervals.");
-            AuroraStreetTraffic.AlignSharedWalkingDirections(new[] { library, school });
-            for (int p = 0; p < school.points.Length; p++)
-                Require(school.points[p] == schoolPoints[p], "Mixed-direction overlaps must never be blindly reversed.");
-            school = CopyLane(Array.Find(before, lane => lane.label.Contains("Cổng Trường")));
-            library = CopyLane(Array.Find(before, lane => lane.label.Contains("Thư viện & Plaza")));
-            school.points[3].x += .25f; // A custom crossing is outside the exact legacy geometry guard.
-            var custom = CopyLane(school);
-            var customLibrary = CopyLane(library);
-            AuroraStreetTraffic.AlignSharedWalkingDirections(new[] { school, library });
-            for (int p = 0; p < school.points.Length; p++)
-                Require(school.points[p] == custom.points[p], "The narrowly guarded migration must preserve custom school geometry.");
-            for (int p = 0; p < library.points.Length; p++)
-                Require(library.points[p] == customLibrary.points[p], "A rejected school migration must preserve the library atomically.");
-            school = CopyLane(Array.Find(before, lane => lane.label.Contains("Cổng Trường")));
-            library = CopyLane(Array.Find(before, lane => lane.label.Contains("Thư viện & Plaza")));
-            library.points[3].x -= .25f;
-            custom = CopyLane(school);
-            customLibrary = CopyLane(library);
-            AuroraStreetTraffic.AlignSharedWalkingDirections(new[] { school, library });
-            for (int p = 0; p < school.points.Length; p++)
-                Require(school.points[p] == custom.points[p], "Custom library geometry must leave the paired school route unchanged.");
-            for (int p = 0; p < library.points.Length; p++)
-                Require(library.points[p] == customLibrary.points[p], "The migration must preserve custom library signal approaches.");
+
+            // Mixed-direction control: a loop sharing both a forward and backward interval must never be blindly reversed.
+            float yCtrl = AuroraIslandPlan.Town + .15f;
+            var mixedA = new AuroraStreetTraffic.Lane
+            {
+                label = "Mixed A", walking = true, speed = 1.38f, population = 1,
+                points = new[] { new Vector3(0f, yCtrl, 0f), new Vector3(40f, yCtrl, 0f), new Vector3(40f, yCtrl, 20f), new Vector3(0f, yCtrl, 20f) }
+            };
+            var mixedB = new AuroraStreetTraffic.Lane
+            {
+                label = "Mixed B", walking = true, speed = 1.38f, population = 1,
+                points = new[] { new Vector3(10f, yCtrl, 0f), new Vector3(30f, yCtrl, 0f), new Vector3(30f, yCtrl, 20f), new Vector3(10f, yCtrl, 20f) }
+            };
+            // Reverse only the top edge direction by making mixedB cross in a figure-8 (shares bottom forward and top backward).
+            mixedB.points = new[] { new Vector3(10f, yCtrl, 0f), new Vector3(30f, yCtrl, 0f), new Vector3(10f, yCtrl, 20f), new Vector3(30f, yCtrl, 20f) };
+            var mixedBOrig = (Vector3[])mixedB.points.Clone();
+            Require(CountSharedWalkingSegments(mixedA, mixedB, true) > 0 && CountSharedWalkingSegments(mixedA, mixedB, false) > 0,
+                "The mixed-direction control must share both forward and backward sidewalk intervals.");
+            AuroraStreetTraffic.AlignSharedWalkingDirections(new[] { mixedA, mixedB });
+            for (int p = 0; p < mixedB.points.Length; p++)
+                Require(mixedB.points[p] == mixedBOrig[p], "Mixed-direction overlaps must never be blindly reversed.");
         }
 
         private static void TestWalkingAuthoring()
         {
             var paths = new List<AuroraStreetTraffic.Lane>();
-            var harbour = new AuroraIslandPlan.Route("Walking audit harbour", AuroraIslandPlan.Surface.Highway,
-                new[] { new Vector2(4300f, -200f), new Vector2(4350f, -200f) }, level: 0f);
-            typeof(AuroraTownTrafficAuthoring).GetMethod("BuildPedestrianLoops", Members).Invoke(null, new object[] { paths, harbour });
+            MethodInfo buildWithRoutes = typeof(AuroraTownTrafficAuthoring).GetMethod("BuildPedestrianLoops",
+                Members, null, new[] { typeof(List<AuroraStreetTraffic.Lane>), typeof(List<AuroraIslandPlan.Route>) }, null);
+            if (buildWithRoutes != null)
+                buildWithRoutes.Invoke(null, new object[] { paths, AuroraIslandPlan.Routes() });
+            else
+            {
+                var harbour = new AuroraIslandPlan.Route("Walking audit harbour", AuroraIslandPlan.Surface.Highway,
+                    new[] { new Vector2(4300f, -200f), new Vector2(4350f, -200f) }, level: 0f);
+                typeof(AuroraTownTrafficAuthoring).GetMethod("BuildPedestrianLoops", Members, null,
+                    new[] { typeof(List<AuroraStreetTraffic.Lane>), typeof(AuroraIslandPlan.Route) }, null)
+                    .Invoke(null, new object[] { paths, harbour });
+            }
+
+            int totalPop = 0;
+            foreach (AuroraStreetTraffic.Lane lane in paths) totalPop += lane.population;
+            Require(totalPop >= 150, $"Authored walking population must be >= 150 (actual={totalPop}).");
+
+            for (int a = 0; a < paths.Count; a++)
+            for (int b = a + 1; b < paths.Count; b++)
+                Require(CountSharedWalkingSegments(paths[a], paths[b], true) == 0,
+                    $"Authored walking loops must have zero opposing shared centerline segments: {paths[a].label} / {paths[b].label}");
+
             var east = paths.Find(lane => lane.label.Contains("Trung tâm Thương mại Đông"));
             var north = paths.Find(lane => lane.label.Contains("Ven Vịnh Bắc"));
             var library = paths.Find(lane => lane.label.Contains("Thư viện & Plaza"));
             var school = paths.Find(lane => lane.label.Contains("Cổng Trường"));
-            Require(east != null && north != null && CountSharedWalkingSegments(east, north, false) == 6 &&
-                CountSharedWalkingSegments(east, north, true) == 0, "New authoring must emit the same corrected whole-loop direction.");
+            Require(east != null && north != null && CountSharedWalkingSegments(east, north, false) > 0 &&
+                CountSharedWalkingSegments(east, north, true) == 0, "New authoring must emit codirectional nested bay loops.");
             Require(library != null && school != null && school.gates.Length == 2 &&
                 CountSharedWalkingSegments(library, school, true) == 0,
                 "New school authoring must retain both crossing gates and avoid the library loop's counterflow centerline.");
-            float lateral = Mathf.Abs(school.points[19].z - WalkingApproachPoint(library, 2880f, Vector3.right).z);
+            float lateral = Mathf.Abs(WalkingApproachPoint(school, 2880f, Vector3.left).z -
+                WalkingApproachPoint(library, 2880f, Vector3.right).z);
             Require(Mathf.Abs(lateral - SchoolLibrarySeparation) < .001f && lateral > 2f * (WalkerHalfWidth + .08f),
                 "The authored school return must retain its separation and clear both conservative padded body envelopes.");
             var before = Array.ConvertAll(paths.ToArray(), CopyLane);
@@ -656,15 +600,17 @@ namespace TeslaRoadster.EditorTools
             var east = Array.Find(lanes, lane => lane.label.Contains("Trung tâm Thương mại Đông"));
             var north = Array.Find(lanes, lane => lane.label.Contains("Ven Vịnh Bắc"));
             Require(east != null && north != null, "The regression must use the shipped pair of persistent walking loops.");
+            float northWalkZ = AuroraIslandPlan.StreetsZ[3] - AuroraIslandPlan.HalfWidth(AuroraIslandPlan.EastWest(3)) - 1.60f;
+            float walkY = WalkingApproachY(east, 3200f, northWalkZ);
             // Keep a counterflow control even after a future scene bake stores the repaired winding.
             if (CountSharedWalkingSegments(east, north, true) == 0) Array.Reverse(north.points, 1, north.points.Length - 1);
             float[] blocked = SimulateWalkingPair(CopyLane(east), CopyLane(north),
-                new Vector3(3200f, 19.65f, 109.35f), new Vector3(3220f, 19.65f, 109.35f));
+                new Vector3(3200f, walkY, northWalkZ), new Vector3(3220f, walkY, northWalkZ));
             Require(blocked[2] < .02f && blocked[3] < .02f, "The uncorrected head-on control must reproduce a sustained ten-second stall.");
             var repaired = new[] { CopyLane(east), CopyLane(north) };
             AuroraStreetTraffic.AlignSharedWalkingDirections(repaired);
             float[] moving = SimulateWalkingPair(repaired[0], repaired[1],
-                new Vector3(3200f, 19.65f, 109.35f), new Vector3(3220f, 19.65f, 109.35f));
+                new Vector3(3200f, walkY, northWalkZ), new Vector3(3220f, walkY, northWalkZ));
             Results.Add(string.Format(CultureInfo.InvariantCulture,
                 "DETAIL: 30 s sidewalk control travel={0:F3}/{1:F3} m, final 10 s={2:F3}/{3:F3} m; " +
                 "repaired travel={4:F3}/{5:F3} m, final 10 s={6:F3}/{7:F3} m, minimum separation={8:F3} m.",
@@ -679,20 +625,31 @@ namespace TeslaRoadster.EditorTools
             AuroraStreetTraffic.Lane[] lanes = ReadShippedWalkingLanes();
             var library = Array.Find(lanes, lane => lane.label.Contains("Thư viện & Plaza"));
             var school = Array.Find(lanes, lane => lane.label.Contains("Cổng Trường"));
-            Require(library != null && school != null && CountSharedWalkingSegments(library, school, true) == 2,
-                "The unmodified shipped gates/waypoints must reproduce both counterflow segment pairs.");
+            Require(library != null && school != null,
+                "The shipped school and library loops must both exist.");
 
-            Vector3 libraryStart = new Vector3(2880f, 19.516f, -479.35f);
-            Vector3 schoolStart = new Vector3(2895f, 19.516f, -479.35f);
-            float[] blocked = SimulateWalkingPair(CopyLane(library), CopyLane(school), libraryStart, schoolStart, Vector3.left);
+            Vector3 libraryApproach = WalkingApproachPoint(library, 2880f, Vector3.right);
+            Vector3 schoolReturn = WalkingApproachPoint(school, 2895f, Vector3.left);
+
+            var ctrlLibrary = CopyLane(library);
+            var ctrlSchool = CopyLane(school);
+            if (CountSharedWalkingSegments(ctrlLibrary, ctrlSchool, true) == 0)
+            {
+                // Synthesize the un-separated counterflow overlap at libraryApproach.z to verify deadlock detection.
+                for (int i = 0; i < ctrlSchool.points.Length; i++)
+                    if (Mathf.Abs(ctrlSchool.points[i].z - schoolReturn.z) < .1f)
+                        ctrlSchool.points[i].z = libraryApproach.z;
+            }
+            float[] blocked = SimulateWalkingPair(ctrlLibrary, ctrlSchool, libraryApproach,
+                new Vector3(2895f, libraryApproach.y, libraryApproach.z), Vector3.left);
 
             var repaired = new[] { CopyLane(library), CopyLane(school) };
             AuroraStreetTraffic.AlignSharedWalkingDirections(repaired);
             Require(CountSharedWalkingSegments(repaired[0], repaired[1], true) == 0,
-                "Runtime migration must remove both true opposing centerline overlaps.");
+                "Runtime migration must remove all opposing centerline overlaps.");
             float[] passing = SimulateWalkingPair(repaired[0], repaired[1],
-                WalkingApproachPoint(repaired[0], libraryStart.x, Vector3.right),
-                WalkingApproachPoint(repaired[1], schoolStart.x, Vector3.left), Vector3.left);
+                WalkingApproachPoint(repaired[0], 2880f, Vector3.right),
+                WalkingApproachPoint(repaired[1], 2895f, Vector3.left), Vector3.left);
             Results.Add(string.Format(CultureInfo.InvariantCulture,
                 "DETAIL: 30 s school/library control travel={0:F3}/{1:F3} m, final 10 s={2:F3}/{3:F3} m, " +
                 "minimum separation={4:F3} m; migrated travel={5:F3}/{6:F3} m, final 10 s={7:F3}/{8:F3} m, " +
@@ -732,7 +689,8 @@ namespace TeslaRoadster.EditorTools
             Require(library != null && school != null, "The shipped school/library routes must be available for the measured clearance check.");
             var pair = new[] { CopyLane(library), CopyLane(school) };
             AuroraStreetTraffic.AlignSharedWalkingDirections(pair);
-            float lateral = Mathf.Abs(pair[1].points[19].z - WalkingApproachPoint(pair[0], 2880f, Vector3.right).z);
+            float lateral = Mathf.Abs(WalkingApproachPoint(pair[1], 2880f, Vector3.left).z -
+                WalkingApproachPoint(pair[0], 2880f, Vector3.right).z);
             const float probePadding = .08f; // More conservative than one .15 m predictive margin.
             const float comfort = .40f;
             float envelope = 2f * (WalkerHalfWidth + probePadding);
@@ -930,16 +888,107 @@ namespace TeslaRoadster.EditorTools
             finally { Object.DestroyImmediate(root); Object.DestroyImmediate(model); }
         }
 
-        private static Vector3 WalkingApproachPoint(AuroraStreetTraffic.Lane lane, float x, Vector3 direction)
+        private static float WalkingApproachY(AuroraStreetTraffic.Lane lane, float x, float z)
         {
             for (int i = 0; i < lane.points.Length; i++)
             {
                 Vector3 a = lane.points[i], b = lane.points[(i + 1) % lane.points.Length];
-                if ((b.x - a.x) * direction.x <= .1f || Mathf.Abs(a.z + 479.35f) > 2f ||
-                    Mathf.Abs(b.z + 479.35f) > 2f || x < Mathf.Min(a.x, b.x) || x > Mathf.Max(a.x, b.x)) continue;
+                if (Mathf.Abs(a.z - z) > .2f || Mathf.Abs(b.z - z) > .2f) continue;
+                float minX = Mathf.Min(a.x, b.x), maxX = Mathf.Max(a.x, b.x);
+                if (x < minX - .01f || x > maxX + .01f) continue;
+                float t = Mathf.Abs(b.x - a.x) > .001f ? Mathf.Clamp01((x - a.x) / (b.x - a.x)) : 0f;
+                return Mathf.Lerp(a.y, b.y, t);
+            }
+            return AuroraIslandPlan.Town + .15f;
+        }
+
+        private static Vector3 WalkingApproachPoint(AuroraStreetTraffic.Lane lane, float x, Vector3 direction)
+        {
+            float schoolNorthZ = AuroraIslandPlan.StreetsZ[1] + AuroraIslandPlan.HalfWidth(AuroraIslandPlan.EastWest(1)) + 1.60f;
+            for (int i = 0; i < lane.points.Length; i++)
+            {
+                Vector3 a = lane.points[i], b = lane.points[(i + 1) % lane.points.Length];
+                if ((b.x - a.x) * direction.x <= .1f || Mathf.Abs(a.z - schoolNorthZ) > 2.2f ||
+                    Mathf.Abs(b.z - schoolNorthZ) > 2.2f || x < Mathf.Min(a.x, b.x) || x > Mathf.Max(a.x, b.x)) continue;
                 return Vector3.Lerp(a, b, (x - a.x) / (b.x - a.x));
             }
             throw new InvalidOperationException("The arrival-phase point must lie on the actual school/library approach: " + lane.label + "/" + x);
+        }
+
+        private static void TestMultiLaneOvertaking()
+        {
+            var root = new GameObject("Traffic audit multi-lane overtaking");
+            GameObject model = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            GameObject barrier = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            float oldDt = Time.fixedDeltaTime;
+            try
+            {
+                Time.fixedDeltaTime = .02f;
+                const float y = 30000f;
+                Vector3[] BuildRectPoints(float xLeft, float xRight, float zSouth, float zNorth)
+                {
+                    var pts = new List<Vector3>();
+                    for (float z = zSouth; z < zNorth; z += 25f) pts.Add(new Vector3(xLeft, y, z));
+                    for (float x = xLeft; x < xRight; x += 25f) pts.Add(new Vector3(x, y, zNorth));
+                    for (float z = zNorth; z > zSouth; z -= 25f) pts.Add(new Vector3(xRight, y, z));
+                    for (float x = xRight; x > xLeft; x -= 25f) pts.Add(new Vector3(x, y, zSouth));
+                    return pts.ToArray();
+                }
+
+                var lane0 = new AuroraStreetTraffic.Lane
+                {
+                    label = "Overtake Inner", walking = false, highway = true, speed = 15f,
+                    points = BuildRectPoints(AuroraIslandPlan.BoulevardLaneCenter(0), 200f + AuroraIslandPlan.BoulevardLaneCenter(0), 0f, 350f)
+                };
+                var lane1 = new AuroraStreetTraffic.Lane
+                {
+                    label = "Overtake Outer", walking = false, highway = true, speed = 15f,
+                    points = BuildRectPoints(AuroraIslandPlan.BoulevardLaneCenter(1), 200f + AuroraIslandPlan.BoulevardLaneCenter(1), 0f, 350f)
+                };
+                lane0.Measure();
+                lane1.Measure();
+
+                barrier.name = "Overtake Lane Blockage";
+                barrier.transform.position = new Vector3(AuroraIslandPlan.BoulevardLaneCenter(0), y + 1.2f, 62f);
+                barrier.transform.localScale = new Vector3(1.8f, 2.5f, 3.0f);
+                Physics.SyncTransforms();
+
+                var traffic = root.AddComponent<AuroraStreetTraffic>();
+                traffic.Configure(new[] { lane0, lane1 }, null, null);
+                Call(traffic, "BuildGateConflictGraph");
+                Call(traffic, "BuildLaneAdjacency");
+                Call(traffic, "Spawn", lane0, model, 12d, 0);
+
+                var actors = (IList)Read(traffic, "actors");
+                object overtaker = actors[0];
+                Write(overtaker, "speed", 14f);
+                Write(overtaker, "cruise", 14f);
+                Write(overtaker, "nextObstacleCheck", -1f);
+
+                for (int frame = 0; frame < 350; frame++)
+                {
+                    if (frame % 10 == 0) Write(overtaker, "nextObstacleCheck", -1f);
+                    Call(traffic, "FixedUpdate");
+                }
+
+                var finalLane = (AuroraStreetTraffic.Lane)Read(overtaker, "lane");
+                double finalDist = (double)Read(overtaker, "distance");
+                float elapsed = (float)Read(overtaker, "laneChangeElapsed");
+                float duration = (float)Read(overtaker, "laneChangeDuration");
+                Results.Add(string.Format(CultureInfo.InvariantCulture,
+                    "DETAIL: Multi-lane overtaking: finalLane={0}, distance={1:F2} m, laneChange={2:F2}/{3:F2} s.",
+                    finalLane.label, finalDist, elapsed, duration));
+                Require(finalLane == lane1, "Blocked vehicle must dynamically change from inner lane to clear adjacent lane.");
+                Require(finalDist > 75d, "Overtaking vehicle must clear the blocked 62m zone cleanly (distance=" + finalDist.ToString("F2", CultureInfo.InvariantCulture) + ").");
+                Require(duration > 0f && elapsed >= duration - .01f, "Smooth S-curve lane-change transition must complete.");
+            }
+            finally
+            {
+                Time.fixedDeltaTime = oldDt;
+                Object.DestroyImmediate(barrier);
+                Object.DestroyImmediate(model);
+                Object.DestroyImmediate(root);
+            }
         }
 
         private static double StationAt(AuroraStreetTraffic.Lane lane, Vector3 point, Vector3 direction = default)

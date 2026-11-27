@@ -34,7 +34,7 @@ python .\Tools\Build-Roadster2026.py --check
 - **New-AuroraAirportContactSheet** ghép sáu góc Blender thành `Art/AuroraIsland/Airport/Airport-Contact-Sheet.png`; chạy sau khi hoàn tất render. Nguồn dựng là `Blender/build_aurora_airport.py`, hướng dẫn chi tiết ở [bộ sân bay](../Art/AuroraIsland/Airport/README.md).
 - **build_aurora_characters.py** dựng và kiểm tra nhập lại cả sáu nhân vật từ nguồn Blender CC0 đã đóng gói trong dự án. Chạy `blender --background --python Tools/Blender/build_aurora_characters.py -- --output <thu-muc-dung>`; chỉ thêm `--install` khi muốn thay sáu FBX trong game và giữ nguyên `.meta`. Công cụ kiểm tra bộ xương 21 khớp, weights, kích thước, trạng thái bàn tay mặc định và bề mặt ngón tay ở hai mức co.
 - **build_aurora_player_cars.py** xuất lại lưới Unity của ba xe địa hình và nạp hai Roadster nguyên bản vào tệp Blender. Chạy bằng `blender --background --python Tools/Blender/build_aurora_player_cars.py`.
-- **Build-Roadster2026** là công cụ của phiên bản Thrust cũ. Cờ `--check` duyệt phiên bản trước, còn chế độ ghi sẽ thay các lưới Thrust hiện tại bằng lưới cũ.
+- **Build-Roadster2026** dựng lại năm lưới Roadster Classic từ nguồn Python. Chạy `python .\Tools\Build-Roadster2026.py --check` để kiểm tra không ghi; mặc định chỉ ghi đè các tệp OBJ khi nội dung tạo ra khác bản hiện tại và giữ nguyên metadata Unity.
 
 Validate và Review dùng thư mục Unity riêng và in đường dẫn kết quả khi chạy.
 

@@ -19,9 +19,12 @@ namespace TeslaRoadster.EditorTools
         internal const string PersonArt = "Assets/04_NhanVat";
         private const string Baked = "Assets/05_DiaHinh/Baked";
         private const string IslandMaterials = "Assets/07_VatLieu/AuroraIsland";
+        private const string AsphaltColour = "414548";
         private const string IslandTextures = "Assets/09_HinhAnh/AuroraIsland";
         private const string ScenePath = "Assets/01_Canh/AuroraIsland.unity";
         internal const string HighwayGuardrailCollisionName = "Va chạm hộ lan đường nhựa";
+        internal const string AirportGuardrailName = "Hộ lan đường vào sân bay";
+        internal const string AirportGuardrailCollisionName = "Va chạm hộ lan đường vào sân bay";
         private const float PlinthLift = .146f;
         private const float ParkGrassLift = .165f;
         private const float SkirtBottom = Town - .55f;
@@ -320,6 +323,7 @@ namespace TeslaRoadster.EditorTools
             }
             tracks.TownIntersections();
             BakeRoadMeshes(tracks, roads);
+            PlaceMedianTrees(Group("Cây trên dải phân cách"), routes);
             Vector3 quayViewAnchor = PlaceTown(city, terrain, routes[5], report);
             PlaceCircuit(motorsport, report);
             Transform westDistrict = PlaceWestDistrict(report);
@@ -331,7 +335,10 @@ namespace TeslaRoadster.EditorTools
             PlaceCoastalRingScenery(coastalScenery, terrain, ringRoute, routes, report);
             Transform openIslandScenery = Group("Rặng cây và mỏm đá các miền đảo");
             PlaceOpenIslandScenery(openIslandScenery, terrain, routes, quayViewAnchor, report);
-            AuroraAirportIsland.PlaceAirport(scene, terrain, routes.Find(route => route.Name == AirportRoadName), report);
+            var airport = AuroraAirportIsland.PlaceAirport(scene, terrain, routes.Find(route => route.Name == AirportRoadName), report);
+            AuroraRoadSurfaceBake.UnifyMaterials(roads, airport.transform);
+            AuroraRoadSurfaceBake.RaiseVerges(terrain, roads, airport.transform, routes);
+            AuroraRoadPaintBake.Fit(roads, terrain, airport.transform);
             AuroraTownTrafficAuthoring.Build(routes);
             Transform harbour = AuroraHarbourAuthoring.Build(quayViewAnchor, terrain);
             SetLighting();
@@ -341,7 +348,7 @@ namespace TeslaRoadster.EditorTools
             camera.fieldOfView = 65f;
             camera.nearClipPlane = .12f;
             camera.farClipPlane = 1600f;
-            var start = new Vector3(2595f, Town, -215.15f);
+            var start = new Vector3(2595f, Town, -216.48f);
             var lens = start + new Vector3(-6.3f, 3.27f, 0f);
             cameraObject.transform.SetPositionAndRotation(lens,
                 Quaternion.LookRotation(start + new Vector3(2.6f, 1.32f, 0f) - lens));
@@ -485,6 +492,7 @@ namespace TeslaRoadster.EditorTools
             obj.transform.position = new Vector3(-Width * .5f, Floor, -Length * .5f);
             obj.isStatic = true;
             var terrain = obj.GetComponent<Terrain>();
+            ConfigureTerrainSurface(terrain);
             terrain.heightmapPixelError = 1f;
             terrain.basemapDistance = 1350f;
             terrain.Flush();
@@ -508,6 +516,21 @@ namespace TeslaRoadster.EditorTools
             coastalDepth.Apply(false);
             AssetDatabase.CreateAsset(coastalDepth, IslandTextures + "/CoastalDepth.asset");
             return terrain;
+        }
+
+        internal static void ConfigureTerrainSurface(Terrain terrain)
+        {
+            // Grass, rock and sand should not reflect the sky like the ocean at grazing angles.
+            const string path = IslandMaterials + "/TerrainGround.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!material)
+            {
+                Shader shader = Shader.Find("Nature/Terrain/Diffuse");
+                if (!shader) throw new InvalidOperationException("The diffuse terrain shader is missing.");
+                material = new Material(shader) { name = "Terrain Ground" };
+                AssetDatabase.CreateAsset(material, path);
+            }
+            terrain.materialTemplate = material;
         }
 
         private static Vector2 TerrainPoint(int x, int z, int resolution)
@@ -565,9 +588,14 @@ namespace TeslaRoadster.EditorTools
         {
             var material = new Material(Shader.Find("Standard")) { name = id, color = Hex(colour) };
             material.SetFloat("_Glossiness", shine);
-            if (high != null) material.mainTexture = Grain(id + " Grain", "B7B7B7", high, 64);
+            Texture2D texture = high == null ? null : Grain(id + " Grain", "B7B7B7", high, 64);
             AssetDatabase.CreateAsset(material, IslandMaterials + "/" + id + ".mat");
-            if (material.mainTexture != null) AssetDatabase.AddObjectToAsset(material.mainTexture, material);
+            if (texture != null)
+            {
+                AssetDatabase.AddObjectToAsset(texture, material);
+                material.mainTexture = texture;
+                EditorUtility.SetDirty(material);
+            }
             return material;
         }
 
@@ -1042,22 +1070,28 @@ namespace TeslaRoadster.EditorTools
 
         private static void BakeRoadMeshes(Strands model, Transform roads)
         {
-            Save(model.Asphalt, "Mặt nhựa và nút giao", "Asphalt", "414548", .16f, "EFEFEF", true);
+            Save(model.Asphalt, "Mặt nhựa và nút giao", "Asphalt", AsphaltColour, .16f, "EFEFEF", true);
+            var asphalt = AssetDatabase.LoadAssetAtPath<Material>(IslandMaterials + "/Asphalt.mat");
             model.AirportAccess.Save(AirportRoadName, Baked + "/AirportAccessMesh.asset", roads,
-                AssetDatabase.LoadAssetAtPath<Material>(IslandMaterials + "/Asphalt.mat"), true);
+                asphalt, true);
             SaveCustom(model.Dirt, "Mặt đèo đất nện", "Dirt", BuildDirtRoadMaterial(), true);
             Save(model.Concrete, "Bó vỉa và vỉa hè", "Sidewalk", "B8B0A6", .08f, "F1F1F1", true);
+            var concrete = AssetDatabase.LoadAssetAtPath<Material>(IslandMaterials + "/Sidewalk.mat");
+            SaveCustom(model.PublicSidewalk, "Vỉa hè đường công cộng", "PublicSidewalk", concrete, true);
+            SaveCustom(model.MedianCurbs, "Bó vỉa dải phân cách", "MedianCurbs", concrete, true);
+            Save(model.MedianLawn, "Thảm cỏ dải phân cách", "MedianLawn", "788354", .03f, "C7D19C", true);
             SaveCustom(model.Gravel, "Lề sỏi và đất", "Shoulders", BuildShouldersMaterial(), true);
             Save(model.White, "Vạch trắng · phân làn, mép và vạch dừng", "WhitePaint", "F7F3E6", .12f, null, false);
             Save(model.Yellow, "Vạch vàng · tim đường hai chiều", "YellowPaint", "F4C444", .12f, null, false);
             Save(model.Red, "Gờ cua đỏ trường đua", "RaceRed", "B9342B", .16f, null, false);
             Save(model.Dark, "Mạch vỉa hè và ô cờ đen", "DarkPaint", "34383A", .08f, null, false);
-            Save(model.CircuitRunoff, "Vùng thoát hiểm nhựa trường đua", "CircuitRunoff", "565C61", .10f, "E8E8E8", true);
+            SaveCustom(model.CircuitRunoff, "Vùng thoát hiểm nhựa trường đua", "CircuitRunoff", asphalt, true);
             Save(model.CircuitWall, "Tường bao bảo vệ trường đua", "CircuitWall", "DCD9D2", .08f, "F2F2F2", true);
             Save(model.CircuitWallAccent, "Dải nhận diện tường trường đua", "CircuitWallAccent", "247E7A", .16f, null, false);
             Save(model.CircuitFence, "Lưới và trụ chắn mảnh vỡ trường đua", "CircuitFence", "697278", .24f, null, true);
             Save(model.HighwayGuardrail, "Hộ lan thép hai bên tuyến đường", "HighwayGuardrail", "869094", .28f, "ECECEC", false);
             SaveCustom(model.HighwayGuardrailCollision, HighwayGuardrailCollisionName, "HighwayGuardrailCollision", null, true);
+            BakeAirportGuardrails(model, roads);
 
             void Save(Geometry mesh, string name, string id, string colour, float gloss, string texture, bool collider)
             {
@@ -1069,6 +1103,48 @@ namespace TeslaRoadster.EditorTools
             {
                 var item = mesh.Save(name, Baked + "/" + id + "Mesh.asset", roads, material, collider);
                 TileRoadDetails(item, id);
+            }
+        }
+
+        private static void PlaceMedianTrees(Transform parent, List<Route> routes)
+        {
+            foreach (Route route in routes)
+            {
+                float spacing = route.Kind == Surface.CoastalRing ? 63f : 37f;
+                CivicLot school = route.Walkway ? CivicFrontage(route, -1f) : null;
+                float schoolCross = school != null && school.Model == "Island_School"
+                    ? school.CrossingX - route.Positions[0].x : float.NegativeInfinity;
+                foreach (var span in MedianSpans(route))
+                {
+                    float treeStart = route.Walkway ? Mathf.Max(span.Start, 38f) : span.Start;
+                    float treeEnd = route.Walkway ? Mathf.Min(span.End, route.Distance - 38f) : span.End;
+                    if (treeEnd - treeStart < 2f) continue;
+                    int count = Mathf.FloorToInt((treeEnd - treeStart) / spacing);
+                    for (int i = 0; i < count; i++)
+                    {
+                        float station = Mathf.Lerp(treeStart, treeEnd, (i + .5f) / count);
+                        if (Mathf.Abs(station - schoolCross) < 8f) continue;
+                        Vector3 point = route.At(station, out Vector3 right);
+                        Vector3 facing = Vector3.Cross(right, Vector3.up);
+                        string model = i % 4 == 2 ? "Park_Shade_Tree" : "Palm";
+                        float scale = model == "Palm" ? 1.02f : .82f;
+                        Place(model, parent, point + Vector3.up * .22f, facing, scale);
+                    }
+                }
+            }
+        }
+
+        internal static void BakeAirportGuardrails(Strands model, Transform roads)
+        {
+            var steel = AssetDatabase.LoadAssetAtPath<Material>(IslandMaterials + "/HighwayGuardrail.mat");
+            Save(model.AirportGuardrail, AirportGuardrailName, "AirportGuardrail", steel, false);
+            Save(model.AirportGuardrailCollision, AirportGuardrailCollisionName, "AirportGuardrailCollision", null, true);
+
+            void Save(Geometry geometry, string name, string id, Material material, bool collider)
+            {
+                if (roads.Find(name)) return;
+                var item = geometry.Save(name, Baked + "/" + id + "Mesh.asset", roads, material, collider);
+                if (item) TileRoadDetails(item, id);
             }
         }
 
@@ -1537,12 +1613,10 @@ namespace TeslaRoadster.EditorTools
                 townSouthEdge - TerraceDepth, townSouthEdge);
             var northTerrace = new Rect2D(townWestEdge - TerraceDepth, townEastEdge + TerraceDepth,
                 townNorthEdge, townNorthEdge + TerraceDepth);
-            float aveCurbS = StreetsZ[2] - HalfWidth(EastWest(2));
-            float aveCurbN = StreetsZ[2] + HalfWidth(EastWest(2));
-            var westTerraceS = new Rect2D(townWestEdge - TerraceDepth, townWestEdge, townSouthEdge, aveCurbS);
-            var westTerraceN = new Rect2D(townWestEdge - TerraceDepth, townWestEdge, aveCurbN, townNorthEdge);
-            var eastTerraceS = new Rect2D(townEastEdge, townEastEdge + TerraceDepth, townSouthEdge, aveCurbS);
-            var eastTerraceN = new Rect2D(townEastEdge, townEastEdge + TerraceDepth, aveCurbN, townNorthEdge);
+            var westTerraceS = new Rect2D(townWestEdge - TerraceDepth, townWestEdge, townSouthEdge, aveSouth);
+            var westTerraceN = new Rect2D(townWestEdge - TerraceDepth, townWestEdge, aveNorth, townNorthEdge);
+            var eastTerraceS = new Rect2D(townEastEdge, townEastEdge + TerraceDepth, townSouthEdge, aveSouth);
+            var eastTerraceN = new Rect2D(townEastEdge, townEastEdge + TerraceDepth, aveNorth, townNorthEdge);
 
             PlinthBox(paving, southTerrace.X0, southTerrace.X1, southTerrace.Z0, southTerrace.Z1, plinthY, SkirtBottom);
             PlinthBox(paving, northTerrace.X0, northTerrace.X1, northTerrace.Z0, northTerrace.Z1, plinthY, SkirtBottom);
@@ -1567,7 +1641,7 @@ namespace TeslaRoadster.EditorTools
             }
 
             // 3. Reserve 3 Signature Streetfront Public Parks BEFORE landmarks/streetwalls so zero buildings encroach.
-            var centralPark = new Rect2D(2015f, 2225f, aveSouth - 112f, aveSouth);
+            var centralPark = new Rect2D(2015f, 2225f, aveSouth - CentralParkDepth, aveSouth);
             registry.Reserve(centralPark);
 
             float schoolSouthEdge = StreetsZ[1] - HalfWidth(EastWest(1)) - SidewalkWidth;
@@ -1578,21 +1652,23 @@ namespace TeslaRoadster.EditorTools
             registry.Reserve(bayfrontPark);
 
             // 4. Signature Landmarks placed FLUSH against sidewalkOuter (y = Town + 0.146f).
-            // Block 4 North: Aurora Plaza commercial anchor + Office HQ + Apartment Tower + Waterfront Hotel (clear of midX=3265.8 +-18 parking court)
-            PlaceRequiredLandmark("Aurora_Shopping_Mall", buildings, aveNorth, 3223f, true, 1f, plinthY, blockBounds[4, 2], registry);
+            // Keep the plaza frontage beside its driveway as the avenue and coastal boulevard widen.
+            float plazaMallX = AvenueMidX(4) - 43f;
+            float waterfrontHotelX = coastWest - 17.5f;
+            PlaceRequiredLandmark("Aurora_Shopping_Mall", buildings, aveNorth, plazaMallX, true, 1f, plinthY, blockBounds[4, 2], registry);
             PlaceRequiredLandmark("Office_Headquarters", buildings, aveNorth, 3298f, true, 1f, plinthY, blockBounds[4, 2], registry);
             PlaceRequiredLandmark("Coastal_Apartment_Tower", buildings, aveNorth, 3334f, true, 1f, plinthY, blockBounds[4, 2], registry);
             PlaceRequiredLandmark("Office_Headquarters", buildings, aveNorth, 3110f, true, 1f, plinthY, blockBounds[4, 2], registry);
-            PlaceRequiredLandmark("Waterfront_Hotel", buildings, aveNorth, 3432f, true, 1f, plinthY, blockBounds[4, 2], registry);
+            PlaceRequiredLandmark("Waterfront_Hotel", buildings, aveNorth, waterfrontHotelX, true, 1f, plinthY, blockBounds[4, 2], registry);
 
             // Block 4 South: Bay Convention Center + Towers (low-rise corridor at 3175..3246 preserves Aurora Plaza camera)
             PlaceRequiredLandmark("Bay_Convention_Center", buildings, aveSouth, 3308f, true, -1f, plinthY, blockBounds[4, 1], registry);
             PlaceRequiredLandmark("Coastal_Apartment_Tower", buildings, aveSouth, 3132f, true, -1f, plinthY, blockBounds[4, 1], registry);
             PlaceRequiredLandmark("Coastal_Apartment_Tower", buildings, aveSouth, 3356f, true, -1f, plinthY, blockBounds[4, 1], registry);
-            PlaceRequiredLandmark("Waterfront_Hotel", buildings, aveSouth, 3432f, true, -1f, plinthY, blockBounds[4, 1], registry);
+            PlaceRequiredLandmark("Waterfront_Hotel", buildings, aveSouth, waterfrontHotelX, true, -1f, plinthY, blockBounds[4, 1], registry);
 
             // Block 3 North & South (signature 2685, -210 intersection & Bay Library / Fire Station flanks)
-            PlaceRequiredLandmark("Waterfront_Hotel", buildings, aveNorth, 2701f, true, 1f, plinthY, blockBounds[3, 2], registry);
+            PlaceRequiredLandmark("Waterfront_Hotel", buildings, aveNorth, 2714f, true, 1f, plinthY, blockBounds[3, 2], registry);
             PlaceRequiredLandmark("Office_Headquarters", buildings, aveNorth, 2798f, true, 1f, plinthY, blockBounds[3, 2], registry);
             PlaceRequiredLandmark("Coastal_Apartment_Tower", buildings, aveNorth, 2948f, true, 1f, plinthY, blockBounds[3, 2], registry);
             PlaceRequiredLandmark("Office_Headquarters", buildings, aveNorth, 3036f, true, 1f, plinthY, blockBounds[3, 2], registry);
@@ -1607,14 +1683,14 @@ namespace TeslaRoadster.EditorTools
             PlaceRequiredLandmark("Coastal_Apartment_Tower", buildings, aveSouth, 2394f, true, -1f, plinthY, blockBounds[2, 1], registry);
             PlaceRequiredLandmark("Coastal_Apartment_Tower", buildings, aveSouth, 2610f, true, -1f, plinthY, blockBounds[2, 1], registry);
 
-            // Blocks 0 & 1 Main Avenue Western Gateway (Block 1 South Tower relocated to x=2296 clear of Grand Central Park [2015,2225])
+            // Blocks 0 & 1 Main Avenue Western Gateway (Block 1 South Tower relocated clear of Grand Central Park [2015,2225])
             PlaceRequiredLandmark("Office_Headquarters", buildings, aveNorth, 2060f, true, 1f, plinthY, blockBounds[1, 2], registry);
-            PlaceRequiredLandmark("Coastal_Apartment_Tower", buildings, aveNorth, 2248f, true, 1f, plinthY, blockBounds[1, 2], registry);
-            PlaceRequiredLandmark("Waterfront_Hotel", buildings, aveNorth, 2314f, true, 1f, plinthY, blockBounds[1, 2], registry);
-            PlaceRequiredLandmark("Office_Headquarters", buildings, aveSouth, 2258f, true, -1f, plinthY, blockBounds[1, 1], registry);
-            PlaceRequiredLandmark("Coastal_Apartment_Tower", buildings, aveSouth, 2296f, true, -1f, plinthY, blockBounds[1, 1], registry);
-            PlaceRequiredLandmark("Waterfront_Hotel", buildings, aveNorth, 1672f, true, 1f, plinthY, blockBounds[0, 2], registry);
-            PlaceRequiredLandmark("Office_Headquarters", buildings, aveNorth, 1748f, true, 1f, plinthY, blockBounds[0, 2], registry);
+            PlaceRequiredLandmark("Coastal_Apartment_Tower", buildings, aveNorth, 2242f, true, 1f, plinthY, blockBounds[1, 2], registry);
+            PlaceRequiredLandmark("Waterfront_Hotel", buildings, aveNorth, 2306f, true, 1f, plinthY, blockBounds[1, 2], registry);
+            PlaceRequiredLandmark("Office_Headquarters", buildings, aveSouth, 2252f, true, -1f, plinthY, blockBounds[1, 1], registry);
+            PlaceRequiredLandmark("Coastal_Apartment_Tower", buildings, aveSouth, 2292f, true, -1f, plinthY, blockBounds[1, 1], registry);
+            PlaceRequiredLandmark("Waterfront_Hotel", buildings, aveNorth, 1678f, true, 1f, plinthY, blockBounds[0, 2], registry);
+            PlaceRequiredLandmark("Office_Headquarters", buildings, aveNorth, 1752f, true, 1f, plinthY, blockBounds[0, 2], registry);
             PlaceRequiredLandmark("Coastal_Apartment_Tower", buildings, aveSouth, 1726f, true, -1f, plinthY, blockBounds[0, 1], registry);
             PlaceRequiredLandmark("Coastal_Apartment_Tower", buildings, aveSouth, 1906f, true, -1f, plinthY, blockBounds[0, 1], registry);
 
@@ -1726,7 +1802,7 @@ namespace TeslaRoadster.EditorTools
             courtyardExclusions.Add(schoolPlaza);
             PopulateBlockCourtyards(blockBounds, courtyardExclusions, paving, lawns, parks, furniture, random);
 
-            // 7. Civic Lots (4 public landmarks, butt-joined at SidewalkWidth = 3.10f at y = Town + 0.040f).
+            // 7. Civic lots meet the city sidewalk at the outer curb.
             foreach (CivicLot civic in CivicLots)
                 PlaceCivic(civic, buildings, paving, parkingPaint, serviceLanes, lawns);
 
@@ -1786,8 +1862,8 @@ namespace TeslaRoadster.EditorTools
         {
             Transform site = Group("Công viên Trung tâm Aurora", parks);
             float y = Town + PlinthLift;
-            float cx = park.CenterX; // 2120.0
-            float cz = park.CenterZ; // -276.5
+            float cx = park.CenterX;
+            float cz = park.CenterZ;
 
             // Central 3-tier Marble Fountain Plaza (tight human-scale 24m x 24m stone plaza!)
             Place("Park_Fountain", site, new Vector3(cx, y, cz), Vector3.forward);
@@ -1801,8 +1877,8 @@ namespace TeslaRoadster.EditorTools
             foreach (float dx in new[] { -10.0f, 10.0f })
             foreach (float dz in new[] { -10.0f, 10.0f })
                 Place("Park_Flowerbed", site, new Vector3(cx + dx, y, cz + dz), Vector3.forward);
-            Place("Park_Flowerbed", site, new Vector3(cx - 11.5f, y, park.Z1 - 4.4f), Vector3.forward);
-            Place("Park_Flowerbed", site, new Vector3(cx + 11.5f, y, park.Z1 - 4.4f), Vector3.forward);
+            Place("Park_Flowerbed", site, new Vector3(cx - 4.7f, y, park.Z1 - 4.4f), Vector3.forward);
+            Place("Park_Flowerbed", site, new Vector3(cx + 4.7f, y, park.Z1 - 4.4f), Vector3.forward);
             Place("Park_Flowerbed", site, new Vector3(rampMidX - 8.2f, y, park.Z1 - 4.4f), Vector3.forward);
             Place("Park_Flowerbed", site, new Vector3(rampMidX + 8.2f, y, park.Z1 - 4.4f), Vector3.forward);
 
@@ -1825,13 +1901,14 @@ namespace TeslaRoadster.EditorTools
             Place("Bench", furniture, new Vector3(2071.8f, y, -250.0f), Vector3.left);
             Place("Street_Lamp", furniture, new Vector3(2059.5f, y, -242.5f), Vector3.right);
             Place("Street_Bin", furniture, new Vector3(2071.8f, y, -253.5f), Vector3.left);
-            EmitLawnBed(paving, lawns, site, 2020f, 2057f, -271.5f, -227.5f, random, 14f, .74f);
-            EmitLawnBed(paving, lawns, site, 2075f, 2112f, -271.5f, -227.5f, random, 14f, .74f);
+            float northLawnEdge = park.Z1 - 2f;
+            EmitLawnBed(paving, lawns, site, 2020f, 2057f, -271.5f, northLawnEdge, random, 14f, .74f);
+            EmitLawnBed(paving, lawns, site, 2075f, 2112f, -271.5f, northLawnEdge, random, 14f, .74f);
 
             // NE Quadrant: Garden Cafe Kiosk ("CÀ PHÊ VƯỜN") & Octagonal Gazebo closely framed by lawns (open sightline to Center Fountain!)
             float grassY = Town + ParkGrassLift + .020f;
-            CurbFrame(paving, 2128f, 2152.5f, -271.5f, -227.5f, .45f, y + .068f, y);
-            PlinthBox(lawns, 2128f, 2152.5f, -271.5f, -227.5f, grassY, y);
+            CurbFrame(paving, 2128f, 2152.5f, -271.5f, northLawnEdge, .45f, y + .068f, y);
+            PlinthBox(lawns, 2128f, 2152.5f, -271.5f, northLawnEdge, grassY, y);
             Place("Park_Shade_Tree", site, new Vector3(2136f, grassY, -234.5f), Vector3.forward, scale: .92f);
             Place("Palm", site, new Vector3(2146f, grassY, -236.0f), Vector3.back, scale: .88f);
             Place("Park_Flowerbed", site, new Vector3(2140.2f, grassY, -252.5f), Vector3.forward);
@@ -1844,8 +1921,8 @@ namespace TeslaRoadster.EditorTools
             Place("Bench", furniture, new Vector3(2176.5f, y, -264.0f), Vector3.forward);
             Place("Street_Lamp", furniture, new Vector3(2164.0f, y, -239.0f), Vector3.right);
             Place("Street_Bin", furniture, new Vector3(2164.0f, y, -248.0f), Vector3.right);
-            EmitLawnBed(paving, lawns, site, 2194f, 2220f, -271.5f, -227.5f, random, 13f, .74f);
-            EmitLawnBed(paving, lawns, site, 2163f, 2192f, -234.5f, -227.5f, random, 12f, .75f);
+            EmitLawnBed(paving, lawns, site, 2194f, 2220f, -271.5f, northLawnEdge, random, 13f, .74f);
+            EmitLawnBed(paving, lawns, site, 2163f, 2192f, -234.5f, northLawnEdge, random, 12f, .75f);
 
             // SW Quadrant: Children's Playground Plaza framed tightly by shade groves
             Place("Park_Playground", site, new Vector3(2066.0f, y, -304.0f), Vector3.forward);
@@ -2169,21 +2246,16 @@ namespace TeslaRoadster.EditorTools
                 bool harbour = i == StreetsX.Length - 1;
                 var sigW = Signal(junction, Vector3.left, xHalf, avenue, i, furniture, lit, dark);
                 var sigE = Signal(junction, Vector3.right, xHalf, harbour ? HalfWidth(Surface.Highway) : avenue,
-                    i, furniture, lit, dark, harbour);
+                    i, furniture, lit, dark);
                 var sigN = Signal(junction, Vector3.forward, avenue, xHalf, i, furniture, lit, dark);
                 var sigS = Signal(junction, Vector3.back, avenue, xHalf, i, furniture, lit, dark);
                 fixedFurniture.Add(new Vector2(sigW.x, sigW.z));
                 fixedFurniture.Add(new Vector2(sigE.x, sigE.z));
                 fixedFurniture.Add(new Vector2(sigN.x, sigN.z));
                 fixedFurniture.Add(new Vector2(sigS.x, sigS.z));
-                if (harbour)
-                {
-                    float px = x + xHalf + 1.12f, pz = z + HalfWidth(Surface.Highway) + 1.12f;
-                    PlinthBox(paving, px - 1.10f, px + 1.10f, pz - 1.10f, pz + 1.10f, Town + .15f, SkirtBottom);
-                }
                 foreach (float side in new[] { -1f, 1f })
                 {
-                    Vector3 jBench = new Vector3(x + 15f * side, Town + .15f, z + side * (avenue + 2.02f));
+                    Vector3 jBench = new Vector3(x + (xHalf + 10.95f) * side, Town + .15f, z + side * (avenue + 2.02f));
                     Place("Bench", furniture, jBench, Vector3.back * side);
                     fixedFurniture.Add(new Vector2(jBench.x, jBench.z));
                     for (int b = 0; b < 3; b++)
@@ -2266,7 +2338,7 @@ namespace TeslaRoadster.EditorTools
             Vector3 quayEnd = coastRoad.At(coastRoad.Distance, out _);
             float quayY = quayEnd.y - .01f;
             float x0 = quayEnd.x - 1.5f, x1 = quayEnd.x + 74f;
-            float z0 = quayEnd.z - 28f, z1 = quayEnd.z + 38f;
+            float z0 = quayEnd.z - 42f, z1 = quayEnd.z + 48f;
             // Solid masonry harbour plaza with deep vertical seawall skirts anchored below sea floor.
             PlinthBox(paving, x0, x1, z0, z1, quayY, Sea - 4.5f);
             // Extended stone ferry pier projecting East right into Aurora Bay so water frames the harbour!
@@ -2275,9 +2347,9 @@ namespace TeslaRoadster.EditorTools
             PlinthBox(paving, x1, pierEnd + 3f, quayEnd.z - 13f, quayEnd.z - 11f, quayY - .55f, Sea - 4.5f, false, true, true, false);
             PlinthBox(paving, x1, pierEnd + 3f, quayEnd.z + 11f, quayEnd.z + 13f, quayY - .55f, Sea - 4.5f, false, true, false, true);
 
-            Place("Harbour_Terminal", buildings, new Vector3(quayEnd.x + 28f, quayY, quayEnd.z + 24f), Vector3.back);
-            Vector3 marketPos = new Vector3(quayEnd.x + 17f, quayY, quayEnd.z - 18f);
-            Vector3 cafePos = new Vector3(quayEnd.x + 33f, quayY, quayEnd.z - 19f);
+            Place("Harbour_Terminal", buildings, new Vector3(quayEnd.x + 28f, quayY, quayEnd.z + 31f), Vector3.back);
+            Vector3 marketPos = new Vector3(quayEnd.x + 17f, quayY, quayEnd.z - 28f);
+            Vector3 cafePos = new Vector3(quayEnd.x + 33f, quayY, quayEnd.z - 29f);
             Place("Harbour_Market", buildings, marketPos, Vector3.forward);
             Place("Bay_Cafe", buildings, cafePos, Vector3.forward);
             tracker.RecordPlacement("Harbour_Market", "harbourQuay", new Vector2(marketPos.x, marketPos.z));
@@ -2304,22 +2376,22 @@ namespace TeslaRoadster.EditorTools
                 Place("Street_Lamp", furniture, new Vector3(px, quayY - .18f, quayEnd.z + 9.2f), Vector3.back);
                 Place("Street_Lamp", furniture, new Vector3(px, quayY - .18f, quayEnd.z - 9.2f), Vector3.forward);
             }
-            // Flanking harbour square lamps (kept clear of Harbour_Terminal center facade).
+            // Flanking harbour square lamps (kept clear of 15.35m harbour road & Harbour_Terminal facade).
             foreach (float lx in new[] { quayEnd.x + 6f, quayEnd.x + 54f })
             {
-                Place("Street_Lamp", furniture, new Vector3(lx, quayY, quayEnd.z + 11f), Vector3.back);
-                Place("Street_Lamp", furniture, new Vector3(lx, quayY, quayEnd.z - 10f), Vector3.forward);
+                Place("Street_Lamp", furniture, new Vector3(lx, quayY, quayEnd.z + 18f), Vector3.back);
+                Place("Street_Lamp", furniture, new Vector3(lx, quayY, quayEnd.z - 18f), Vector3.forward);
             }
             foreach (float bx in new[] { quayEnd.x + 52f, quayEnd.x + 62f })
             {
-                Place("Bench", furniture, new Vector3(bx, quayY, quayEnd.z + 15f), Vector3.back);
-                Place("Bench", furniture, new Vector3(bx, quayY, quayEnd.z - 15f), Vector3.forward);
+                Place("Bench", furniture, new Vector3(bx, quayY, quayEnd.z + 19f), Vector3.back);
+                Place("Bench", furniture, new Vector3(bx, quayY, quayEnd.z - 19f), Vector3.forward);
             }
-            Place("Street_Bin", furniture, new Vector3(quayEnd.x + 57f, quayY, quayEnd.z + 15f), Vector3.back);
-            Place("Palm", furniture, new Vector3(quayEnd.x + 5f, quayY, quayEnd.z + 27f), Vector3.back, scale: .92f);
-            Place("Palm", furniture, new Vector3(quayEnd.x + 56f, quayY, quayEnd.z + 27f), Vector3.back, scale: .95f);
-            Place("Palm", furniture, new Vector3(quayEnd.x + 64f, quayY, quayEnd.z - 21f), Vector3.forward, scale: .92f);
-            Place("Palm", furniture, new Vector3(quayEnd.x + 48f, quayY, quayEnd.z - 21f), Vector3.forward, scale: .88f);
+            Place("Street_Bin", furniture, new Vector3(quayEnd.x + 57f, quayY, quayEnd.z + 19f), Vector3.back);
+            Place("Palm", furniture, new Vector3(quayEnd.x + 5f, quayY, quayEnd.z + 33f), Vector3.back, scale: .92f);
+            Place("Palm", furniture, new Vector3(quayEnd.x + 56f, quayY, quayEnd.z + 33f), Vector3.back, scale: .95f);
+            Place("Palm", furniture, new Vector3(quayEnd.x + 64f, quayY, quayEnd.z - 28f), Vector3.forward, scale: .92f);
+            Place("Palm", furniture, new Vector3(quayEnd.x + 48f, quayY, quayEnd.z - 28f), Vector3.forward, scale: .88f);
             return new Vector3(quayEnd.x, quayY, quayEnd.z);
         }
 
@@ -2547,9 +2619,9 @@ namespace TeslaRoadster.EditorTools
             foreach (var signal in furniture.GetComponentsInChildren<AuroraTrafficSignal>())
             {
                 Vector3 foot = signal.transform.position;
-                if (!RaycastIgnoringHierarchy(foot + Vector3.up * .25f, Vector3.down, .32f, signal.transform, out var hit) ||
-                    Mathf.Abs(hit.point.y - foot.y) > .025f)
-                    throw new InvalidOperationException("Unsupported traffic signal at " + foot);
+                bool hasHit = RaycastIgnoringHierarchy(foot + Vector3.up * .25f, Vector3.down, .32f, signal.transform, out var hit);
+                if (!hasHit || Mathf.Abs(hit.point.y - foot.y) > .025f)
+                    throw new InvalidOperationException($"Unsupported traffic signal at {foot} (hit={(hasHit ? $"{hit.collider.name}@{hit.point:F3}" : "none")})");
             }
             foreach (var lot in CivicLots)
             {
@@ -2832,6 +2904,7 @@ namespace TeslaRoadster.EditorTools
                 Route route = routes[r];
                 if (route == skipRoute) continue;
                 float minD = minCenterDist(route);
+                if (IsBoulevard(route.Kind)) minD = Mathf.Max(minD, route.Half + SidewalkWidth + 4.5f);
                 var b = GetRouteBounds(route);
                 if (p.x < b.x0 - minD || p.x > b.x1 + minD || p.y < b.z0 - minD || p.y > b.z1 + minD) continue;
                 Vector3[] pts = route.Positions;
@@ -3234,10 +3307,10 @@ namespace TeslaRoadster.EditorTools
                 bool easternBayfront = center.x > 3530f && center.z >= -950f && center.z <= 650f && jDist >= 26f;
                 if (!nearJunction && !easternBayfront) continue;
 
-                // Outside 2-sided steel guardrails (ring.Half + 1.15f) with >= route.Half + 5.0f clearance from all other routes!
-                Vector3 lp = center - right * (ring.Half + 2.05f);
+                // Outside PublicSidewalk (ring.Half + SidewalkWidth) with >= route.Half + SidewalkWidth + 4.5f clearance from all other routes!
+                Vector3 lp = center - right * (ring.Half + SidewalkWidth + 0.75f);
                 var lp2 = new Vector2(lp.x, lp.z);
-                if (!ClearOfTownAndPaddock(lp2) || !IsClearOfAllRoutes(lp2, allRoutes, r => r.Half + 5.0f, skipRoute: ring)) continue;
+                if (!ClearOfTownAndPaddock(lp2) || !IsClearOfAllRoutes(lp2, allRoutes, r => r.Half + (IsBoulevard(r.Kind) ? SidewalkWidth + 4.5f : 5.0f), skipRoute: ring)) continue;
                 if (!IsClearOfOutdoorProps(lp2, 1.8f)) continue;
                 float ly = SampleTerrainY(terrain, lp.x, lp.z);
                 if (ly <= Sea + 1.5f || ly - center.y < -1.2f || ly - center.y > .9f) continue;
@@ -3260,11 +3333,11 @@ namespace TeslaRoadster.EditorTools
                     for (int k = 0; k < count; k++)
                     {
                         float dAlong = ((float)random.NextDouble() - .5f) * 20f;
-                        float dLat = ring.Half + 9.2f + (float)random.NextDouble() * 20.5f;
+                        float dLat = ring.Half + SidewalkWidth + 5.5f + (float)random.NextDouble() * 20.5f;
                         Vector3 tp = center + fwd * dAlong + right * (side * dLat);
                         var tp2 = new Vector2(tp.x, tp.z);
                         if (!ClearOfTownAndPaddock(tp2)) continue;
-                        if (!IsClearOfAllRoutes(tp2, allRoutes, r => r.Half + 8.5f)) continue;
+                        if (!IsClearOfAllRoutes(tp2, allRoutes, r => r.Half + (IsBoulevard(r.Kind) ? SidewalkWidth + 4.5f : 8.5f))) continue;
                         if (!IsClearOfOutdoorProps(tp2, 1.8f)) continue;
 
                         float cy = SampleTerrainY(terrain, tp.x, tp.z);
@@ -3508,10 +3581,10 @@ namespace TeslaRoadster.EditorTools
             var roadIntrusions = new List<string>();
             var overlapViolations = new List<string>();
 
-            // Verify the driving shoulder, road guardrail collision, and circuit fence have active MeshColliders.
+            // Verify the driving shoulder and circuit fence have active MeshColliders.
             if (roads != null)
             {
-                foreach (string requiredRoadMesh in new[] { "Lề sỏi và đất", HighwayGuardrailCollisionName, "Lưới và trụ chắn mảnh vỡ trường đua" })
+                foreach (string requiredRoadMesh in new[] { "Lề sỏi và đất", "Lưới và trụ chắn mảnh vỡ trường đua" })
                 {
                     Transform t = roads.Find(requiredRoadMesh);
                     if (t == null)
@@ -3817,7 +3890,7 @@ namespace TeslaRoadster.EditorTools
                 throw new InvalidOperationException(err.ToString());
             }
 
-            report.AppendLine($"AuditAllPropsAndColliders: PASS — {items.Count}/{items.Count} placed prefabs + {harbourChecked}/{harbourChecked} harbour craft + HighwayGuardrail & CircuitFence have solid colliders; 0 road/driveway intrusions; 0 ground-level overlaps.");
+            report.AppendLine($"AuditAllPropsAndColliders: PASS — {items.Count}/{items.Count} placed prefabs + {harbourChecked}/{harbourChecked} harbour craft + Shoulders & CircuitFence have solid colliders; 0 road/driveway intrusions; 0 ground-level overlaps.");
         }
     }
 }

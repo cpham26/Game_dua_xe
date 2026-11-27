@@ -703,6 +703,10 @@ def facilities(collection):
     def slab(x0, x1, y0, y1, material):
         pavement.box(((x0+x1)/2, (y0+y1)/2, -.065), (x1-x0, y1-y0, .13), material)
 
+    def sidewalk(x0, x1, y0, y1):
+        # A continuous curb reaches through the grading gap below the pavement.
+        pavement.box(((x0+x1)/2, (y0+y1)/2, -.27), (x1-x0, y1-y0, .78), "Concrete")
+
     # Public access meets the existing curb road. Parking aisles reach both lots.
     slab(404, 612, -7, 7, "Asphalt")
     slab(418, 434, -111, -7, "Asphalt")
@@ -710,6 +714,10 @@ def facilities(collection):
     for sign in (-1, 1):
         lo, hi = sorted((sign*14, sign*111))
         slab(434, 567, lo, hi, "Asphalt")
+        lo, hi = sorted((sign*7, sign*111))
+        sidewalk(404, 418, lo, hi)
+        lo, hi = sorted((sign*7, sign*14))
+        sidewalk(434, 567, lo, hi)
         for offset in (22, 47, 72, 97):
             y = sign*offset
             for x in range(455, 559, 4):
@@ -723,15 +731,19 @@ def facilities(collection):
             for side in (-1,1):
                 props.box((438+side*.52,y,8.76),(1.1,.44,.21),"FrameMetal",.03)
                 props.box((438+side*.83,y,8.62),(.45,.37,.07),"NavWhite",.02)
-        # Curbside shuttle shelters and painted lay-bys.
+        # Curbside shuttle shelters on the walkway between the terminal and parking.
         for y in (sign*32, sign*75):
             props.box((413,y,3.15),(5.8,10.5,.31),"Teal",.055)
             props.box((415.4,y,1.9),(.14,9.7,2.3),"FacadeGlass",.025)
             for dy in (-4.6,4.6):
                 props.box((410.9,y+dy,1.56),(.18,.18,3.12),"FrameMetal",.035)
             props.box((414.65,y,.53),(.60,7.8,.22),"Airframe",.045)
-    for x in range(448,610,10):
-        line(markings, [(x,0,0),(x+4,0,0)], .13, "WhitePaint", .028)
+    # Continue the island road markings as the two lanes widen into the forecourt.
+    for side in (-1, 1):
+        line(markings, [(601.5, side*5.54, 0), (574, side*6.65, 0),
+                        (435, side*6.65, 0)], .146, "WhitePaint", .028)
+    for x in range(437, 600, 9):
+        line(markings, [(x,0,0),(x+3,0,0)], .154, "YellowPaint", .030)
     for y in range(-4,5):
         line(markings, [(409,y,0),(416,y,0)], .38, "WhitePaint", .029)
     for y, word in ((-73,"P 1"),(72,"P 2")):
@@ -739,10 +751,11 @@ def facilities(collection):
         props.tube((441,y-2,.02),(441,y-2,1.6),.12,"FrameMetal",sides=10)
         props.tube((441,y+2,.02),(441,y+2,1.6),.12,"FrameMetal",sides=10)
         text(props,word,(441.16,y,1.82),.80,"WhitePaint",(math.pi/2,0,math.pi/2))
-    props.box((581,-14,.40),(3.6,27,.8),"Concrete",.12)
-    props.box((581,-14,2.5),(1.0,23,4.1),"Navy",.12)
-    props.box((580.47,-14,3.6),(.14,21,.30),"Teal",.025)
-    text(props,"AURORA AIRPORT",(581.54,-14,2.06),1.12,"WhitePaint",(math.pi/2,0,math.pi/2))
+    sign_y = -29
+    props.box((581,sign_y,.125),(3.6,27,1.35),"Concrete",.12)
+    props.box((581,sign_y,2.5),(1.0,23,4.1),"Navy",.12)
+    props.box((580.47,sign_y,3.6),(.14,21,.30),"Teal",.025)
+    text(props,"AURORA AIRPORT",(581.54,sign_y,2.06),1.12,"WhitePaint",(math.pi/2,0,math.pi/2))
 
     # Airside fire station and cargo hardstand keep service vehicles off the passenger apron.
     slab(161, 326, -247, -228, "Asphalt")

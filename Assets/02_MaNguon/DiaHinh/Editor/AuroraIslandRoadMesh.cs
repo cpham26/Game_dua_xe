@@ -17,7 +17,7 @@ namespace TeslaRoadster.EditorTools
         private const float AccentOffset = 0.018f;
 
         private const float AccessCenterX = 480f;
-        private const float AccessOpeningHalf = 11.5f;
+        private const float AccessOpeningHalf = 16.2f;
         private const float AccessFlareLength = 24f;
         private const float PitOpeningWestX = 510f;
         private const float PitOpeningEastX = 940f;
@@ -169,8 +169,8 @@ namespace TeslaRoadster.EditorTools
                 WallQuad(bR0, aR0, aR1, bR1, u, 0f);
             }
 
-            internal void RailCap(Vector3 center, Vector3 forward, Vector3 right,
-                float halfWidth, float halfHeight, bool faceForward)
+            internal void RailCap(Vector3 center, Vector3 right, float halfWidth,
+                float halfHeight, bool faceForward)
             {
                 Vector3 r = right * halfWidth;
                 Vector3 up = Vector3.up * halfHeight;
@@ -241,13 +241,11 @@ namespace TeslaRoadster.EditorTools
                 }
                 if (capStart)
                 {
-                    Vector3 f0 = new Vector3(-rights[0].z, 0f, rights[0].x);
-                    RailCap(spine[0], f0, rights[0], halfWidth, halfHeight, faceForward: false);
+                    RailCap(spine[0], rights[0], halfWidth, halfHeight, faceForward: false);
                 }
                 if (capEnd)
                 {
-                    Vector3 f1 = new Vector3(-rights[n - 1].z, 0f, rights[n - 1].x);
-                    RailCap(spine[n - 1], f1, rights[n - 1], halfWidth, halfHeight, faceForward: true);
+                    RailCap(spine[n - 1], rights[n - 1], halfWidth, halfHeight, faceForward: true);
                 }
             }
 
@@ -337,7 +335,7 @@ namespace TeslaRoadster.EditorTools
                     bool cut = false;
                     if (trimAtRing)
                         foreach (RingCrossing junction in route.RingCrossings)
-                            if (Mathf.Abs(station - junction.Station) < 32f)
+                            if (Mathf.Abs(station - junction.Station) < 40f)
                             {
                                 ClipRingMouth(junction, a, b, c, d);
                                 cut = true;
@@ -349,25 +347,33 @@ namespace TeslaRoadster.EditorTools
                 }
             }
 
-            // The ring owns the junction pavement. Clip each approach at the two
-            // ring edges, allowing a small recessed lip under the curved edge.
+            // The ring owns the junction pavement. Recess approaching branches below the ring
+            // surface and clip close to the ring centerline so wide curved junctions never gap.
             private void ClipRingMouth(RingCrossing junction, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
             {
-                float edge = HalfWidth(Surface.CoastalRing) - .16f;
+                float recessEdge = HalfWidth(Surface.CoastalRing) - .16f;
+                const float clipEdge = 2.0f;
                 var corners = new[] { a, b, c, d };
                 var polygon = new Vector3[6];
                 for (int side = -1; side <= 1; side += 2)
                 {
                     int count = 0;
                     Vector3 previous = d;
-                    float previousGap = side * Vector3.Dot(previous - junction.Center, junction.Normal) - edge;
+                    float previousGap = side * Vector3.Dot(previous - junction.Center, junction.Normal) - clipEdge;
                     foreach (Vector3 next in corners)
                     {
-                        float gap = side * Vector3.Dot(next - junction.Center, junction.Normal) - edge;
+                        float gap = side * Vector3.Dot(next - junction.Center, junction.Normal) - clipEdge;
                         if ((gap >= 0f) != (previousGap >= 0f))
-                            polygon[count++] = Vector3.Lerp(previous, next, previousGap / (previousGap - gap)) - Vector3.up * .012f;
+                        {
+                            Vector3 edgePt = Vector3.Lerp(previous, next, previousGap / (previousGap - gap));
+                            polygon[count++] = edgePt - Vector3.up * .012f;
+                        }
                         if (gap >= 0f)
-                            polygon[count++] = next - Vector3.up * (.012f * Mathf.Clamp01(1f - gap));
+                        {
+                            float distFromCenter = gap + clipEdge;
+                            float tuck = .012f * Mathf.Clamp01(recessEdge - distFromCenter);
+                            polygon[count++] = next - Vector3.up * tuck;
+                        }
                         previous = next;
                         previousGap = gap;
                     }
@@ -526,6 +532,9 @@ namespace TeslaRoadster.EditorTools
             internal readonly Geometry AirportAccess = new Geometry();
             internal readonly Geometry Dirt = new Geometry();
             internal readonly Geometry Concrete = new Geometry();
+            internal readonly Geometry PublicSidewalk = new Geometry();
+            internal readonly Geometry MedianLawn = new Geometry();
+            internal readonly Geometry MedianCurbs = new Geometry();
             internal readonly Geometry White = new Geometry();
             internal readonly Geometry Yellow = new Geometry();
             internal readonly Geometry Red = new Geometry();
@@ -537,6 +546,8 @@ namespace TeslaRoadster.EditorTools
             internal readonly Geometry CircuitFence = new Geometry();
             internal readonly Geometry HighwayGuardrail = new Geometry();
             internal readonly Geometry HighwayGuardrailCollision = new Geometry();
+            internal readonly Geometry AirportGuardrail = new Geometry();
+            internal readonly Geometry AirportGuardrailCollision = new Geometry();
 
             private Route circuitAccess;
             private readonly List<Route> allRoutes = new List<Route>();
@@ -553,6 +564,9 @@ namespace TeslaRoadster.EditorTools
             private const float HighwayPostTop = 0.86f;
             private const float HighwayRailColliderHalfWidth = .07f;
             private const float HighwayRailColliderFoot = -.24f;
+            // End before the public apron widens and the terminal circulation begins.
+            private const float AirportRailEndClearance = 24f;
+            private const float AirportRailFoot = -1.1f;
             private const float MarkingLift = 0.036f;
 
             internal int Crosswalks { get; private set; }
@@ -561,6 +575,8 @@ namespace TeslaRoadster.EditorTools
             internal void SurfaceGeometry(Route route)
             {
                 allRoutes.Add(route);
+                BuildMedian(route);
+                BuildRoadsideWalk(route);
                 if (route.Kind == Surface.Highway && route.Positions.Length > 1)
                 {
                     Vector3 end = route.Positions[route.Positions.Length - 1];
@@ -572,7 +588,10 @@ namespace TeslaRoadster.EditorTools
                 {
                     // Directional road-space UVs (u across 10.4m width, v continuous along station distance)
                     // Keeps "Mặt đèo đất nện" collider 100% continuous and smooth for WheelCollider dirt detection.
-                    Dirt.RoadStrip(route, 0f, route.Distance, -route.Half, route.Half, 0f, 0f, 3.5f, 0f, 1f, 14f);
+                    // Start/end outside trunk's 15.35m carriageway so dirt never paints over or protrudes above trunk asphalt.
+                    float dirtStart = Mathf.Min(15.5f, route.Distance * .25f);
+                    float dirtEnd = Mathf.Max(dirtStart + 1f, route.Distance - 15.5f);
+                    Dirt.RoadStrip(route, dirtStart, dirtEnd, -route.Half, route.Half, 0f, 0f, 3.5f, 0f, 1f, 14f);
                 }
                 else
                 {
@@ -637,6 +656,86 @@ namespace TeslaRoadster.EditorTools
                 }
                 // CoastalRing and Highway shoulders, directional guardrails, corner returns, and markings
                 // are built once all routes are registered (in BuildHighwayJunctionsAndGuardrails).
+            }
+
+            private void BuildMedian(Route route)
+            {
+                foreach (var span in MedianSpans(route))
+                {
+                    MedianLawn.Strip(route, span.Start, span.End, -MedianHalf, MedianHalf, .22f, 4f);
+                    for (float s = span.Start; s < span.End; s += 4f)
+                    {
+                        float end = Mathf.Min(s + 4f, span.End);
+                        MedianCurbs.OuterCurb(route, -MedianHalf, s, end, -.04f, .22f);
+                        MedianCurbs.OuterCurb(route, MedianHalf, s, end, -.04f, .22f);
+                    }
+                    Cap(span.Start, true);
+                    Cap(span.End, false);
+                    foreach (float side in new[] { -1f, 1f })
+                    {
+                        float edge = side * (MedianHalf + .18f);
+                        Yellow.Strip(route, span.Start, span.End, edge - .075f, edge + .075f, MarkingLift, 4f);
+                    }
+                }
+
+                void Cap(float station, bool start)
+                {
+                    if (route.Closed && (station < .01f || station > route.Distance - .01f)) return;
+                    Vector3 p = route.At(station, out Vector3 right);
+                    Vector3 across = right * (start ? MedianHalf : -MedianHalf);
+                    MedianCurbs.WallQuad(p - across - Vector3.up * .04f, p + across - Vector3.up * .04f,
+                        p + across + Vector3.up * .22f, p - across + Vector3.up * .22f);
+                }
+            }
+
+            private void BuildRoadsideWalk(Route route)
+            {
+                if (route.Walkway || route.Kind == Surface.Dirt || route.Kind == Surface.Pit || route.Kind == Surface.Track) return;
+                float inner = route.Half;
+                float outer = inner + SidewalkWidth;
+                float start = route.Closed ? 0f : 12f;
+                float finish = route.Closed || route.Name == AirportRoadName ? route.Distance : route.Distance - 12f;
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    var cuts = new List<StationCut>();
+                    foreach (float junction in route.Junctions)
+                    {
+                        float cutBefore = 42f;
+                        float cutAfter = 42f;
+                        if (route.Closed && side < 0f)
+                        {
+                            Vector3 jp = route.AtWrapped(junction, out _);
+                            if (Mathf.Abs(jp.x - (-1420f)) < 5f && Mathf.Abs(jp.z - 6330f) < 5f)
+                                cutAfter = 55f;
+                        }
+                        else if (!route.Closed && side < 0f && junction > 1000f)
+                        {
+                            Vector3 jp = route.At(junction, out _);
+                            if (Mathf.Abs(jp.x - (-1420f)) < 5f && Mathf.Abs(jp.z - 6330f) < 5f)
+                                cutBefore = 47.5f;
+                        }
+                        cuts.Add(new StationCut(junction - cutBefore, junction + cutAfter, false, false));
+                    }
+                    foreach (ActiveSpan span in ComputeActiveSpans(route, start, finish, cuts, mergeClosedSeam: false))
+                    {
+                        if (span.End - span.Start < 5f) continue;
+                        float left = side < 0 ? -outer : inner;
+                        float right = side < 0 ? -inner : outer;
+                        bool rampIn = !route.Closed || span.Start > .01f;
+                        bool rampOut = !route.Closed || span.End < route.Distance - .01f;
+                        float flatStart = span.Start + (rampIn ? 2f : 0f);
+                        float flatEnd = span.End - (rampOut ? 2f : 0f);
+                        if (rampIn) PublicSidewalk.Ramp(route, span.Start, flatStart, left, right, .012f, .13f);
+                        PublicSidewalk.Strip(route, flatStart, flatEnd, left, right, .13f, 5f);
+                        if (rampOut) PublicSidewalk.Ramp(route, flatEnd, span.End, left, right, .13f, .012f);
+                        for (float s = flatStart; s < flatEnd; s += 5f)
+                        {
+                            float end = Mathf.Min(s + 5f, flatEnd);
+                            PublicSidewalk.Curb(route, side * inner, s, end, -.5f, .13f);
+                            PublicSidewalk.OuterCurb(route, side * outer, s, end, -.5f, .13f);
+                        }
+                    }
+                }
             }
 
             private static bool IsTownWestApproach(Route route)
@@ -752,7 +851,7 @@ namespace TeslaRoadster.EditorTools
 
                 void AddSideCut(Route route, int side, float a, float b, bool connectLow, bool connectHigh)
                 {
-                    if (route.Kind != Surface.Highway && route.Kind != Surface.CoastalRing) return;
+                    if (route.Kind != Surface.Highway && route.Kind != Surface.CoastalRing && route.Kind != Surface.District) return;
                     float lo = Mathf.Min(a, b);
                     float hi = Mathf.Max(a, b);
                     if (hi - lo < 0.01f) return;
@@ -786,7 +885,7 @@ namespace TeslaRoadster.EditorTools
 
                 void AddCenterCut(Route route, float a, float b)
                 {
-                    if (route.Kind != Surface.Highway && route.Kind != Surface.CoastalRing) return;
+                    if (route.Kind != Surface.Highway && route.Kind != Surface.CoastalRing && route.Kind != Surface.District) return;
                     float lo = Mathf.Min(a, b);
                     float hi = Mathf.Max(a, b);
                     if (hi - lo < 0.01f) return;
@@ -813,33 +912,28 @@ namespace TeslaRoadster.EditorTools
                         int side1 = -corner.Arm1.StationDir;
                         float s1a = corner.Arm1.Station;
                         float s1b = corner.Arm1.Station + corner.Arm1.StationDir * corner.T1;
-                        bool hasRailReturn = corner.Arm1.Route.Kind != Surface.Dirt && corner.Arm2.Route.Kind != Surface.Dirt;
-                        bool connLow1 = hasRailReturn && corner.Arm1.StationDir < 0;
-                        bool connHigh1 = hasRailReturn && corner.Arm1.StationDir > 0;
-                        AddSideCut(corner.Arm1.Route, side1, s1a, s1b, connLow1, connHigh1);
+                        AddSideCut(corner.Arm1.Route, side1, s1a, s1b, false, false);
 
                         int side2 = corner.Arm2.StationDir;
                         float s2a = corner.Arm2.Station;
                         float s2b = corner.Arm2.Station + corner.Arm2.StationDir * corner.T2;
-                        bool connLow2 = hasRailReturn && corner.Arm2.StationDir < 0;
-                        bool connHigh2 = hasRailReturn && corner.Arm2.StationDir > 0;
-                        AddSideCut(corner.Arm2.Route, side2, s2a, s2b, connLow2, connHigh2);
+                        AddSideCut(corner.Arm2.Route, side2, s2a, s2b, false, false);
                     }
 
                     foreach (JunctionArm arm in node.Arms)
                     {
-                        if (arm.Route.Kind != Surface.Highway && arm.Route.Kind != Surface.CoastalRing) continue;
+                        if (arm.Route.Kind != Surface.Highway && arm.Route.Kind != Surface.CoastalRing && arm.Route.Kind != Surface.District) continue;
                         float cutEnd = arm.Station + arm.StationDir * (arm.StopDist + 0.45f);
                         AddCenterCut(arm.Route, arm.Station, cutEnd);
                     }
                 }
 
-                // 1. Emit per-side gravel shoulders, directional highway guardrails, white edge lines, and yellow centerlines
+                // 1. Emit per-side gravel shoulders (outside PublicSidewalk), white edge lines, and 8-lane white lane dividers (ZERO steel guardrails)
                 foreach (Route route in allRoutes)
                 {
-                    if (route.Kind != Surface.Highway && route.Kind != Surface.CoastalRing) continue;
+                    if (route.Kind != Surface.Highway && route.Kind != Surface.CoastalRing && route.Kind != Surface.District) continue;
                     GetHighwayEndpointClearances(route,
-                        out float railStartClear, out float railEndClear,
+                        out float _, out float _,
                         out float gravelStartClear, out float gravelEndClear,
                         out float edgeStartClear, out float edgeEndClear,
                         out float markStartClear, out float markEndClear);
@@ -848,16 +942,13 @@ namespace TeslaRoadster.EditorTools
                     {
                         sideCuts.TryGetValue(new RouteSideKey(route, side), out List<StationCut> cuts);
 
-                        // Gravel shoulders (trimmed cleanly at every branching corner, continuous on non-branching sides!)
+                        // Gravel shoulders tucked cleanly outside PublicSidewalk outer edge
                         List<ActiveSpan> gravelSpans = ComputeActiveSpans(route, gravelStartClear, route.Distance - gravelEndClear, cuts, mergeClosedSeam: false);
-                        float gLeft = side < 0 ? -route.Half - HighwayGravelExtra : route.Half - HighwayGravelTuck;
-                        float gRight = side < 0 ? -route.Half + HighwayGravelTuck : route.Half + HighwayGravelExtra;
+                        float gravelInnerEdge = route.Half + SidewalkWidth;
+                        float gLeft = side < 0 ? -gravelInnerEdge - HighwayGravelExtra : gravelInnerEdge - HighwayGravelTuck;
+                        float gRight = side < 0 ? -gravelInnerEdge + HighwayGravelTuck : gravelInnerEdge + HighwayGravelExtra;
                         foreach (ActiveSpan sp in gravelSpans)
                             Gravel.Strip(route, sp.Start, sp.End, gLeft, gRight, -.065f, 5f, trimAtRing: false);
-
-                        // Directional steel guardrails (100% continuous on non-branching T-junction outer sides!)
-                        List<ActiveSpan> railSpans = ComputeActiveSpans(route, railStartClear, route.Distance - railEndClear, cuts, mergeClosedSeam: route.Closed);
-                        EmitHighwayGuardrailSpans(route, side, railSpans);
 
                         // White edge lines (continuous on non-branching outer sides, flush to exact fillet tangent on branching sides!)
                         List<ActiveSpan> edgeSpans = ComputeActiveSpans(route, edgeStartClear, route.Distance - edgeEndClear, cuts, mergeClosedSeam: false);
@@ -866,12 +957,14 @@ namespace TeslaRoadster.EditorTools
                             White.Strip(route, sp.Start, sp.End, edgeCenter - .073f, edgeCenter + .073f, MarkingLift, 2.5f);
                     }
 
-                    // Tightened yellow centerlines reaching right up to every junction stop bar (solid approach zone -> standard dashes)
+                    // 8-lane dashed white lane dividers on both carriageways
                     centerCuts.TryGetValue(route, out List<(float start, float end)> cCuts);
-                    EmitHighwayCenterline(route, markStartClear, route.Distance - markEndClear, cCuts);
+                    var markSpans = ComputeActiveSpans(route, markStartClear, route.Distance - markEndClear,
+                        cCuts?.ConvertAll(c => new StationCut(c.start, c.end, false, false)), mergeClosedSeam: false);
+                    foreach (ActiveSpan span in markSpans) MarkBoulevardLanes(route, span.Start, span.End, 9f, 3f);
                 }
 
-                // 2. Emit curved asphalt/gravel/white corner fillets and curved steel guardrail returns around every corner
+                // 2. Emit curved asphalt/gravel/white corner fillets around every corner
                 foreach (JunctionNode node in nodes)
                 {
                     foreach (JunctionCorner corner in node.Corners)
@@ -898,27 +991,42 @@ namespace TeslaRoadster.EditorTools
                 if (route == circuitAccess)
                 {
                     railEnd = 56f;
-                    gravelEnd = 39f;
-                    edgeEnd = 12f;
-                    markEnd = 15f;
+                    gravelEnd = 42f;
+                    edgeEnd = 39f;
+                    markEnd = 140f;
                 }
                 else if (IsTownWestApproach(route))
                 {
                     railEnd = 18f;
-                    gravelEnd = 4.0f;
+                    gravelEnd = 12f;
                     edgeEnd = 5.4f;
                     markEnd = 6.0f;
                 }
                 else if (IsHarbourApproach(route))
                 {
                     railStart = 18f;
-                    gravelStart = 3.2f;
+                    gravelStart = 12f;
                     edgeStart = 5.5f;
                     markStart = 6.0f;
                     railEnd = 22f;
-                    gravelEnd = 1.5f;
+                    gravelEnd = 12f;
                     edgeEnd = 2.0f;
                     markEnd = 3.0f;
+                }
+                else if (route.Name == AirportRoadName)
+                {
+                    gravelEnd = AirportRailEndClearance;
+                    edgeEnd = 1.5f;
+                    markEnd = 42f;
+                }
+                else if (route.Kind == Surface.District)
+                {
+                    gravelStart = 12f;
+                    gravelEnd = 12f;
+                    edgeStart = 1.5f;
+                    edgeEnd = 1.5f;
+                    markStart = 1.5f;
+                    markEnd = 1.5f;
                 }
             }
 
@@ -1075,7 +1183,8 @@ namespace TeslaRoadster.EditorTools
                         }
 
                         arm.MouthClear = Mathf.Max(clear, 4.5f);
-                        bool isPavedArm = arm.Route.Kind == Surface.Highway || arm.Route.Kind == Surface.CoastalRing;
+                        bool isPavedArm = arm.Route.Kind == Surface.Highway || arm.Route.Kind == Surface.CoastalRing ||
+                            arm.Route.Kind == Surface.District;
                         arm.HasCrosswalk = isPavedArm && (armCount >= 4 || !arm.CanStraight);
                         arm.StopDist = arm.HasCrosswalk ? (arm.MouthClear + 4.9f) : (arm.MouthClear + 3.2f);
                     }
@@ -1163,6 +1272,7 @@ namespace TeslaRoadster.EditorTools
             private void EmitHighwayGuardrailSpans(Route route, int side, List<ActiveSpan> spans)
             {
                 const float bay = 6.0f;
+                bool airport = route.Name == AirportRoadName;
                 float railOffset = side * (route.Half + HighwayEdgeOffset);
                 float postOffset = railOffset + side * (HighwaySpineHalfW + HighwayPostHalf - 0.015f);
                 float reflectorOffset = railOffset - side * (HighwaySpineHalfW + 0.012f);
@@ -1192,30 +1302,37 @@ namespace TeslaRoadster.EditorTools
                         bool isEnd = i == bays;
                         bool skipPost = (isStart && sp.StartConnected)
                             || (isEnd && (sp.EndConnected || sp.ClosedFullLoop));
-                        if (!skipPost)
+                        if (!skipPost && airport)
+                            AirportGuardrail.OrientedBox(p + r * postOffset, f, r, HighwayPostHalf, HighwayPostHalf,
+                                AirportRailFoot, HighwayPostTop);
+                        else if (!skipPost)
                             EmitHighwayGuardrailPost(p, f, r, side, postOffset, reflectorOffset,
                                 HighwayPostHalf, HighwayPostFoot, HighwayPostTop, i);
                     }
 
                     bool capStart = !sp.ClosedFullLoop && !sp.StartConnected;
                     bool capEnd = !sp.ClosedFullLoop && !sp.EndConnected;
-                    EmitHighwayRail(spine, capStart, capEnd, firstFwd, lastFwd);
+                    EmitHighwayRail(spine, capStart, capEnd, firstFwd, lastFwd, airport);
                 }
             }
 
-            private void EmitHighwayRail(IList<Vector3> spine, bool capStart, bool capEnd, Vector3 firstFwd, Vector3 lastFwd)
+            private void EmitHighwayRail(IList<Vector3> spine, bool capStart, bool capEnd, Vector3 firstFwd, Vector3 lastFwd,
+                bool airport = false)
             {
-                HighwayGuardrail.RailRibbon(spine, HighwaySpineHalfW, HighwaySpineHalfH,
+                Geometry rail = airport ? AirportGuardrail : HighwayGuardrail;
+                Geometry collision = airport ? AirportGuardrailCollision : HighwayGuardrailCollision;
+                rail.RailRibbon(spine, HighwaySpineHalfW, HighwaySpineHalfH,
                     capStart, capEnd, firstFwd, lastFwd);
 
                 // Close the space below the visible beam so low chassis and wheels cannot pass between posts.
                 float top = HighwayRailHeight + HighwaySpineHalfH;
-                float halfHeight = (top - HighwayRailColliderFoot) * .5f;
-                float centerOffset = (top + HighwayRailColliderFoot) * .5f - HighwayRailHeight;
+                float foot = airport ? AirportRailFoot : HighwayRailColliderFoot;
+                float halfHeight = (top - foot) * .5f;
+                float centerOffset = (top + foot) * .5f - HighwayRailHeight;
                 var collisionSpine = new Vector3[spine.Count];
                 for (int i = 0; i < spine.Count; i++)
                     collisionSpine[i] = spine[i] + Vector3.up * centerOffset;
-                HighwayGuardrailCollision.RailRibbon(collisionSpine, HighwayRailColliderHalfWidth, halfHeight,
+                collision.RailRibbon(collisionSpine, HighwayRailColliderHalfWidth, halfHeight,
                     capStart, capEnd, firstFwd, lastFwd);
             }
 
@@ -1380,54 +1497,6 @@ namespace TeslaRoadster.EditorTools
                         EmitUpwardQuad(White, whiteIn[i] + wLift, whiteIn[i + 1] + wLift,
                             whiteOut[i + 1] + wLift, whiteOut[i] + wLift);
                 }
-
-                // Dirt entrances and local street corners stay open.
-                if (isDirtCorner || (arm1.Route.Kind == Surface.District && arm2.Route.Kind == Surface.District)) return;
-
-                // 4. Curved steel guardrail return, with collision matching the adjoining rails.
-                Vector3 railP0 = c1 + r1 * (side1 * (w1 + HighwayEdgeOffset));
-                Vector3 railP1 = c2 + r2 * (side2 * (w2 + HighwayEdgeOffset));
-                int railSegs = Mathf.Clamp(Mathf.CeilToInt(approxArc / 1.35f), 5, 14);
-                Vector3[] railBase = SampleArcBezier(railP0, dirStart, railP1, dirEnd, phi, railSegs);
-                var railSpine = new Vector3[railSegs + 1];
-                for (int i = 0; i <= railSegs; i++)
-                    railSpine[i] = railBase[i] + Vector3.up * HighwayRailHeight;
-
-                EmitHighwayRail(railSpine, capStart: false, capEnd: false, firstFwd: dirStart, lastFwd: dirEnd);
-
-                // Evenly spaced corner posts + road-facing alternating Red/White reflectors around the bend
-                float railArcLen = 0f;
-                for (int i = 0; i < railSegs; i++)
-                    railArcLen += Vector3.Distance(railBase[i], railBase[i + 1]);
-                int postIntervals = Mathf.Max(2, Mathf.RoundToInt(railArcLen / 2.7f));
-                var postIndices = new HashSet<int> { 0, railSegs };
-                for (int p = 1; p < postIntervals; p++)
-                    postIndices.Add(Mathf.RoundToInt((float)p * railSegs / postIntervals));
-
-                int reflCounter = 0;
-                for (int i = 0; i <= railSegs; i++)
-                {
-                    if (!postIndices.Contains(i)) continue;
-                    Vector3 tan;
-                    if (i == 0) tan = dirStart;
-                    else if (i == railSegs) tan = dirEnd;
-                    else
-                    {
-                        tan = railBase[i + 1] - railBase[i - 1];
-                        tan.y = 0f;
-                        tan = tan.sqrMagnitude > 1e-6f ? tan.normalized : dirStart;
-                    }
-                    // Walking Arm1 -> Arm2 around corner: Cross(up, tan) points OUTSIDE (toward corner center O).
-                    Vector3 outNorm = new Vector3(tan.z, 0f, -tan.x);
-                    Vector3 postCenter = railBase[i] + outNorm * (HighwaySpineHalfW + HighwayPostHalf - 0.015f);
-                    HighwayGuardrail.OrientedBox(postCenter, tan, outNorm, HighwayPostHalf, HighwayPostHalf,
-                        HighwayPostFoot, HighwayPostTop);
-
-                    Vector3 refCenter = railBase[i] - outNorm * (HighwaySpineHalfW + 0.012f);
-                    Geometry paint = (reflCounter++ % 2 == 0) ? Red : White;
-                    paint.VerticalPanel(refCenter - tan * 0.18f, refCenter + tan * 0.18f,
-                        0.585f, 0.695f, faceRight: false);
-                }
             }
 
             private void EmitJunctionMarkings(JunctionNode node)
@@ -1436,7 +1505,8 @@ namespace TeslaRoadster.EditorTools
 
                 foreach (JunctionArm arm in node.Arms)
                 {
-                    if (arm.Route.Kind != Surface.Highway && arm.Route.Kind != Surface.CoastalRing) continue;
+                    if (arm.Route.Kind != Surface.Highway && arm.Route.Kind != Surface.CoastalRing &&
+                        arm.Route.Kind != Surface.District) continue;
                     Route route = arm.Route;
 
                     // 1. Optional Zebra Crosswalk (all 4 approaches of 4-way intersections + T-stem approaches)
@@ -1451,16 +1521,16 @@ namespace TeslaRoadster.EditorTools
                         }
                     }
 
-                    // 2. White Stop Bar on approaching right-hand lane
+                    // 2. White Stop Bar on approaching 4-lane carriageway
                     if (IsStationValidOnArm(arm, arm.StopDist, 1.5f))
                     {
                         float sStop = arm.Station + arm.StationDir * arm.StopDist;
                         EmitSlopedStamp(White, route, sStop, -arm.StationDir,
-                            route.Half - 0.40f, 0.44f, route.Half * 0.5f, 0.041f);
+                            route.Half - MedianHalf - 0.40f, 0.44f, (route.Half + MedianHalf) * 0.5f, 0.041f);
                         StopLines++;
                     }
 
-                    // 3. Directional Lane Arrow (Straight / Left / Right matching exact junction branches!)
+                    // 3. Directional Lane Arrows across all 4 approaching lanes
                     float arrowDist = arm.StopDist + 6.5f;
                     if (IsStationValidOnArm(arm, arrowDist, 3.0f) && (arm.CanStraight || arm.CanLeft || arm.CanRight))
                     {
@@ -1479,7 +1549,8 @@ namespace TeslaRoadster.EditorTools
                     {
                         JunctionArm a = node.Arms[i], b = node.Arms[j];
                         if (!ReferenceEquals(a.Route, b.Route)) continue;
-                        if (a.Route.Kind != Surface.Highway && a.Route.Kind != Surface.CoastalRing) continue;
+                        if (a.Route.Kind != Surface.Highway && a.Route.Kind != Surface.CoastalRing &&
+                            a.Route.Kind != Surface.District) continue;
 
                         JunctionArm posArm = a.StationDir > 0 ? a : b;
                         JunctionArm negArm = a.StationDir < 0 ? a : b;
@@ -1597,39 +1668,39 @@ namespace TeslaRoadster.EditorTools
             {
                 GetSlopedFrame(route, station, travelDir, out Vector3 center, out Vector3 slopeFwd, out Vector3 driverRight);
 
-                // Visually center asymmetric combo arrows slightly inside the approaching right-hand lane
                 float bias = 0f;
                 if (canStraight && canRight && !canLeft) bias = -0.18f;
                 else if (canStraight && canLeft && !canRight) bias = +0.18f;
-                Vector3 origin = center + Vector3.up * lift + driverRight * (route.Half * 0.5f + bias);
 
-                Vector3 Pt(float u, float v) => origin + driverRight * u + slopeFwd * v;
-                void AQuad(float u0, float v0, float u1, float v1, float u2, float v2, float u3, float v3) =>
-                    EmitUpwardQuad(White, Pt(u0, v0), Pt(u1, v1), Pt(u2, v2), Pt(u3, v3));
-
-                // Main vertical shaft
-                float shaftTop = canStraight ? 0.96f : 0.25f;
-                AQuad(-0.15f, -2.05f, -0.15f, shaftTop, 0.15f, shaftTop, 0.15f, -2.05f);
-
-                // Straight arrowhead
-                if (canStraight)
+                for (int lane = 0; lane < BoulevardLanesPerDirection; lane++)
                 {
-                    AQuad(0f, 2.25f, 0.58f, 0.72f, 0f, 0.96f, -0.58f, 0.72f);
-                }
+                    Vector3 origin = center + Vector3.up * lift + driverRight * (BoulevardLaneCenter(lane) + bias);
 
-                // Left and/or Right turn branches + arrowheads
-                void EmitTurnBranch(float s)
-                {
-                    // Diagonal neck branching off main shaft
-                    AQuad(s * 0.08f, -0.42f, s * 0.08f, 0.02f, s * 0.56f, 0.58f, s * 0.68f, 0.28f);
-                    // Short horizontal stem into arrowhead
-                    AQuad(s * 0.52f, 0.28f, s * 0.52f, 0.58f, s * 0.96f, 0.58f, s * 0.96f, 0.28f);
-                    // Pointed lateral arrowhead
-                    AQuad(s * 1.48f, 0.43f, s * 0.80f, 0.90f, s * 0.94f, 0.43f, s * 0.80f, -0.04f);
-                }
+                    Vector3 Pt(float u, float v) => origin + driverRight * u + slopeFwd * v;
+                    void AQuad(float u0, float v0, float u1, float v1, float u2, float v2, float u3, float v3) =>
+                        EmitUpwardQuad(White, Pt(u0, v0), Pt(u1, v1), Pt(u2, v2), Pt(u3, v3));
 
-                if (canLeft) EmitTurnBranch(-1f);
-                if (canRight) EmitTurnBranch(+1f);
+                    // Main vertical shaft
+                    float shaftTop = canStraight ? 0.96f : 0.25f;
+                    AQuad(-0.15f, -2.05f, -0.15f, shaftTop, 0.15f, shaftTop, 0.15f, -2.05f);
+
+                    // Straight arrowhead
+                    if (canStraight)
+                    {
+                        AQuad(0f, 2.25f, 0.58f, 0.72f, 0f, 0.96f, -0.58f, 0.72f);
+                    }
+
+                    // Left and/or Right turn branches + arrowheads
+                    void EmitTurnBranch(float s)
+                    {
+                        AQuad(s * 0.08f, -0.42f, s * 0.08f, 0.02f, s * 0.56f, 0.58f, s * 0.68f, 0.28f);
+                        AQuad(s * 0.52f, 0.28f, s * 0.52f, 0.58f, s * 0.96f, 0.58f, s * 0.96f, 0.28f);
+                        AQuad(s * 1.48f, 0.43f, s * 0.80f, 0.90f, s * 0.94f, 0.43f, s * 0.80f, -0.04f);
+                    }
+
+                    if (canLeft) EmitTurnBranch(-1f);
+                    if (canRight) EmitTurnBranch(+1f);
+                }
             }
 
             private static float StationDistance(Route route, float a, float b)
@@ -1649,8 +1720,8 @@ namespace TeslaRoadster.EditorTools
                 // 1. Continuous 3-stage contoured earth & gravel shoulders with directional road-space UVs
                 //    + deep embankment tuck skirt so slopes blend organically into the mountain terrain with zero floating edges.
                 //    (Old flat Gravel wheel-track stripes removed; wheel ruts & loose-gravel verges live in DirtAlbedo + DirtNormal.)
-                float shoulderStart = Mathf.Min(5.2f, dirt.Distance * .25f);
-                float shoulderEnd = Mathf.Max(shoulderStart + 1f, dirt.Distance - 5.2f);
+                float shoulderStart = Mathf.Min(24f, dirt.Distance * .25f);
+                float shoulderEnd = Mathf.Max(shoulderStart + 1f, dirt.Distance - 24f);
                 float inner = dirt.Half - DirtShoulderTuck;
                 float mid = dirt.Half + DirtShoulderInnerWidth;
                 float outer = dirt.Half + DirtShoulderOuterWidth;
@@ -1782,7 +1853,8 @@ namespace TeslaRoadster.EditorTools
                         z = Mathf.Lerp(wallNorthBackZ + northDist, ap.z, blend);
                         y = Mathf.Lerp(Paddock, ap.y, blend);
                     }
-                    float halfSpan = Mathf.Lerp(AccessOpeningHalf, 6.10f, Mathf.SmoothStep(0f, 1f, t));
+                    float targetHalf = circuitAccess != null ? circuitAccess.Half + 1.15f : 16.5f;
+                    float halfSpan = Mathf.Lerp(AccessOpeningHalf, targetHalf, Mathf.SmoothStep(0f, 1f, t));
                     westInner.Add(new Vector3(centerX - halfSpan, y, z));
                     westOuter.Add(new Vector3(centerX - halfSpan - WallThickness, y, z));
                     eastInner.Add(new Vector3(centerX + halfSpan, y, z));
@@ -1974,7 +2046,7 @@ namespace TeslaRoadster.EditorTools
             internal void Mark(Route route)
             {
                 if (route.Kind == Surface.Dirt) return;
-                if (route.Kind == Surface.CoastalRing || route.Kind == Surface.Highway) return;
+                if (route.Kind == Surface.CoastalRing || route.Kind == Surface.Highway || route.Kind == Surface.District) return;
                 if (route.Kind == Surface.Pit)
                 {
                     PitMarkings(route);
@@ -1985,7 +2057,9 @@ namespace TeslaRoadster.EditorTools
                 if (school != null)
                 {
                     Vector3 point = route.At(crossing, out _) + Vector3.up * .043f;
-                    for (int i = 0; i < 8; i++) White.Stamp(point, Vector3.right, .52f, 3.6f, i - 3.5f);
+                    int stripes = Mathf.FloorToInt(2f * (route.Half - .45f));
+                    for (int i = 0; i < stripes; i++)
+                        White.Stamp(point, Vector3.right, .52f, 3.6f, i - (stripes - 1) * .5f);
                     Crosswalks++;
                 }
                 const float lift = .036f;
@@ -2000,7 +2074,7 @@ namespace TeslaRoadster.EditorTools
                 {
                     edgeStart = 5.4f;
                     edgeEnd = route.Distance - 5.4f;
-                    markStart = route.Kind == Surface.Avenue ? 12.6f : 6.0f;
+                    markStart = IsBoulevard(route.Kind) ? 12.6f : 6.0f;
                     markEnd = route.Distance - markStart;
                 }
                 else if (route.Closed)
@@ -2029,27 +2103,35 @@ namespace TeslaRoadster.EditorTools
                     }
                 }
 
-                bool avenue = route.Kind == Surface.Avenue;
+                if (IsBoulevard(route.Kind))
+                {
+                    MarkBoulevardLanes(route, markStart, markEnd, 6f, 2f, crossing, 3.6f);
+                    return;
+                }
                 float step = route.Walkway ? 6f : 9f;
                 float dash = route.Walkway ? 2f : 3f;
                 for (float at = markStart; at < markEnd; at += step)
                 {
                     float mid = at + dash * .5f;
                     if (AtJunction(route, mid, 14f) || Mathf.Abs(mid - crossing) < 3.1f) continue;
-                    if (avenue)
+                    route.AtWrapped(at - 25f, out Vector3 prior);
+                    route.AtWrapped(at + 35f, out Vector3 next);
+                    float length = Vector3.Angle(prior, next) > 7.5f ? step : dash;
+                    Yellow.Strip(route, at, Mathf.Min(at + length, markEnd), -.077f, .077f, lift, 3f);
+                }
+            }
+
+            private void MarkBoulevardLanes(Route route, float start, float end, float interval, float dash,
+                float skipCenter = float.NegativeInfinity, float skipHalf = 0f)
+            {
+                for (float s = start; s < end; s += interval)
+                {
+                    if (skipHalf > 0f && Mathf.Abs(s + dash * .5f - skipCenter) < skipHalf) continue;
+                    for (int lane = 1; lane < BoulevardLanesPerDirection; lane++)
                     {
-                        foreach (float center in new[] { -.18f, .18f })
-                            Yellow.Strip(route, at, Mathf.Min(at + step, markEnd), center - .075f,
-                                center + .075f, lift, 3f);
-                        foreach (float lane in new[] { -3.45f, 3.45f })
-                            White.Strip(route, at, Mathf.Min(at + dash, markEnd), lane - .067f, lane + .067f, lift, 3f);
-                    }
-                    else
-                    {
-                        route.AtWrapped(at - 25f, out Vector3 prior);
-                        route.AtWrapped(at + 35f, out Vector3 next);
-                        float length = Vector3.Angle(prior, next) > 7.5f ? step : dash;
-                        Yellow.Strip(route, at, Mathf.Min(at + length, markEnd), -.077f, .077f, lift, 3f);
+                        float divider = MedianHalf + lane * BoulevardLaneWidth;
+                        foreach (float center in new[] { -divider, divider })
+                            White.Strip(route, s, Mathf.Min(s + dash, end), center - .074f, center + .074f, MarkingLift, 2.5f);
                     }
                 }
             }
@@ -2292,11 +2374,13 @@ namespace TeslaRoadster.EditorTools
                     White.Stamp(zebra, outward, .60f, 3.10f, i - (stripes - 1) * .5f);
                 Crosswalks++;
                 var stop = center + outward * (junctionHalf + 5.21f) + Vector3.up * .043f;
-                White.Stamp(stop, outward, laneHalf - .38f, .30f, -laneHalf * .5f);
+                float inner = laneHalf >= HalfWidth(Surface.Avenue) - .01f ? MedianHalf : 0f;
+                White.Stamp(stop, outward, laneHalf - inner - .38f, .30f, -(laneHalf + inner) * .5f);
                 StopLines++;
-                if (laneHalf < 6f) return;
-                foreach (float lane in new[] { -1.72f, -5.15f })
+                if (inner == 0f) return;
+                for (int i = 0; i < BoulevardLanesPerDirection; i++)
                 {
+                    float lane = -BoulevardLaneCenter(i);
                     Vector3 arrow = center + outward * (junctionHalf + 10.3f) + Vector3.up * .037f;
                     White.Stamp(arrow, outward, .17f, 2.28f, lane);
                     Vector3 sideways = Vector3.Cross(Vector3.up, outward) * lane;

@@ -108,9 +108,9 @@ namespace TeslaRoadster.UI
             street = mode == AuroraPlayMode.RaceStreet;
             circuit = mode == AuroraPlayMode.RaceCircuit;
             level = circuit ? 23.20f : 19.50f;
-            corridor = circuit ? 17f : street ? 9f : 10f;
-            safeLateral = Mathf.Max(0f, (circuit ? 10.5f : street ? 3.8f : 4.8f) - driver.VehicleModel.Size.x * .5f);
-            lane = circuit ? 3.1f : street ? Mathf.Max(1.6f, driver.VehicleModel.Size.x * .56f) : 1.9f;
+            corridor = circuit ? 17f : street ? 10.5f : 10f;
+            safeLateral = Mathf.Max(0f, (circuit ? 10.5f : street ? 6.1f : 4.8f) - driver.VehicleModel.Size.x * .5f);
+            lane = circuit ? 3.1f : street ? 2.4f : 1.9f;
             int mapSegments = Mathf.Max(1, Mathf.CeilToInt(length / 4f));
             var mapPoints = new Vector2[mapSegments + 1];
             for (int i = 0; i <= mapSegments; i++)
@@ -292,13 +292,19 @@ namespace TeslaRoadster.UI
             {
                 float bestGap = Mathf.Max(12f, gap + 6f);
                 float nextOffset = rival.TargetOffset;
-                for (int column = -1; column <= 1; column++)
+                int maxColumn = street ? 2 : 1;
+                for (int column = -maxColumn; column <= maxColumn; column++)
                 {
-                    if (column == 0 && !circuit) continue;
+                    if (column == 0 && !circuit && !street) continue;
                     float alternative = column * lane;
-                    if (Mathf.Approximately(alternative, rival.TargetOffset)) continue;
+                    if (Mathf.Abs(alternative) > safeLateral || Mathf.Approximately(alternative, rival.TargetOffset)) continue;
                     float space = GapAhead(rival, alternative, checkBehind: true);
                     if (space <= bestGap) continue;
+                    if (Mathf.Abs(alternative - rival.Offset) > lane * 1.25f)
+                    {
+                        float midOffset = (alternative + rival.Offset) * .5f;
+                        if (GapAhead(rival, midOffset, checkBehind: true) < 10f) continue;
+                    }
                     bestGap = space;
                     nextOffset = alternative;
                 }
@@ -427,7 +433,8 @@ namespace TeslaRoadster.UI
                 Vector3 right = rival.Body.rotation * Vector3.right;
                 float side = Vector3.Dot(playerDelta, right) + rival.Offset - offset;
                 float ahead = Vector3.Dot(playerDelta, forward);
-                if (Mathf.Abs(side) < 2.05f && ahead >= (checkBehind ? -8f : 0f))
+                float playerLateralLimit = street ? Mathf.Max(2.05f, lane + .15f) : 2.05f;
+                if (Mathf.Abs(side) < playerLateralLimit && ahead >= (checkBehind ? -8f : 0f))
                     gap = Mathf.Min(gap, Mathf.Max(0f, ahead));
             }
             return gap;

@@ -8,14 +8,13 @@ Coordinate contract (matching FBX export axis_forward="-Z", axis_up="Y"):
 """
 
 import math
-from pathlib import Path
 
 import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector
 
 from aurora_buildings import panel, side_windows
-from aurora_landmarks import load_vietnamese_font, prism, rear_panel, side_windows_west, striped_awning
+from aurora_landmarks import prism, rear_panel, side_windows_west, striped_awning
 
 
 ASSET_SPECS = {

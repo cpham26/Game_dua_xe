@@ -187,6 +187,7 @@ namespace TeslaRoadster.EditorTools
                     Rect.MinMaxRect(401,-7,612,7), Rect.MinMaxRect(418,-111,434,-7),
                     Rect.MinMaxRect(418,7,434,111), Rect.MinMaxRect(434,-111,567,-14),
                     Rect.MinMaxRect(434,14,567,111) });
+                AddPublicSidewalks(airport.transform, Map);
                 AddPavementCollider(airport.transform,"ServicePavement",Map,new[] {
                     Rect.MinMaxRect(161,-247,326,-228), Rect.MinMaxRect(240,-327,326,-247),
                     Rect.MinMaxRect(301,213,419,282), Rect.MinMaxRect(313,282,419,328) });
@@ -198,7 +199,7 @@ namespace TeslaRoadster.EditorTools
                 AddBox(airport.transform,"Hangar rear",Map(264,275.3f,7.8f),new Vector3(60,15.6f,.5f));
                 AddBox(airport.transform,"Fire and rescue",Map(296,-300,4.2f),new Vector3(50,8.4f,42));
                 AddBox(airport.transform,"Cargo",Map(384,290,5.25f),new Vector3(60,10.5f,48));
-                AddBox(airport.transform,"Airport entrance sign",Map(581,-14,2.1f),new Vector3(1.4f,4.2f,23f));
+                AddEntranceSign(airport.transform, Map);
                 AddBox(airport.transform,"Airfield west fence",Map(-96,0,1.25f),new Vector3(.16f,2.5f,2340f));
                 foreach (int side in new[] { -1, 1 })
                 {
@@ -354,12 +355,32 @@ namespace TeslaRoadster.EditorTools
             return root;
         }
 
-        private static void AddBox(Transform parent,string name,Vector3 center,Vector3 size)
+        private static BoxCollider AddBox(Transform parent,string name,Vector3 center,Vector3 size)
         {
             var obj = new GameObject(name);
             obj.transform.SetParent(parent,false);
             obj.transform.position = center;
-            obj.AddComponent<BoxCollider>().size = size;
+            var collider = obj.AddComponent<BoxCollider>();
+            collider.size = size;
+            return collider;
+        }
+
+        private static void AddEntranceSign(Transform airport, Func<float,float,float,Vector3> map)
+        {
+            BoxCollider sign = AddBox(airport, "Airport entrance sign", map(581f, -29f, 2.5f),
+                new Vector3(1.12f, 4.1f, 23f));
+            var baseCollider = sign.gameObject.AddComponent<BoxCollider>();
+            baseCollider.center = sign.transform.InverseTransformPoint(map(581f, -29f, .125f));
+            baseCollider.size = new Vector3(3.6f, 1.35f, 27f);
+        }
+
+        private static void AddPublicSidewalks(Transform airport, Func<float,float,float,Vector3> map)
+        {
+            AddPavementCollider(airport, "PublicSidewalk", (x, y, z) => map(x, y, z + .12f), new[]
+            {
+                Rect.MinMaxRect(404f, -111f, 418f, -7f), Rect.MinMaxRect(404f, 7f, 418f, 111f),
+                Rect.MinMaxRect(434f, -14f, 567f, -7f), Rect.MinMaxRect(434f, 7f, 567f, 14f)
+            });
         }
 
         private static void AddPavementCollider(Transform parent,string name,

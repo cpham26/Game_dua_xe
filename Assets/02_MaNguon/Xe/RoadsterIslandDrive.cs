@@ -539,8 +539,8 @@ namespace TeslaRoadster.Vehicle
                 return;
             }
 
-            // Default: Town (Phố ven vịnh)
-            origin = new Vector3(2595f, 900f, -215.15f);
+            // Default: Town (Phố ven vịnh) - Eastbound Lane 2 of 8-lane Central Avenue
+            origin = new Vector3(2595f, 900f, -216.48f);
             heading = Vector3.right;
         }
 

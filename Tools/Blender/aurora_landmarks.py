@@ -13,7 +13,7 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
-from aurora_buildings import balcony, flower_box, panel, side_windows
+from aurora_buildings import balcony, panel, side_windows
 
 
 LANDMARK_SPECS = {

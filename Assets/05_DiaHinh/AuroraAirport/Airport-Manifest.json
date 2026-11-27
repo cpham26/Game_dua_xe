@@ -299,8 +299,8 @@
     },
     "Facilities": {
       "meshes": 4,
-      "triangles": 46717,
-      "vertices": 28375,
+      "triangles": 46777,
+      "vertices": 28427,
       "degenerate_faces": 0,
       "nonfinite": 0,
       "missing_uv": 0,
@@ -326,7 +326,7 @@
       "min": [
         -96.06,
         -1170.06006,
-        -0.13
+        -0.66
       ],
       "max": [
         612.0,
@@ -336,18 +336,18 @@
       "dimensions_m": [
         708.06,
         2340.1201,
-        11.18
+        11.71
       ],
       "file": "Assets/05_DiaHinh/AuroraAirport/Models/AA_Facilities.fbx",
-      "sha256": "017e124b72f551c3296d53bfbddb6717a0fffea1be25e2cbd3060aea49f9a920",
-      "bytes": 677500,
+      "sha256": "026e8beffdd97d92f5663b94039138b1404246e746d82a7b5454e8cab504a8e6",
+      "bytes": 679900,
       "roundtrip": {
         "passed": true,
-        "triangles": 46717,
+        "triangles": 46777,
         "dimensions_m": [
           708.06,
           2340.1201,
-          11.18
+          11.71
         ]
       }
     },

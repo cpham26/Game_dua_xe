@@ -7,7 +7,6 @@ from pathlib import Path
 import sys
 
 import bpy
-from mathutils import Vector
 
 TOOLS = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True

@@ -21,7 +21,13 @@ namespace TeslaRoadster.EditorTools
         internal const float AirportZ = -2530f;
         internal const float AirportLevel = 17.4f;
         internal static readonly Vector2 AirportRingJunction = new Vector2(3728f, -1594f);
-        internal const float SidewalkWidth = 3.10f;
+        internal const float SidewalkWidth = 4.20f;
+        internal const float MedianHalf = 1.45f;
+        internal const int BoulevardLanesPerDirection = 4;
+        internal const float BoulevardLaneWidth = 3.35f;
+        internal const float InnerLaneCenter = MedianHalf + BoulevardLaneWidth * .5f;
+        internal const float OuterLaneCenter = MedianHalf + BoulevardLaneWidth * (BoulevardLanesPerDirection - .5f);
+        internal const float CentralParkDepth = 112f;
         internal static readonly float[] StreetsX = { 1650f, 1980f, 2335f, 2685f, 3075f, 3460f };
         internal static readonly float[] StreetsZ = { -785f, -485f, -210f, 115f, 405f };
 
@@ -31,19 +37,65 @@ namespace TeslaRoadster.EditorTools
         {
             switch (surface)
             {
-                case Surface.Avenue: return 7.40f;
-                case Surface.Street: return 4.05f;
+                case Surface.Avenue:
+                case Surface.CoastalRing:
+                case Surface.Highway:
+                case Surface.Street:
+                case Surface.District: return MedianHalf + BoulevardLanesPerDirection * BoulevardLaneWidth + .50f;
                 case Surface.Dirt: return 5.20f;
                 case Surface.Track: return 11.00f;
                 case Surface.Pit: return 4.50f;
-                case Surface.CoastalRing: return 5.25f;
-                case Surface.District: return 5.80f;
-                default: return 4.65f;
+                default: return MedianHalf + BoulevardLanesPerDirection * BoulevardLaneWidth + .50f;
             }
         }
 
         internal static Surface EastWest(int street) => street == 2 ? Surface.Avenue : Surface.Street;
         internal static Surface NorthSouth(int street) => street == 5 ? Surface.Avenue : Surface.Street;
+        internal static bool IsBoulevard(Surface surface) =>
+            surface == Surface.Avenue || surface == Surface.CoastalRing ||
+            surface == Surface.Highway || surface == Surface.Street || surface == Surface.District;
+        internal static float BoulevardLaneCenter(int lane) => InnerLaneCenter + lane * BoulevardLaneWidth;
+
+        internal static IEnumerable<(float Start, float End)> MedianSpans(Route route)
+        {
+            if (!IsBoulevard(route.Kind)) yield break;
+            if (route.Walkway)
+            {
+                if (route.Distance <= 28f) yield break;
+                float walkStart = 12.6f;
+                float walkEnd = route.Distance - 12.6f;
+                CivicLot school = CivicFrontage(route, -1f);
+                if (school != null && school.Model == "Island_School")
+                {
+                    float crossing = school.CrossingX - route.Positions[0].x;
+                    float breakStart = Mathf.Min(walkEnd, crossing - 6f);
+                    if (breakStart - walkStart > 1f) yield return (walkStart, breakStart);
+                    walkStart = Mathf.Max(walkStart, crossing + 6f);
+                }
+                if (walkEnd - walkStart > 1f) yield return (walkStart, walkEnd);
+                yield break;
+            }
+            float setback = route.Closed ? 54f : 30f;
+            const float ringCrossingSetback = 60f;
+            float start = route.Closed ? 0f : setback;
+            float endClearance = route.Name == AirportRoadName ? 42f
+                : route.Name == "02 · Đường vào trường đua" ? 140f : setback;
+            float end = route.Closed ? route.Distance : route.Distance - endClearance;
+            var cuts = new List<(float s, float e)>();
+            foreach (float junction in route.Junctions)
+                cuts.Add((junction - setback, junction + setback));
+            if (!route.Closed)
+                foreach (RingCrossing rc in route.RingCrossings)
+                    cuts.Add((rc.Station - ringCrossingSetback, rc.Station + ringCrossingSetback));
+            cuts.Sort((a, b) => a.s.CompareTo(b.s));
+            foreach (var cut in cuts)
+            {
+                float before = Mathf.Min(end, cut.s);
+                if (before - start > 1f) yield return (start, before);
+                start = Mathf.Max(start, cut.e);
+            }
+            if (end - start > 1f) yield return (start, end);
+        }
         internal sealed class CivicLot
         {
             internal readonly string Model, Label;
@@ -361,7 +413,7 @@ namespace TeslaRoadster.EditorTools
             });
             Route city = new Route("03 · Đại lộ vào phố ven vịnh", Surface.Highway, new[]
             {
-                Point(240,-210), Point(560,-210), Point(900,-210), Point(1300,-210), Point(1650 - HalfWidth(Surface.Street),-210),
+                Point(240,-210), Point(560,-210), Point(900,-210), Point(1300,-210), Point(StreetsX[0] - HalfWidth(NorthSouth(0)),-210),
             });
             Route dirt = new Route("04 · Đèo đất Rừng Thông", Surface.Dirt, new[]
             {
@@ -385,6 +437,10 @@ namespace TeslaRoadster.EditorTools
             Attach(trunk, dirt, Point(-1900,5350), true);
             Attach(track, access, Point(480,-4370), true);
             city.MatchEndpoint(true, Town);
+            float trunkAccessStation = trunk.FindStation(Point(-880, -4150));
+            float trunkAccessLevel = trunk.At(trunkAccessStation, out _).y;
+            trunk.LevelJunction(trunkAccessStation, trunkAccessLevel, 20f);
+            access.LevelJunction(0f, trunkAccessLevel + .026f, 20f);
 
             var roads = new List<Route> { trunk, access, city, dirt, track };
             float harbourEnd = 3800f;
@@ -392,7 +448,7 @@ namespace TeslaRoadster.EditorTools
                 harbourEnd = x;
             var harbour = new Route("06 · Đường xuống bến ven vịnh", Surface.Highway, new[]
             {
-                Point(3460f + HalfWidth(Surface.Avenue), -210f), Point(3650f, -210f),
+                Point(StreetsX[5] + HalfWidth(NorthSouth(5)), -210f), Point(3650f, -210f),
                 Point(harbourEnd - 95f, -221f), Point(harbourEnd, -226f),
             });
             harbour.MatchEndpoint(false, Town);
@@ -447,7 +503,7 @@ namespace TeslaRoadster.EditorTools
             var airportAccess = new Route(AirportRoadName, Surface.District, new[]
             {
                 AirportRingJunction, Point(3450f, -1620f), Point(3120f, -1800f), Point(2790f, -2120f),
-                Point(2470f, -2370f), Point(2200f, -2485f), Point(2070f, AirportZ), Point(AirportX + 600f, AirportZ)
+                Point(2470f, -2370f), Point(2200f, -2485f), Point(2070f, AirportZ), Point(AirportX + 610f, AirportZ)
             });
             airportAccess.MatchEndpoint(false, ring.At(ring.FindStation(AirportRingJunction), out _).y);
             airportAccess.MatchEndpoint(true, AirportLevel - .015f);
@@ -480,7 +536,7 @@ namespace TeslaRoadster.EditorTools
                         trunk.At(connection.station, out _).y + .026f);
             foreach (var connection in trunk.Connections)
                 if (ReferenceEquals(connection.other, dirt))
-                    dirt.LevelJunction(connection.otherStation, trunk.At(connection.station, out _).y + .026f, radius);
+                    dirt.LevelJunction(connection.otherStation, trunk.At(connection.station, out _).y + .026f, 22f);
         }
 
         private static void AddWestDistrict(List<Route> roads, Route trunk, Route ring)
@@ -533,8 +589,9 @@ namespace TeslaRoadster.EditorTools
                 (center.z - ringCenter.z) * (center.z - ringCenter.z) > .01f ||
                 Mathf.Abs(Vector3.Dot(roadRight, ringRight)) > .87f)
                 throw new System.InvalidOperationException("Misaligned ring junction at " + point);
-            road.LevelJunction(station, center.y);
-            ring.LevelJunction(ringStation, center.y);
+            const float ringFlatRadius = 48f;
+            road.LevelJunction(station, center.y, ringFlatRadius);
+            ring.LevelJunction(ringStation, center.y, ringFlatRadius);
             ring.Connections.Add((ringStation, road, station));
             road.RingCrossings.Add(new RingCrossing(station, center, ringRight));
         }
@@ -576,9 +633,39 @@ namespace TeslaRoadster.EditorTools
             internal float HeightAt(Vector2 p)
             {
                 float height = NaturalHeight(p);
-                if (!cells.TryGetValue(new Vector2Int(Index(p.x), Index(p.y)), out List<Segment> candidates)) return height;
-                float nearest = float.MaxValue, road = 0f, half = 0f;
-                Surface kind = Surface.Highway;
+                return TryNearest(p, out float distance, out float road, out float half, out Surface kind)
+                    ? GradeBase(height, distance, road, half, kind) : height;
+            }
+
+            internal float RaisedVergeAt(Vector2 p, float current)
+            {
+                if (current <= Sea + .25f) return current;
+                float target = current;
+                if (TryNearest(p, out float distance, out float road, out float half, out Surface kind, protectDirt: true))
+                {
+                    float weight = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(half + 11f, half + 36f, distance));
+                    if (weight > 0f)
+                    {
+                        float baseHeight = GradeBase(NaturalHeight(p), distance, road, half, kind);
+                        target = Mathf.Max(current, Mathf.Lerp(baseHeight, road - .12f, weight));
+                    }
+                }
+                if (p.x >= AirportX + 360f && p.x <= AirportX + 667f && Mathf.Abs(p.y - AirportZ) < 140f)
+                {
+                    float weight = RectangleWeight(p, AirportX + 388f, AirportX + 640f, AirportZ - 112f, AirportZ + 112f, 27f);
+                    target = Mathf.Max(target, Mathf.Lerp(NaturalHeight(p), AirportLevel - .12f, weight));
+                }
+                return target;
+            }
+
+            private bool TryNearest(Vector2 p, out float distance, out float road, out float half, out Surface kind,
+                bool protectDirt = false)
+            {
+                distance = float.PositiveInfinity;
+                road = half = 0f;
+                kind = Surface.Highway;
+                if (!cells.TryGetValue(new Vector2Int(Index(p.x), Index(p.y)), out List<Segment> candidates)) return false;
+                float nearest = float.MaxValue;
                 for (int i = 0; i < candidates.Count; i++)
                 {
                     Segment segment = candidates[i];
@@ -586,13 +673,20 @@ namespace TeslaRoadster.EditorTools
                     var length = new Vector2(segment.B.x, segment.B.z) - a;
                     float t = Mathf.Clamp01(Vector2.Dot(p - a, length) / Mathf.Max(.001f, length.sqrMagnitude));
                     float squared = (p - (a + length * t)).sqrMagnitude;
+                    if (protectDirt && segment.Kind == Surface.Dirt &&
+                        squared < (segment.Half + 36f) * (segment.Half + 36f)) return false;
                     if (squared >= nearest) continue;
                     nearest = squared;
                     road = Mathf.Lerp(segment.A.y, segment.B.y, t);
                     half = segment.Half;
                     kind = segment.Kind;
                 }
-                float fromCenter = Mathf.Sqrt(nearest);
+                distance = Mathf.Sqrt(nearest);
+                return true;
+            }
+
+            private static float GradeBase(float height, float fromCenter, float road, float half, Surface kind)
+            {
                 if (kind == Surface.Dirt)
                 {
                     float cut = Mathf.Max(0f, height - road);

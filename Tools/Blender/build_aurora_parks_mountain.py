@@ -7,14 +7,12 @@ from pathlib import Path
 import sys
 
 import bpy
-from mathutils import Vector
 
 TOOLS = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(TOOLS))
 
 from aurora_geometry import MeshBuffer, build_palette, material
-from aurora_landmarks import load_vietnamese_font
 from aurora_parks_mountain import ASSET_SPECS, ASSETS
 from aurora_props import bench, bollard, palm, pine, rally_marker, street_bin, streetlamp
 from build_aurora_kit import camera, export_asset, fbx_directory, light, place, register_collection, setup_render

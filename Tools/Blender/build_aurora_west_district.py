@@ -20,7 +20,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(TOOLS))
 
 from aurora_geometry import build_palette, material
-from aurora_landmarks import add_text_fit, load_vietnamese_font, prism, sign_board
+from aurora_landmarks import add_text_fit, load_vietnamese_font, prism
 from build_aurora_kit import export_asset
 
 

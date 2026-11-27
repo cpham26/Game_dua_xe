@@ -135,6 +135,8 @@ namespace TeslaRoadster.EditorTools
 
             Check(actors.Count > 0 && walkers > 0 && vehicles > 0,
                 $"Everyday traffic preserves continuous pedestrian and road-vehicle populations (walkers={walkers}, vehicles={vehicles})");
+            Check(vehicles >= 350 && walkers >= 150,
+                $"Expanded 8-lane vehicle and pedestrian populations are active (vehicles={vehicles}, walkers={walkers})");
             Check(pedestrianModels.SetEquals(new[] { "NPC_Duy", "NPC_Lan", "NPC_Khoa" }),
                 "All three shipped pedestrian NPCs run on persistent island routes");
 

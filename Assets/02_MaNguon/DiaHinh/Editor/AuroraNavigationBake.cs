@@ -159,7 +159,8 @@ namespace TeslaRoadster.EditorTools
                     ? new Vector2(Nearest(StreetsX, point.x), point.y)
                     : new Vector2(point.x, Nearest(StreetsZ, point.y));
             if (Mathf.Abs(point.y - StreetsZ[2]) < .1f &&
-                (Mathf.Abs(point.x - StreetsX[0]) < 10f || Mathf.Abs(point.x - StreetsX[5]) < 10f))
+                (Mathf.Abs(point.x - StreetsX[0]) < HalfWidth(NorthSouth(0)) + 2f ||
+                 Mathf.Abs(point.x - StreetsX[5]) < HalfWidth(NorthSouth(5)) + 2f))
                 return new Vector2(Nearest(StreetsX, point.x), StreetsZ[2]);
             return point;
         }
@@ -223,22 +224,29 @@ namespace TeslaRoadster.EditorTools
             return land;
         }
 
-        private static float Stroke(Surface kind) => kind switch
+        private static float Stroke(Surface kind)
         {
-            Surface.Street or Surface.District => 18f,
-            Surface.Pit => 10f,
-            Surface.Track => 26f,
-            Surface.Dirt => 22f,
-            _ => 29f,
-        };
+            if (IsBoulevard(kind)) return 29f;
+            return kind switch
+            {
+                Surface.Pit => 10f,
+                Surface.Track => 26f,
+                Surface.Dirt => 22f,
+                _ => 29f,
+            };
+        }
 
-        private static Color32 RoadColor(Surface kind) => kind switch
+        private static Color32 RoadColor(Surface kind)
         {
-            Surface.Street or Surface.Pit or Surface.District => new Color32(135, 159, 166, 255),
-            Surface.Dirt => new Color32(195, 152, 117, 255),
-            Surface.Track => new Color32(163, 162, 197, 255),
-            _ => new Color32(186, 211, 211, 255),
-        };
+            if (IsBoulevard(kind)) return new Color32(186, 211, 211, 255);
+            return kind switch
+            {
+                Surface.Pit => new Color32(135, 159, 166, 255),
+                Surface.Dirt => new Color32(195, 152, 117, 255),
+                Surface.Track => new Color32(163, 162, 197, 255),
+                _ => new Color32(186, 211, 211, 255),
+            };
+        }
 
         private static void PaintRoad(Color32[] pixels, Rect bounds, Vector2 a, Vector2 b, float width, Color32 color)
         {

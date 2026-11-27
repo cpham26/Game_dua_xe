@@ -55,16 +55,23 @@ namespace TeslaRoadster.EditorTools
 
             List<Route> routes = Routes();
             Route access = routes.Single(route => route.Name == AirportRoadName);
+            Transform roads = roots.Single(root => root.name == "Mạng đường").transform;
             var report = new StringBuilder("Sân bay Aurora · kiểm tra tích hợp trong bản đồ\n");
             if (airport == null)
             {
-                Transform roads = roots.Single(root => root.name == "Mạng đường").transform;
                 GradeSite(terrain, routes, access);
-                UpdateRoads(roads, routes);
+                Strands tracks = BuildRoadStrands(routes);
+                UpdateRoads(roads, tracks);
+                AuroraIslandAuthoring.BakeAirportGuardrails(tracks, roads);
                 airport = PlaceAirport(scene, terrain, access, report);
             }
 
+            AuroraIslandAuthoring.ConfigureTerrainSurface(terrain);
+            AuroraRoadSurfaceBake.UnifyMaterials(roads, airport.transform);
+            AuroraRoadSurfaceBake.RaiseVerges(terrain, roads, airport.transform, routes);
+            AuroraRoadPaintBake.Fit(roads, terrain, airport.transform);
             ValidateIsland(airport.transform, terrain, access, report);
+            ValidatePublicSidewalks(roads, access, report);
             AuroraNavigationBake.Build(routes);
             if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Failed to save AuroraIsland.");
             AssetDatabase.SaveAssets();
@@ -147,7 +154,7 @@ namespace TeslaRoadster.EditorTools
                 foreach (Transform prop in props)
                 {
                     var point = new Vector2(prop.position.x, prop.position.z);
-                    if (!AirportClearing(point, 12f) && AccessDistanceSq(point, access) >= 17f * 17f) continue;
+                    if (!AirportClearing(point, 12f) && AccessDistanceSq(point, access) >= 26f * 26f) continue;
                     Object.DestroyImmediate(prop.gameObject);
                     removed++;
                 }
@@ -157,7 +164,7 @@ namespace TeslaRoadster.EditorTools
 
         private static int PlaceParkingVehicles(Transform airport)
         {
-            string[] names = { "Sedan", "Hatchback", "Suv", "Taxi" };
+            string[] names = { "Sedan", "Suv", "Taxi" };
             GameObject[] models = names.Select(name => AssetDatabase.LoadAssetAtPath<GameObject>(
                 "Assets/03_Xe/Resources/AuroraTraffic/" + name + ".fbx")).Where(model => model != null).ToArray();
             if (models.Length == 0) return 0;
@@ -206,7 +213,7 @@ namespace TeslaRoadster.EditorTools
                 {
                     float station = access.Distance - beforeEnd - (side > 0 ? 8f : 0f);
                     Vector3 p = access.At(station, out Vector3 right);
-                    p += right * (side * (17f + 6f * Mathf.PerlinNoise(station * .018f, side + 2f)));
+                    p += right * (side * (access.Half + SidewalkWidth + 5f + 6f * Mathf.PerlinNoise(station * .018f, side + 2f)));
                     p.y = terrain.SampleHeight(p) + terrain.transform.position.y - .05f;
                     Plant(p, .75f + .18f * Mathf.PerlinNoise(station * .035f, 5f));
                 }
@@ -230,7 +237,7 @@ namespace TeslaRoadster.EditorTools
             }
         }
 
-        private static void UpdateRoads(Transform roads, List<Route> routes)
+        private static Strands BuildRoadStrands(List<Route> routes)
         {
             var tracks = new Strands();
             foreach (Route route in routes)
@@ -239,6 +246,11 @@ namespace TeslaRoadster.EditorTools
                 tracks.Mark(route);
             }
             tracks.TownIntersections();
+            return tracks;
+        }
+
+        private static void UpdateRoads(Transform roads, Strands tracks)
+        {
             string scratch = AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets", "AirportRoadBakeScratch"));
             if (string.IsNullOrEmpty(scratch)) throw new InvalidOperationException("Could not create temporary road meshes.");
             try
@@ -248,8 +260,8 @@ namespace TeslaRoadster.EditorTools
                 Replace(tracks.White, "Vạch trắng · phân làn, mép và vạch dừng", "WhitePaint", false);
                 Replace(tracks.Yellow, "Vạch vàng · tim đường hai chiều", "YellowPaint", false);
                 Replace(tracks.Red, "Gờ cua đỏ trường đua", "RaceRed", false);
-                Replace(tracks.HighwayGuardrail, "Hộ lan thép hai bên tuyến đường", "HighwayGuardrail", false);
-                Replace(tracks.HighwayGuardrailCollision, AuroraIslandAuthoring.HighwayGuardrailCollisionName, "HighwayGuardrailCollision", true);
+                Replace(tracks.HighwayGuardrail, "Hộ lan thép hai bên tuyến đường", "HighwayGuardrail", false, optional: true);
+                Replace(tracks.HighwayGuardrailCollision, AuroraIslandAuthoring.HighwayGuardrailCollisionName, "HighwayGuardrailCollision", true, optional: true);
                 tracks.AirportAccess.Save(AirportRoadName, Baked + "AirportAccessMesh.asset", roads,
                     roads.Find("Mặt nhựa và nút giao").GetComponent<MeshRenderer>().sharedMaterial, true);
             }
@@ -258,15 +270,30 @@ namespace TeslaRoadster.EditorTools
                 AssetDatabase.DeleteAsset(scratch);
             }
 
-            void Replace(Geometry geometry, string name, string id, bool solid)
+            void Replace(Geometry geometry, string name, string id, bool solid, bool optional = false)
             {
                 Transform old = roads.Find(name);
-                if (!old) throw new InvalidOperationException("Could not find road mesh " + name);
+                if (!old)
+                {
+                    if (optional) return;
+                    throw new InvalidOperationException("Could not find road mesh " + name);
+                }
                 var existing = old.GetComponentsInChildren<MeshFilter>(true).ToDictionary(filter => filter.name);
                 var renderer = old.GetComponent<MeshRenderer>();
                 Material material = renderer ? renderer.sharedMaterial : null;
                 string assetPath = Baked + id + "Mesh.asset";
                 GameObject generated = geometry.Save(name, scratch + "/" + id + ".asset", null, material, false);
+                if (generated == null)
+                {
+                    if (optional)
+                    {
+                        foreach (MeshFilter obsolete in existing.Values)
+                            if (obsolete.sharedMesh) Object.DestroyImmediate(obsolete.sharedMesh, true);
+                        Object.DestroyImmediate(old.gameObject);
+                        return;
+                    }
+                    throw new InvalidOperationException("Generated empty road mesh for " + name);
+                }
                 TileRoadDetails(generated, id);
                 foreach (MeshFilter fresh in generated.GetComponentsInChildren<MeshFilter>())
                 {
@@ -308,6 +335,40 @@ namespace TeslaRoadster.EditorTools
             }
         }
 
+        private static void ValidatePublicSidewalks(Transform roads, Route access, StringBuilder report)
+        {
+            if (roads.Find(AuroraIslandAuthoring.AirportGuardrailName) ||
+                roads.Find(AuroraIslandAuthoring.AirportGuardrailCollisionName))
+                throw new InvalidOperationException("Unexpected steel guardrails found on airport access road.");
+            Transform sidewalks = roads.Find("Vỉa hè đường công cộng");
+            if (!sidewalks) throw new InvalidOperationException("Missing public roadside sidewalks.");
+            int checks = 0;
+            float offset = access.Half + SidewalkWidth * .5f;
+            for (float s = 46f; s < access.Distance - 28f; s += 8f)
+            {
+                Vector3 center = access.At(s, out Vector3 right);
+                foreach (int side in new[] { -1, 1 })
+                {
+                    Vector3 probe = center + right * (side * offset);
+                    bool found = false;
+                    foreach (RaycastHit hit in Physics.RaycastAll(probe + Vector3.up * 1.0f, Vector3.down, 1.6f,
+                        ~0, QueryTriggerInteraction.Ignore))
+                    {
+                        if (hit.collider.transform.IsChildOf(sidewalks) &&
+                            Mathf.Abs(hit.point.y - (probe.y + .13f)) < .15f)
+                        {
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found)
+                        throw new InvalidOperationException($"Missing or misplaced airport PublicSidewalk at station {s:F1}, side {side}.");
+                    checks++;
+                }
+            }
+            report.AppendLine($"PASS · {checks} PublicSidewalk probes outside the 8-lane airport access road (0 guardrails).");
+        }
+
         private static void ValidateIsland(Transform airport, Terrain terrain, Route access, StringBuilder report)
         {
             Physics.SyncTransforms();
@@ -323,6 +384,11 @@ namespace TeslaRoadster.EditorTools
             {
                 Pavement(AirportX + 426f, AirportZ + side * 72);
                 Pavement(AirportX + 523f, AirportZ + side * 54);
+                foreach (float z in new[] { 32f, 75f })
+                foreach (float x in new[] { 405f, 413f, 417f })
+                    Pavement(AirportX + x, AirportZ + side * z, .12f);
+                foreach (float x in new[] { 435f, 501f, 566f })
+                    Pavement(AirportX + x, AirportZ + side * 10f, .12f);
                 foreach (float x in new[] { -120f, -40f, 70f, 520f, 620f })
                 foreach (float z in new[] { 450f, 900f, 1175f })
                 {
@@ -332,32 +398,43 @@ namespace TeslaRoadster.EditorTools
                     platform++;
                 }
             }
+            for (float x = 570f; x <= 610f; x += .5f)
+            foreach (float z in new[] { -5f, -2.5f, 0f, 2.5f, 5f })
+            {
+                var lane = new Vector3(AirportX + x, AirportLevel + .85f, AirportZ + z);
+                if (Physics.CheckBox(lane, new Vector3(.28f, .70f, .25f), Quaternion.identity,
+                        ~0, QueryTriggerInteraction.Ignore))
+                    throw new InvalidOperationException($"The airport entrance sign or its base blocks a lane at {lane}.");
+            }
             for (float s = 0f; s <= access.Distance; s += 5f)
             {
                 Vector3 center = access.At(s, out Vector3 right);
                 Vector3 forward = Vector3.Cross(right, Vector3.up);
-                if (Physics.CheckBox(center + Vector3.up * .82f, new Vector3(2.7f, .43f, .9f),
-                    Quaternion.LookRotation(forward), ~0, QueryTriggerInteraction.Ignore))
-                    throw new InvalidOperationException($"An obstacle blocks the access road at station {s:F1}.");
-                foreach (int lane in new[] { -1, 1 })
+                foreach (int side in new[] { -1, 1 })
+                for (int laneIdx = 0; laneIdx < BoulevardLanesPerDirection; laneIdx++)
                 {
-                    Vector3 p = center + right * (lane * 1.45f);
+                    Vector3 p = center + right * (side * BoulevardLaneCenter(laneIdx));
+                    if (Physics.CheckBox(p + Vector3.up * .82f, new Vector3(1.10f, .43f, .9f),
+                        Quaternion.LookRotation(forward), ~0, QueryTriggerInteraction.Ignore))
+                        throw new InvalidOperationException($"An obstacle blocks access lane {side * (laneIdx + 1)} at station {s:F1}.");
                     if (!Physics.Raycast(p + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 2.3f, ~0, QueryTriggerInteraction.Ignore) ||
                         !(hit.collider is MeshCollider) || Mathf.Abs(hit.point.y - p.y) > .20f)
-                        throw new InvalidOperationException($"No usable asphalt at access road station {s:F1}, lane {lane}: {hit.collider}.");
+                        throw new InvalidOperationException($"No usable asphalt at access road station {s:F1}, lane {side * (laneIdx + 1)}: {hit.collider}.");
                     road++;
                 }
             }
             report.AppendLine($"PASS · {pavement} runway, taxiway and landside collision probes.");
-            report.AppendLine($"PASS · {road} wheel-height probes along both access road lanes, through the coastal junction.");
+            report.AppendLine($"PASS · {road} wheel-height probes along all 8 access road lanes, through the coastal junction and PublicAccess transition.");
             report.AppendLine($"PASS · {platform} grade probes around the site.");
+            report.AppendLine("PASS · All four shuttle shelters have solid sidewalks and both lanes are clear by the sign.");
             report.AppendLine("PASS · Airport prefab, parked aircraft and public road connected to AuroraIsland.");
 
-            void Pavement(float x, float z)
+            void Pavement(float x, float z, float lift = 0f)
             {
-                Vector3 p = new Vector3(x, AirportLevel + 1f, z);
+                float level = AirportLevel + lift;
+                Vector3 p = new Vector3(x, level + 1f, z);
                 if (!Physics.Raycast(p, Vector3.down, out RaycastHit hit, 1.18f, ~0, QueryTriggerInteraction.Ignore) ||
-                    !(hit.collider is MeshCollider) || !hit.collider.transform.IsChildOf(airport) || Mathf.Abs(hit.point.y - AirportLevel) > .08f)
+                    !(hit.collider is MeshCollider) || !hit.collider.transform.IsChildOf(airport) || Mathf.Abs(hit.point.y - level) > .08f)
                     throw new InvalidOperationException("Airport pavement is obstructed or unsupported at " + p);
                 pavement++;
             }
@@ -410,7 +487,7 @@ namespace TeslaRoadster.EditorTools
                 image.ReadPixels(new Rect(0f, 0f, image.width, image.height), 0, 0);
                 image.Apply();
                 File.WriteAllBytes(Path.Combine(output, name), image.EncodeToPNG());
-                if (checkRoad && SurfaceBrightness(640f, 9.5f) - SurfaceBrightness(640f, 3f) < .12f)
+                if (checkRoad && SurfaceBrightness(640f, HalfWidth(Surface.District) + SidewalkWidth + 2.5f) - SurfaceBrightness(640f, 3.125f) < .12f)
                     throw new InvalidOperationException("The photographed airport access surface does not contrast with its grass verge.");
             }
 

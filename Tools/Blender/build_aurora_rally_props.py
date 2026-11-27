@@ -15,7 +15,6 @@ Coordinate contract (matching FBX export axis_forward="-Z", axis_up="Y"):
 import argparse
 import json
 import math
-import os
 from pathlib import Path
 import sys
 
@@ -27,8 +26,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(TOOLS))
 
 from aurora_geometry import MeshBuffer, build_palette, material
-from aurora_landmarks import add_text_fit, load_vietnamese_font, sign_board
-from build_aurora_kit import camera, export_asset, fbx_directory, light, place, register_collection, setup_render
+from aurora_landmarks import add_text_fit, load_vietnamese_font
+from build_aurora_kit import camera, export_asset, fbx_directory, light, place, setup_render
 
 
 def build_rally_palette():
