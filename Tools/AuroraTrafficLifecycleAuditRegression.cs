@@ -47,7 +47,9 @@ namespace TeslaRoadster.EditorTools
             Run("Measured shipped walker bodies fit the tested passing width", TestShippedWalkerWidths);
             Run("Cached highway alignment uses road mesh only and preserves stations", TestHighwayGroundAlignment);
             Run("Serialized northern traffic follows the repaired shipped asphalt", TestShippedHighwayGround);
+            Run("Red-light queues, parallel green lanes and a blocked junction exit", TestSignalQueue);
             Run("Dynamic multi-lane overtaking around a blocked lane", TestMultiLaneOvertaking);
+            Run("Progressive braking, body heading and front-wheel steering on bends", TestTurn);
             RunWalkingChecks();
             Results.Insert(0, failures == 0 ? "Outcome: PASS" : "Outcome: FAILED");
             foreach (string result in Results) Debug.Log(result);
@@ -251,7 +253,7 @@ namespace TeslaRoadster.EditorTools
                 object visuals = Activator.CreateInstance(RuntimeType("AuroraTravellerVisuals"), Members, null,
                     new object[] { root.transform, root.transform, false }, null);
                 Object.DestroyImmediate(wheel);
-                Call(visuals, "Step", 1f, 1f, .02f);
+                Call(visuals, "Step", 1f, 1f, .02f, 0f);
             }
             finally { Object.DestroyImmediate(root); }
         }
@@ -915,6 +917,94 @@ namespace TeslaRoadster.EditorTools
             throw new InvalidOperationException("The arrival-phase point must lie on the actual school/library approach: " + lane.label + "/" + x);
         }
 
+        private static void TestSignalQueue()
+        {
+            var root = new GameObject("Traffic audit intersection");
+            GameObject model = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            GameObject barrier = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            float oldDt = Time.fixedDeltaTime;
+            try
+            {
+                const float y = 30000f;
+                const float dt = .02f;
+                Time.fixedDeltaTime = dt;
+                model.transform.localScale = new Vector3(1.8f, 1.4f, 4.4f);
+                barrier.transform.position = new Vector3(0f, y + 1f, 95f);
+                barrier.transform.localScale = new Vector3(2f, 2f, 2f);
+                Physics.SyncTransforms();
+
+                AuroraStreetTraffic.Lane Path(string label, bool greenFirst, params Vector3[] points)
+                {
+                    var lane = new AuroraStreetTraffic.Lane
+                    {
+                        label = label, speed = 13f, points = points,
+                        gates = new[] { new AuroraStreetTraffic.Gate
+                        {
+                            entryPoint = 1, exitPoint = 2, junction = 1, signalOffset = 0, eastWest = greenFirst
+                        } }
+                    };
+                    lane.Measure();
+                    return lane;
+                }
+
+                AuroraStreetTraffic.Lane Straight(float x, string label) => Path(label, true,
+                    new Vector3(x, y, 0), new Vector3(x, y, 80), new Vector3(x, y, 98),
+                    new Vector3(x, y, 160), new Vector3(x + 150, y, 160), new Vector3(x + 150, y, 0));
+
+                var queued = Straight(0f, "Queue");
+                var shared = Straight(0f, "Alternate route using the same lane");
+                var parallel = Straight(3.35f, "Parallel lane");
+                var crossing = Path("Crossing street", false,
+                    new Vector3(-75, y, 88), new Vector3(-7, y, 88), new Vector3(10, y, 88),
+                    new Vector3(80, y, 88), new Vector3(80, y, 210), new Vector3(-75, y, 210));
+                var traffic = root.AddComponent<AuroraStreetTraffic>();
+                traffic.Configure(new[] { queued, shared, parallel, crossing }, null, null);
+                Call(traffic, "BuildGateConflictGraph");
+                for (int i = 0; i < 3; i++) Call(traffic, "Spawn", i == 1 ? shared : queued, model, 77d - i * 7.2d, i);
+                Call(traffic, "Spawn", parallel, model, 77d, 0);
+                Call(traffic, "Spawn", crossing, model, 65d, 0);
+                var actors = (IList)Read(traffic, "actors");
+                var crossings = new float[5];
+                float minimumBumperGap = float.PositiveInfinity;
+                for (int frame = 0; frame < 1850; frame++)
+                {
+                    float time = 37f + frame * dt;
+                    if (frame == 225)
+                    {
+                        barrier.SetActive(false);
+                        Physics.SyncTransforms();
+                    }
+                    if (frame % 10 == 0)
+                        foreach (object actor in actors) Write(actor, "nextObstacleCheck", -1f);
+                    Call(traffic, "SimulateTraffic", dt, time);
+                    for (int i = 0; i < actors.Count; i++)
+                    {
+                        double station = (double)Read(actors[i], "distance");
+                        float halfLength = (float)Read(actors[i], "halfLength");
+                        float line = i == 4 ? 68f : 80f;
+                        if (crossings[i] == 0f && station + halfLength >= line) crossings[i] = time;
+                        if (i >= 1 && i < 3)
+                            minimumBumperGap = Mathf.Min(minimumBumperGap, (float)((double)Read(actors[i - 1], "distance") - station) -
+                                (float)Read(actors[i - 1], "halfLength") - halfLength);
+                    }
+                }
+                Results.Add("DETAIL: Queue crossing times=" + string.Join(", ", crossings) + $" s, minimum bumper gap={minimumBumperGap:F2} m.");
+                Require(crossings[3] >= 40f && crossings[3] < 41.5f, "The open parallel lane must start promptly on green.");
+                Require(crossings[0] >= 41.5f && crossings[0] < 45f, "A clear signal must wait for the blocked exit to reopen.");
+                Require(crossings[1] - crossings[0] > .5f && crossings[2] - crossings[1] > .5f && crossings[2] < 52f,
+                    "Three queued cars must leave progressively and clear the same green.");
+                Require(minimumBumperGap > 1.8f, "The queue must retain bumper clearance through braking and departure.");
+                Require(crossings[4] >= 65f && crossings[4] < 68f, "Cross traffic must wait for its own green.");
+            }
+            finally
+            {
+                Time.fixedDeltaTime = oldDt;
+                Object.DestroyImmediate(barrier);
+                Object.DestroyImmediate(model);
+                Object.DestroyImmediate(root);
+            }
+        }
+
         private static void TestMultiLaneOvertaking()
         {
             var root = new GameObject("Traffic audit multi-lane overtaking");
@@ -965,10 +1055,20 @@ namespace TeslaRoadster.EditorTools
                 Write(overtaker, "cruise", 14f);
                 Write(overtaker, "nextObstacleCheck", -1f);
 
+                bool usedPassingLane = false;
+                bool clearedBarrier = false;
                 for (int frame = 0; frame < 350; frame++)
                 {
                     if (frame % 10 == 0) Write(overtaker, "nextObstacleCheck", -1f);
                     Call(traffic, "FixedUpdate");
+                    usedPassingLane |= (AuroraStreetTraffic.Lane)Read(overtaker, "lane") == lane1;
+                    Vector3 position = (Vector3)Read(overtaker, "position");
+                    if (position.z > 58f && position.z < 66f)
+                    {
+                        Require(Mathf.Abs(position.x - barrier.transform.position.x) > 1.5f,
+                            "The swept manoeuvre must clear the barrier across its length.");
+                        clearedBarrier = true;
+                    }
                 }
 
                 var finalLane = (AuroraStreetTraffic.Lane)Read(overtaker, "lane");
@@ -978,14 +1078,67 @@ namespace TeslaRoadster.EditorTools
                 Results.Add(string.Format(CultureInfo.InvariantCulture,
                     "DETAIL: Multi-lane overtaking: finalLane={0}, distance={1:F2} m, laneChange={2:F2}/{3:F2} s.",
                     finalLane.label, finalDist, elapsed, duration));
-                Require(finalLane == lane1, "Blocked vehicle must dynamically change from inner lane to clear adjacent lane.");
+                Require(usedPassingLane && clearedBarrier, "Blocked vehicle must use the clear adjacent lane to go around the barrier.");
                 Require(finalDist > 75d, "Overtaking vehicle must clear the blocked 62m zone cleanly (distance=" + finalDist.ToString("F2", CultureInfo.InvariantCulture) + ").");
+                Require(finalLane == lane0, "The vehicle must return to its original lane once clear of the barrier.");
                 Require(duration > 0f && elapsed >= duration - .01f, "Smooth S-curve lane-change transition must complete.");
             }
             finally
             {
                 Time.fixedDeltaTime = oldDt;
                 Object.DestroyImmediate(barrier);
+                Object.DestroyImmediate(model);
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        private static void TestTurn()
+        {
+            var root = new GameObject("Traffic audit turn");
+            GameObject model = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var front = new GameObject("Wheel_Audit_FL");
+            front.transform.SetParent(model.transform);
+            front.transform.localPosition = new Vector3(-.8f, .4f, 1.4f);
+            try
+            {
+                const float y = 30000f;
+                var points = new List<Vector3> { new Vector3(0f, y, 0f) };
+                for (int i = 0; i <= 12; i++)
+                {
+                    float angle = i * Mathf.PI / 24f;
+                    points.Add(new Vector3(9f - 9f * Mathf.Cos(angle), y, 78f + 9f * Mathf.Sin(angle)));
+                }
+                points.Add(new Vector3(150f, y, 87f));
+                points.Add(new Vector3(150f, y, 0f));
+                var lane = new AuroraStreetTraffic.Lane { label = "Bend", speed = 19f, points = points.ToArray() };
+                lane.Measure();
+                var traffic = root.AddComponent<AuroraStreetTraffic>();
+                traffic.Configure(new[] { lane }, null, null);
+                Call(traffic, "BuildGateConflictGraph");
+                Call(traffic, "Spawn", lane, model, 45d, 0);
+                object actor = ((IList)Read(traffic, "actors"))[0];
+                Write(actor, "halfLength", 2.2f);
+                Write(actor, "nextObstacleCheck", float.PositiveInfinity);
+                Write(actor, "speed", 19f);
+                object visuals = Read(actor, "visuals");
+                float largestHeadingStep = 0f, largestSteer = 0f, bendSpeed = float.PositiveInfinity;
+                for (int i = 0; i < 380; i++)
+                {
+                    Vector3 before = (Vector3)Read(actor, "forward");
+                    Call(traffic, "SimulateTraffic", .02f, i * .02f);
+                    largestHeadingStep = Mathf.Max(largestHeadingStep, Vector3.Angle(before, (Vector3)Read(actor, "forward")));
+                    largestSteer = Mathf.Max(largestSteer, (float)Read(visuals, "wheelSteering"));
+                    double station = (double)Read(actor, "distance");
+                    if (station >= 81d && station < 89d) bendSpeed = Mathf.Min(bendSpeed, (float)Read(actor, "speed"));
+                    if (station >= 110d) break;
+                }
+                Results.Add($"DETAIL: Turn speed={bendSpeed:F2} m/s, largest heading step={largestHeadingStep:F2}°, front steer={largestSteer:F2}°.");
+                Require((double)Read(actor, "distance") >= 110d && bendSpeed < 11f, "The vehicle must slow for the bend and recover on the exit.");
+                Require(largestHeadingStep < 4f && largestSteer > 6f && largestSteer <= 34f,
+                    "Body yaw must remain smooth while the front wheels steer into the bend.");
+            }
+            finally
+            {
                 Object.DestroyImmediate(model);
                 Object.DestroyImmediate(root);
             }

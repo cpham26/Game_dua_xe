@@ -29,19 +29,20 @@ namespace TeslaRoadster.EditorTools
         private const float GrandstandFenceEastX = 825f;
 
         private const float DirtShoulderInnerWidth = 1.65f;
-        private const float DirtShoulderOuterWidth = 3.20f;
+        private const float DirtShoulderOuterWidth = 3.65f;
         private const float DirtShoulderTuck = 0.08f;
         private const float DirtShoulderInnerLift = -0.006f;
-        private const float DirtShoulderMidLift = -0.15f;
-        private const float DirtShoulderOuterLift = -0.38f;
+        private const float DirtShoulderMidLift = -0.065f;
+        private const float DirtShoulderOuterLift = -0.18f;
         private const float DirtShoulderSkirtWidth = 1.60f;
-        private const float DirtShoulderSkirtBottom = -1.15f;
+        private const float DirtShoulderSkirtBottom = -0.40f;
 
         internal sealed class Geometry
         {
             private readonly List<Vector3> vertices = new List<Vector3>();
             private readonly List<Vector2> uv = new List<Vector2>();
             private readonly List<int> triangles = new List<int>();
+            internal bool IsEmpty => triangles.Count == 0;
 
             internal void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
             {
@@ -287,12 +288,17 @@ namespace TeslaRoadster.EditorTools
                     float v = station * invTile;
                     float leftEdge = left;
                     float rightEdge = right;
+                    float half = route.Kind == Surface.Dirt ? DirtHalfAt(route, station) : route.Half;
                     if (varyVergeWidth)
                     {
                         float width = Mathf.Lerp(.76f, 1.22f, Mathf.PerlinNoise(station / 28f, 37f + side * 2f));
-                        float roadEdge = side * route.Half;
-                        leftEdge = roadEdge + (left - roadEdge) * width;
-                        rightEdge = roadEdge + (right - roadEdge) * width;
+                        leftEdge = side * half + (left - side * route.Half) * width;
+                        rightEdge = side * half + (right - side * route.Half) * width;
+                    }
+                    else if (route.Kind == Surface.Dirt)
+                    {
+                        leftEdge += Mathf.Sign(left) * (half - route.Half);
+                        rightEdge += Mathf.Sign(right) * (half - route.Half);
                     }
                     vertices.Add(p + r * leftEdge + Vector3.up * leftLift);
                     uv.Add(new Vector2(uLeft, v));
@@ -421,16 +427,7 @@ namespace TeslaRoadster.EditorTools
             internal GameObject Save(string name, string assetPath, Transform parent, Material material, bool collider)
             {
                 if (triangles.Count == 0) return null;
-                var mesh = new Mesh { name = name, indexFormat = vertices.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-                mesh.SetVertices(vertices);
-                mesh.SetTriangles(triangles, 0);
-                if (material != null)
-                {
-                    mesh.SetUVs(0, uv);
-                    mesh.RecalculateNormals();
-                    mesh.RecalculateTangents();
-                }
-                mesh.RecalculateBounds();
+                var mesh = CreateMesh(name, material != null);
                 AssetDatabase.CreateAsset(mesh, assetPath);
                 var item = new GameObject(name);
                 item.transform.SetParent(parent, false);
@@ -439,6 +436,21 @@ namespace TeslaRoadster.EditorTools
                 if (material != null) item.AddComponent<MeshRenderer>().sharedMaterial = material;
                 if (collider) item.AddComponent<MeshCollider>().sharedMesh = mesh;
                 return item;
+            }
+
+            internal Mesh CreateMesh(string name, bool shaded)
+            {
+                var mesh = new Mesh { name = name, indexFormat = vertices.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+                mesh.SetVertices(vertices);
+                mesh.SetTriangles(triangles, 0);
+                if (shaded)
+                {
+                    mesh.SetUVs(0, uv);
+                    mesh.RecalculateNormals();
+                    mesh.RecalculateTangents();
+                }
+                mesh.RecalculateBounds();
+                return mesh;
             }
         }
 
@@ -540,6 +552,8 @@ namespace TeslaRoadster.EditorTools
             internal readonly Geometry Red = new Geometry();
             internal readonly Geometry Dark = new Geometry();
             internal readonly Geometry Gravel = new Geometry();
+            internal readonly Geometry DirtVerge = new Geometry();
+            internal readonly Geometry DirtBoundary = new Geometry();
             internal readonly Geometry CircuitRunoff = new Geometry();
             internal readonly Geometry CircuitWall = new Geometry();
             internal readonly Geometry CircuitWallAccent = new Geometry();
@@ -586,7 +600,7 @@ namespace TeslaRoadster.EditorTools
 
                 if (route.Kind == Surface.Dirt)
                 {
-                    // Directional road-space UVs (u across 10.4m width, v continuous along station distance)
+                    // Match the existing junction mouths, then grow the width into the race section.
                     // Keeps "Mặt đèo đất nện" collider 100% continuous and smooth for WheelCollider dirt detection.
                     // Start/end outside trunk's 15.35m carriageway so dirt never paints over or protrudes above trunk asphalt.
                     float dirtStart = Mathf.Min(15.5f, route.Distance * .25f);
@@ -1752,19 +1766,44 @@ namespace TeslaRoadster.EditorTools
                 float outer = dirt.Half + DirtShoulderOuterWidth;
                 float skirt = outer + DirtShoulderSkirtWidth;
 
-                Gravel.RoadStrip(dirt, shoulderStart, shoulderEnd, -skirt, -outer,
+                DirtVerge.RoadStrip(dirt, shoulderStart, shoulderEnd, -skirt, -outer,
                     DirtShoulderSkirtBottom, DirtShoulderOuterLift, 3.5f, 0.00f, 0.45f, 8.5f, varyVergeWidth: true);
-                Gravel.RoadStrip(dirt, shoulderStart, shoulderEnd, -outer, -mid,
+                DirtVerge.RoadStrip(dirt, shoulderStart, shoulderEnd, -outer, -mid,
                     DirtShoulderOuterLift, DirtShoulderMidLift, 3.5f, 0.45f, 0.90f, 8.5f, varyVergeWidth: true);
-                Gravel.RoadStrip(dirt, shoulderStart, shoulderEnd, -mid, -inner,
+                DirtVerge.RoadStrip(dirt, shoulderStart, shoulderEnd, -mid, -inner,
                     DirtShoulderMidLift, DirtShoulderInnerLift, 3.5f, 0.90f, 1.35f, 8.5f, varyVergeWidth: true);
 
-                Gravel.RoadStrip(dirt, shoulderStart, shoulderEnd, inner, mid,
+                DirtVerge.RoadStrip(dirt, shoulderStart, shoulderEnd, inner, mid,
                     DirtShoulderInnerLift, DirtShoulderMidLift, 3.5f, 0.00f, 0.45f, 8.5f, varyVergeWidth: true);
-                Gravel.RoadStrip(dirt, shoulderStart, shoulderEnd, mid, outer,
+                DirtVerge.RoadStrip(dirt, shoulderStart, shoulderEnd, mid, outer,
                     DirtShoulderMidLift, DirtShoulderOuterLift, 3.5f, 0.45f, 0.90f, 8.5f, varyVergeWidth: true);
-                Gravel.RoadStrip(dirt, shoulderStart, shoulderEnd, outer, skirt,
+                DirtVerge.RoadStrip(dirt, shoulderStart, shoulderEnd, outer, skirt,
                     DirtShoulderOuterLift, DirtShoulderSkirtBottom, 3.5f, 0.90f, 1.35f, 8.5f, varyVergeWidth: true);
+
+                float turnout = dirt.FindExactStation(Point(552f, 4862f));
+                Fence(-1f, 100f, dirt.Distance - 92f);
+                Fence(1f, 100f, turnout - 43f);
+                Fence(1f, turnout + 47f, dirt.Distance - 92f);
+
+                void Fence(float side, float from, float to)
+                {
+                    const float baySize = 4.2f;
+                    int count = Mathf.CeilToInt((to - from) / baySize);
+                    Vector3 previous = Vector3.zero;
+                    for (int i = 0; i <= count; i++)
+                    {
+                        float station = Mathf.Lerp(from, to, (float)i / count);
+                        Vector3 p = dirt.At(station, out Vector3 right);
+                        p += right * (side * (DirtHalfAt(dirt, station) + 3.25f));
+                        DirtBoundary.Box(p.x - .115f, p.x + .115f, p.y - .53f, p.y + 1.22f, p.z - .115f, p.z + .115f);
+                        if (i > 0)
+                        {
+                            DirtBoundary.RailSegment(previous + Vector3.up * .40f, p + Vector3.up * .40f, .09f, .22f);
+                            DirtBoundary.RailSegment(previous + Vector3.up * .93f, p + Vector3.up * .93f, .09f, .19f);
+                        }
+                        previous = p;
+                    }
+                }
             }
 
             private void BuildCircuitInfrastructure(Route track)

@@ -17,12 +17,15 @@ namespace TeslaRoadster.UI
         CarSelect
     }
 
+    internal enum AuroraRaceDifficulty { Easy, Normal, Hard }
+
     /// <summary>
     /// Controls the Aurora Island lobby, race selection, course containment and race HUD.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class AuroraGameModeController : MonoBehaviour
     {
+        public const float DirtRaceHalfWidth = 8.2f;
         private const string BestCircuitLapPrefKey = "Aurora.BestCircuitLapSeconds";
         private const string BestDirtStagePrefKey = "Aurora.BestDirtStageSeconds";
         private const string BestStreetLapPrefKey = "Aurora.BestStreetLapSeconds";
@@ -31,8 +34,6 @@ namespace TeslaRoadster.UI
         private const float CircuitAccessBarrierZ = -4355.5f;
         private const float CircuitAccessBarrierWidth = 35.5f;
         private const float BarrierHeight = 2.8f;
-        private const float WarningDuration = 3.2f;
-        private const float CelebrationDuration = 4.2f;
 
         // Exact 30 closed Catmull-Rom waypoints from AuroraIslandPlan.cs:358-363
         private static readonly Vector2[] CircuitControlPoints =
@@ -182,6 +183,8 @@ namespace TeslaRoadster.UI
         private AuroraPlayMode returnMode = AuroraPlayMode.Lobby;
         private bool isCustomizerOpen;
         private bool showRaceResults;
+        private AuroraRaceDifficulty selectedDifficulty = AuroraRaceDifficulty.Normal;
+        private AuroraRaceDifficulty activeDifficulty = AuroraRaceDifficulty.Normal;
         private Vector2 raceResultsScroll;
 
         // Splines & physical containment barriers
@@ -204,11 +207,8 @@ namespace TeslaRoadster.UI
         private float bestStreetLapSeconds;
 
         internal AuroraRaceSession ActiveRace => race;
+        internal bool IsRaceResultsOpen => showRaceResults;
 
-        private string warningText = string.Empty;
-        private float warningTimer;
-        private string celebrationText = string.Empty;
-        private float celebrationTimer;
         private Vector2 lobbyScroll;
         private Vector2 modeSelectScroll;
         private Vector2 driverSelectScroll;
@@ -230,7 +230,6 @@ namespace TeslaRoadster.UI
         private GUIStyle telemetryValueStyle;
 
         public AuroraPlayMode Mode => mode;
-        public string BoundaryWarningText => warningTimer > 0f ? warningText : string.Empty;
 
         public string ActiveModeDisplayName
         {
@@ -349,7 +348,6 @@ namespace TeslaRoadster.UI
             isCustomizerOpen = false;
             mode = AuroraPlayMode.Lobby;
             returnMode = AuroraPlayMode.Lobby;
-            ClearMessages();
 
             if (driver != null)
             {
@@ -369,7 +367,6 @@ namespace TeslaRoadster.UI
             isCustomizerOpen = false;
             mode = AuroraPlayMode.Lobby;
             returnMode = AuroraPlayMode.Lobby;
-            ClearMessages();
 
             if (driver != null)
             {
@@ -491,7 +488,9 @@ namespace TeslaRoadster.UI
             driverPreview = null;
         }
 
-        public void StartMode(AuroraPlayMode targetMode)
+        public void StartMode(AuroraPlayMode targetMode) => StartModeWithDifficulty(targetMode, selectedDifficulty);
+
+        private void StartModeWithDifficulty(AuroraPlayMode targetMode, AuroraRaceDifficulty difficulty)
         {
             if (targetMode == AuroraPlayMode.Lobby)
             {
@@ -510,7 +509,6 @@ namespace TeslaRoadster.UI
             EnsureCircuitBarrierBuilt();
             isCustomizerOpen = false;
             hud?.CloseShowcasePreviews(resetAeroAutomatic: true);
-            ClearMessages();
 
             CloseDriverPreview();
             CloseCarPreview();
@@ -518,6 +516,7 @@ namespace TeslaRoadster.UI
             EndRace();
             mode = targetMode;
             returnMode = targetMode;
+            activeDifficulty = difficulty;
 
             SetCircuitBarrierActive(mode == AuroraPlayMode.RaceCircuit);
             StartDrivingMode();
@@ -526,7 +525,7 @@ namespace TeslaRoadster.UI
         public void RestartActiveMode()
         {
             if (IsInLobbyOrMenu) return;
-            StartMode(mode);
+            StartModeWithDifficulty(mode, activeDifficulty);
         }
 
         private void StartDrivingMode()
@@ -544,18 +543,20 @@ namespace TeslaRoadster.UI
                 if (streetTraffic != null) streetTraffic.SetRaceClosed(true);
             }
             driver.SpawnAt(spawn, parkForShowcase: false);
+            // A busy spawn slot can leave the pose unchanged. Entering a race still releases showroom physics.
+            if (driver.IsShowcaseParked) driver.SetShowcaseParked(false);
             switch (mode)
             {
                 case AuroraPlayMode.RaceCircuit:
                     race = new AuroraRaceSession(circuitSpline, driver, mode,
-                        circuitStartStation, circuitSpline.TotalLength, null);
+                        circuitStartStation, circuitSpline.TotalLength, null, activeDifficulty);
                     break;
                 case AuroraPlayMode.RaceDirtPass:
                     race = new AuroraRaceSession(dirtSpline, driver, mode,
-                        dirtStartStation, dirtFinishStation - dirtStartStation, dirtRoadCollider);
+                        dirtStartStation, dirtFinishStation - dirtStartStation, dirtRoadCollider, activeDifficulty);
                     break;
                 case AuroraPlayMode.RaceStreet:
-                    race = new AuroraRaceSession(streetSpline, driver, mode, 0f, streetSpline.TotalLength, null);
+                    race = new AuroraRaceSession(streetSpline, driver, mode, 0f, streetSpline.TotalLength, null, activeDifficulty);
                     break;
             }
         }
@@ -573,11 +574,7 @@ namespace TeslaRoadster.UI
         {
             if (IsInLobbyOrMenu) return true;
             if (race == null) return false;
-            if (race.Countdown <= 0f)
-            {
-                race.RecoverPlayer(keepLane: !automatic);
-                ShowBoundaryWarning(automatic ? "Đã đưa xe về đoạn đường đua gần nhất" : "Đã dựng lại xe trên đường đua");
-            }
+            if (race.Countdown <= 0f && !race.Finished) race.RecoverPlayer();
             return true;
         }
 
@@ -587,10 +584,6 @@ namespace TeslaRoadster.UI
 
             driverPreview?.Render();
             carPreview?.Render();
-            if (AuroraSettingsOverlay.IsOpen) return;
-            float unscaledDt = Mathf.Clamp(Time.unscaledDeltaTime, 0f, 0.1f);
-            if (warningTimer > 0f) warningTimer = Mathf.Max(0f, warningTimer - unscaledDt);
-            if (celebrationTimer > 0f) celebrationTimer = Mathf.Max(0f, celebrationTimer - unscaledDt);
         }
 
         private void FixedUpdate()
@@ -598,8 +591,7 @@ namespace TeslaRoadster.UI
             if (race == null || driver == null || driver.IsShowcaseParked || AuroraSettingsOverlay.IsOpen) return;
 
             bool wasFinished = race.Finished;
-            if (race.Step(Time.fixedDeltaTime))
-                ShowBoundaryWarning("Đã đưa xe về đoạn đường đua gần nhất");
+            race.Step(Time.fixedDeltaTime);
             if (!wasFinished && race.Finished) SaveRaceResult();
         }
 
@@ -860,7 +852,8 @@ namespace TeslaRoadster.UI
 
         private void SaveRaceResult()
         {
-            SetRaceResultsVisible(true);
+            showRaceResults = true;
+            driver.SetRaceStartHold(true);
             raceResultsScroll = Vector2.zero;
             string key;
             float previous;
@@ -887,15 +880,6 @@ namespace TeslaRoadster.UI
                 PlayerPrefs.Save();
                 LoadBestTimes();
             }
-            ShowCelebration($"VỀ ĐÍCH · HẠNG {race.Position}/{race.FieldSize} · {FormatRaceTime(race.Time)}" +
-                (record ? " · KỶ LỤC MỚI!" : string.Empty));
-        }
-
-        private void SetRaceResultsVisible(bool visible)
-        {
-            showRaceResults = visible;
-            if (race != null && race.Finished && driver != null)
-                driver.SetRaceStartHold(visible);
         }
 
         private void LoadBestTimes()
@@ -905,25 +889,6 @@ namespace TeslaRoadster.UI
             bestStreetLapSeconds = Mathf.Max(0f, PlayerPrefs.GetFloat(BestStreetLapPrefKey, 0f));
         }
 
-        private void ShowBoundaryWarning(string message)
-        {
-            warningText = message;
-            warningTimer = WarningDuration;
-        }
-
-        private void ShowCelebration(string message)
-        {
-            celebrationText = message;
-            celebrationTimer = CelebrationDuration;
-        }
-
-        private void ClearMessages()
-        {
-            warningText = string.Empty;
-            warningTimer = 0f;
-            celebrationText = string.Empty;
-            celebrationTimer = 0f;
-        }
 
         // ---- Liquid Glass Lobby, Mode Picker & Race Telemetry UI ----
 
@@ -1338,6 +1303,22 @@ namespace TeslaRoadster.UI
             AuroraLiquidGlass.DrawGlassDivider(new Rect(innerX, y, innerW, 2f));
             y += 14f;
 
+            float difficultyLabelW = Mathf.Min(158f, innerW * .39f);
+            float difficultyW = Mathf.Min(105f, (innerW - difficultyLabelW - 12f) / 3f);
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(innerX, y, difficultyLabelW, 30f),
+                "Độ khó đối thủ", AuroraLiquidGlass.LabelStyle);
+            DrawDifficulty(0, AuroraRaceDifficulty.Easy, "Dễ");
+            DrawDifficulty(1, AuroraRaceDifficulty.Normal, "Vừa");
+            DrawDifficulty(2, AuroraRaceDifficulty.Hard, "Khó");
+            y += 38f;
+
+            void DrawDifficulty(int index, AuroraRaceDifficulty choice, string title)
+            {
+                bool active = selectedDifficulty == choice;
+                var button = new Rect(innerX + difficultyLabelW + index * (difficultyW + 6f), y, difficultyW, 30f);
+                if (AuroraLiquidGlass.GlassButton(button, title, active: active, primary: active)) selectedDifficulty = choice;
+            }
+
             float footerH = 44f;
             float cardsAreaH = Mathf.Max(140f, modalRect.yMax - padY - footerH - y);
 
@@ -1438,6 +1419,11 @@ namespace TeslaRoadster.UI
         public bool DrawRaceTelemetryHud(float sw, float sh, float topY)
         {
             EnsureLocalStyles();
+            if (showRaceResults && race != null && race.Finished)
+            {
+                DrawRaceResultsPanel(sw, sh, race);
+                return true;
+            }
 
             AuroraGameSettings settings = AuroraGameSettings.Instance;
             float dockTop = (settings != null && settings.ShowFps && settings.FpsCorner == 1) ? 52f : 14f;
@@ -1489,42 +1475,6 @@ namespace TeslaRoadster.UI
                     $"Hạng {race.Position}/{race.FieldSize}", telemetryValueStyle);
                 AuroraLiquidGlass.DrawGlassProgressBar(new Rect(rect.x + 14f, rect.y + 37f, innerW, 9f),
                     race.Progress, accent);
-                cursorY = rect.yMax + 8f;
-            }
-
-            if (race != null && race.Finished)
-            {
-                float toastW = Mathf.Min(availW, 450f);
-                var toast = new Rect(centerAnchorX(toastW), cursorY, toastW, 32f);
-                if (showRaceResults)
-                {
-                    AuroraLiquidGlass.DrawGlassPill(toast, active: true, accent: new Color(.24f, .88f, .58f));
-                    AuroraLiquidGlass.DrawShadowedLabel(toast, celebrationTimer > 0f
-                        ? celebrationText : "Đã về đích", centeredHeaderStyle);
-                }
-                else if (AuroraLiquidGlass.GlassButton(toast, "Xem bảng kết quả"))
-                    SetRaceResultsVisible(true);
-                cursorY = toast.yMax + 8f;
-            }
-
-            // Boundary Containment Warning Toast
-            if (warningTimer > 0f && !string.IsNullOrEmpty(warningText))
-            {
-                float pulse = 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 10f);
-                Color warnAccent = Color.Lerp(
-                    new Color(0.96f, 0.52f, 0.16f, 1f),
-                    new Color(1.00f, 0.24f, 0.24f, 1f),
-                    pulse);
-                float warnW = Mathf.Min(availW, 456f);
-                Rect warnRect = new Rect(centerAnchorX(warnW), cursorY, warnW, 34f);
-                AuroraLiquidGlass.DrawGlassPill(warnRect, active: true, accent: warnAccent);
-                AuroraLiquidGlass.DrawShadowedLabel(warnRect, warningText, centeredHeaderStyle);
-            }
-
-            if (showRaceResults && race != null && race.Finished)
-            {
-                DrawRaceResultsPanel(sw, sh, race);
-                return true;
             }
             return false;
         }
@@ -1593,12 +1543,10 @@ namespace TeslaRoadster.UI
             }
 
             const float buttonGap = 7f;
-            float buttonW = (w - buttonGap * 2f) / 3f;
-            if (AuroraLiquidGlass.GlassButton(new Rect(x, footerY, buttonW, buttonH), "Tiếp tục", primary: true))
-                SetRaceResultsVisible(false);
-            if (AuroraLiquidGlass.GlassButton(new Rect(x + buttonW + buttonGap, footerY, buttonW, buttonH), "Đua lại"))
+            float buttonW = (w - buttonGap) / 2f;
+            if (AuroraLiquidGlass.GlassButton(new Rect(x, footerY, buttonW, buttonH), "Đua lại", primary: true))
                 RestartActiveMode();
-            if (AuroraLiquidGlass.GlassButton(new Rect(x + (buttonW + buttonGap) * 2f, footerY, buttonW, buttonH), "Về sảnh"))
+            if (AuroraLiquidGlass.GlassButton(new Rect(x + buttonW + buttonGap, footerY, buttonW, buttonH), "Về sảnh"))
                 OpenLobby();
         }
 

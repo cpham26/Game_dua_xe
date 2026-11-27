@@ -98,11 +98,14 @@ namespace TeslaRoadster.UI
             internal int priority;
             internal int gateIndex, pendingGateUid;
             internal long ticket;
-            internal bool isBus, dwelling;
+            internal bool isBus, dwelling, readyForGate;
             internal float accelRate = 2.5f, comfortBrake = 4.5f, timeHeadway = 1.15f;
+            internal float startDelay;
             internal float laneChangeStartOffset, laneChangeElapsed, laneChangeDuration;
-            internal float laneChangeCooldownUntil;
+            internal float laneChangeLength;
+            internal float laneChangeDelay;
             internal int laneChangeSide;
+            internal Lane returnLane;
             internal readonly List<ActiveReservation> reservations = new List<ActiveReservation>(3);
         }
 
@@ -136,6 +139,7 @@ namespace TeslaRoadster.UI
         private const float CellSize = 72f;
         private const float AdjacencySampleStep = 6f;
         private const float LaneChangeDuration = 1.8f;
+        private const float VehicleStandstillGap = 2.1f;
         private readonly Dictionary<Vector2Int, List<Actor>> cells = new Dictionary<Vector2Int, List<Actor>>();
         private readonly List<Actor> neighbours = new List<Actor>();
         private readonly Dictionary<Lane, LaneAdjacency> laneAdjacencies = new Dictionary<Lane, LaneAdjacency>();
@@ -150,6 +154,7 @@ namespace TeslaRoadster.UI
         private BoxCollider playerChassis;
         private bool raceClosed;
         private bool laneAdjacencyBuilt;
+        private float signalTime;
 
         public void SetRaceClosed(bool closed)
         {
@@ -528,7 +533,7 @@ namespace TeslaRoadster.UI
                     {
                         lane = lane,
                         gate = lane.gates[i],
-                        halfWidth = lane.walking ? .28f : (lane.highway ? 1.30f : 1.42f),
+                        halfWidth = lane.walking ? .28f : 1.35f,
                     });
                 }
             }
@@ -574,10 +579,11 @@ namespace TeslaRoadster.UI
                 {
                     int ua = group[a], ub = group[b];
                     GateMeta ma = gateMetas[ua], mb = gateMetas[ub];
+                    if (SharesVehicleMovement(ma, mb)) continue;
                     float minSq = PolylineMinDistanceSqXZ(
                         ma.lane, ma.gate.entryPoint, ma.gate.exitPoint,
                         mb.lane, mb.gate.entryPoint, mb.gate.exitPoint);
-                    float limit = ma.halfWidth + mb.halfWidth + .60f;
+                    float limit = ma.halfWidth + mb.halfWidth + (ma.lane.walking || mb.lane.walking ? .60f : .40f);
                     if (minSq <= limit * limit)
                     {
                         conflictLists[ua].Add(ub);
@@ -589,6 +595,30 @@ namespace TeslaRoadster.UI
             conflictingGateUids = new int[gateMetas.Length][];
             for (int i = 0; i < gateMetas.Length; i++)
                 conflictingGateUids[i] = conflictLists[i].ToArray();
+        }
+
+        private static bool SharesVehicleMovement(GateMeta a, GateMeta b)
+        {
+            // Separate route loops can use the same physical lane through a junction.
+            if (a.lane.walking || b.lane.walking || a.gate.turning != b.gate.turning || a.gate.eastWest != b.gate.eastWest)
+                return false;
+            const float toleranceSquared = .85f * .85f;
+            if ((a.lane.points[a.gate.entryPoint] - b.lane.points[b.gate.entryPoint]).sqrMagnitude > toleranceSquared ||
+                (a.lane.points[a.gate.exitPoint] - b.lane.points[b.gate.exitPoint]).sqrMagnitude > toleranceSquared)
+                return false;
+
+            float startA = a.lane.stations[a.gate.entryPoint];
+            float startB = b.lane.stations[b.gate.entryPoint];
+            float lengthA = Mathf.Repeat(a.lane.stations[a.gate.exitPoint] - startA, a.lane.Length);
+            float lengthB = Mathf.Repeat(b.lane.stations[b.gate.exitPoint] - startB, b.lane.Length);
+            for (int i = 1; i < 4; i++)
+            {
+                Vector3 pointA = a.lane.At(startA + lengthA * (i * .25f), out Vector3 directionA);
+                Vector3 pointB = b.lane.At(startB + lengthB * (i * .25f), out Vector3 directionB);
+                if ((pointA - pointB).sqrMagnitude > toleranceSquared || Vector3.Dot(directionA, directionB) < .97f)
+                    return false;
+            }
+            return true;
         }
 
         private struct LaneSample
@@ -872,6 +902,7 @@ namespace TeslaRoadster.UI
         {
             actor.ticket = 0;
             actor.pendingGateUid = -1;
+            actor.readyForGate = false;
             actor.gateIndex = 0;
             actor.gateDistance = 0d;
             if (lane.gates == null || lane.gates.Length == 0) return;
@@ -966,11 +997,13 @@ namespace TeslaRoadster.UI
             return neighbours;
         }
 
-        private void FixedUpdate()
+        private void FixedUpdate() => SimulateTraffic(Time.fixedDeltaTime, Time.timeSinceLevelLoad);
+
+        private void SimulateTraffic(float dt, float seconds)
         {
             if (raceClosed || actors.Count == 0) return;
             EnsureLaneAdjacency();
-            float dt = Time.fixedDeltaTime;
+            signalTime = seconds;
             foreach (var actor in actors)
             {
                 for (int r = actor.reservations.Count - 1; r >= 0; r--)
@@ -987,7 +1020,7 @@ namespace TeslaRoadster.UI
             foreach (var actor in actors)
             {
                 if (actor.lane.gates == null || actor.lane.gates.Length == 0 || actor.ticket != 0) continue;
-                float requestWindow = actor.lane.walking ? 3.0f : (actor.lane.highway ? 42f : 16f);
+                float requestWindow = actor.lane.walking ? 2.2f : Mathf.Max(2f, actor.speed * .7f);
                 if (actor.gateDistance - actor.distance - actor.halfLength < requestWindow)
                 {
                     actor.pendingGateUid = actor.lane.gateUids[actor.gateIndex];
@@ -1008,8 +1041,11 @@ namespace TeslaRoadster.UI
             float trafficAheadTarget = actor.cruise;
             float leadSpeed = actor.cruise;
             float deceleration = walking ? 3f : actor.comfortBrake;
+            float previousSpeed = actor.speed;
             float gateToLine = float.PositiveInfinity;
             int turnSignal = 0;
+            int intersectionUid = -1;
+            actor.readyForGate = false;
 
             if (actor.lane.gates != null && actor.lane.gates.Length != 0)
             {
@@ -1041,23 +1077,7 @@ namespace TeslaRoadster.UI
                     if (gate.turning && toLine < 28f && !walking && gateUid >= 0 && gateUid < gateTurnSigns.Length)
                         turnSignal = gateTurnSigns[gateUid];
                     if (gate.turning && toLine < 20f) target = Mathf.Min(target, actor.lane.highway ? 8.5f : 5.4f);
-                    float reserveWindow = walking ? 2.2f : (actor.lane.highway ? 34f : 12f);
-                    if (toLine < reserveWindow && !AlreadyHoldsGate(actor, gateUid) && CanEnter(actor, gate, gateUid, toLine))
-                    {
-                        activeReservationCounts[gateUid]++;
-                        float span = Mathf.Repeat(actor.lane.stations[gate.exitPoint] - actor.lane.stations[gate.entryPoint], actor.lane.Length);
-                        actor.reservations.Add(new ActiveReservation
-                        {
-                            gateUid = gateUid,
-                            releaseDistance = actor.gateDistance + span + actor.halfLength + .45f
-                        });
-                        NextGate(actor);
-                    }
-                    else
-                    {
-                        float gateGap = Mathf.Max(0f, toLine);
-                        if (gateGap < gap) { gap = gateGap; leadSpeed = 0f; }
-                    }
+                    intersectionUid = gateUid;
                 }
             }
             if (actor.reservations.Count != 0 && !walking)
@@ -1087,14 +1107,14 @@ namespace TeslaRoadster.UI
                 if (other.lane == actor.lane)
                 {
                     float alongLane = Mathf.Repeat((float)((other.distance - actor.distance) % actor.lane.Length), actor.lane.Length);
-                    float laneSpace = Mathf.Max(0f, alongLane - actor.halfLength - other.halfLength - (walking ? .35f : 2.1f));
+                    float laneSpace = Mathf.Max(0f, alongLane - actor.halfLength - other.halfLength - (walking ? .35f : VehicleStandstillGap));
                     if (laneSpace < gap) { gap = laneSpace; leadSpeed = other.speed; }
                     if (laneSpace < trafficAheadGap)
                     {
                         trafficAheadGap = laneSpace;
-                        trafficAheadTarget = Mathf.Min(trafficAheadTarget, other.speed);
+                        trafficAheadTarget = other.speed;
                     }
-                    if (laneSpace < actor.speed * .95f) target = Mathf.Min(target, other.speed);
+                    if (walking && laneSpace < actor.speed * .95f) target = Mathf.Min(target, other.speed);
                     continue;
                 }
 
@@ -1128,14 +1148,14 @@ namespace TeslaRoadster.UI
                 float longitudinal = Vector3.Dot(offset, actor.forward);
                 float lateral = Mathf.Abs(offset.x * actor.forward.z - offset.z * actor.forward.x);
                 if (longitudinal <= 0f || lateral >= actor.halfWidth + other.halfWidth + .12f) continue;
-                float space = Mathf.Max(0f, longitudinal - actor.halfLength - other.halfLength - (walking ? .35f : 2.1f));
+                float space = Mathf.Max(0f, longitudinal - actor.halfLength - other.halfLength - (walking ? .35f : VehicleStandstillGap));
                 if (space < gap) { gap = space; leadSpeed = other.speed; }
                 if (space < trafficAheadGap)
                 {
                     trafficAheadGap = space;
-                    trafficAheadTarget = Mathf.Min(trafficAheadTarget, other.speed);
+                    trafficAheadTarget = other.speed;
                 }
-                if (space < actor.speed * .95f) target = Mathf.Min(target, other.speed);
+                if (walking && space < actor.speed * .95f) target = Mathf.Min(target, other.speed);
             }
 
             bool playerApproachingBehind = false;
@@ -1148,7 +1168,7 @@ namespace TeslaRoadster.UI
                 if (pGap < trafficAheadGap)
                 {
                     trafficAheadGap = pGap;
-                    trafficAheadTarget = Mathf.Min(trafficAheadTarget, pFwdSpeed);
+                    trafficAheadTarget = pFwdSpeed;
                 }
                 if (!walking)
                 {
@@ -1184,21 +1204,31 @@ namespace TeslaRoadster.UI
             if (obstacleGap < .05f) actor.yieldUntil = Time.time + .25f;
             if (Time.time < actor.yieldUntil) { gap = 0f; leadSpeed = 0f; }
 
-            // Multi-lane MOBIL lane-changing & overtaking outside gate reservation zones.
-            if (!walking && actor.laneChangeElapsed >= actor.laneChangeDuration &&
-                Time.time >= actor.laneChangeCooldownUntil &&
-                actor.reservations.Count == 0 && gateToLine > 24f &&
-                (!actor.isBus || (!actor.dwelling && NearestBusStopDistance(actor.lane, actor.distance) > 90f)))
+            if (intersectionUid >= 0 && !ClearToCross(actor, intersectionUid, gateToLine, gap, obstacleGap))
             {
-                bool impeded = (trafficAheadGap < 60f && trafficAheadGap < actor.speed * 1.45f + 10f) ||
-                    trafficAheadTarget < actor.cruise * .85f;
-                if ((impeded || playerApproachingBehind) &&
-                    TryEvaluateLaneChange(actor, trafficAheadGap, impeded, playerApproachingBehind, playerPassingLeft,
-                        out float newGap, out float newLeadSpeed))
+                float gateGap = Mathf.Max(0f, gateToLine);
+                if (gateGap < gap) { gap = gateGap; leadSpeed = 0f; }
+            }
+
+            // Keep the queues in their approach lanes, and pass only where the merge can finish before a crossing.
+            actor.laneChangeDelay = Mathf.Max(0f, actor.laneChangeDelay - dt);
+            if (!walking && actor.laneChangeElapsed >= actor.laneChangeDuration &&
+                actor.laneChangeDelay <= 0f && actor.reservations.Count == 0 && gateToLine > 24f &&
+                !actor.isBus)
+            {
+                float lookForPassing = Mathf.Clamp(actor.speed * 2.4f + 12f, 18f, 65f);
+                bool impeded = trafficAheadGap < lookForPassing && trafficAheadTarget < actor.cruise - 1.8f;
+                bool returning = !impeded && !playerApproachingBehind && actor.returnLane != null;
+                if (impeded || playerApproachingBehind || returning)
                 {
-                    gap = Mathf.Min(gateToLine > 24f ? float.PositiveInfinity : gap, newGap);
-                    leadSpeed = newLeadSpeed;
-                    target = actor.cruise;
+                    actor.laneChangeDelay = .18f + (actor.priority % 5) * .025f;
+                    if (TryEvaluateLaneChange(actor, trafficAheadGap, returning, playerApproachingBehind, playerPassingLeft,
+                        out float newGap, out float newLeadSpeed))
+                    {
+                        gap = newGap;
+                        leadSpeed = newLeadSpeed;
+                        target = actor.cruise;
+                    }
                 }
             }
 
@@ -1260,16 +1290,32 @@ namespace TeslaRoadster.UI
                     accel -= actor.accelRate * ratio * ratio;
                 }
 
-                actor.speed = Mathf.Clamp(v + accel * dt, 0f, Mathf.Min(target, kinematicCap));
+                accel = Mathf.Max(-safeBrake, accel);
+                // A stopped driver reacts once the gap in front actually opens.
+                if (v < .25f && gap < 1.15f && leadSpeed < .8f)
+                    actor.startDelay = .32f + (actor.priority % 7) * .06f;
+                else actor.startDelay = Mathf.Max(0f, actor.startDelay - dt);
+                actor.speed = actor.startDelay > 0f && v < .25f ? 0f : Mathf.Clamp(v + accel * dt, 0f, kinematicCap);
             }
 
             float step = Mathf.Min(actor.speed * dt, gap);
             actor.speed = dt > 1e-5f ? step / dt : 0f;
             bool animate = viewCamera == null || (viewCamera.position - actor.position).sqrMagnitude < 180f * 180f;
-            if (animate) actor.visuals.Step(step, actor.speed, dt);
+            if (animate)
+            {
+                float steerAngle = 0f;
+                if (!walking && actor.speed > .05f)
+                {
+                    float axle = Mathf.Clamp(actor.halfLength * .8f, .65f, 3f);
+                    Vector3 middle = DrivingPosition(actor, axle);
+                    Vector3 next = DrivingPosition(actor, axle * 2f);
+                    steerAngle = Mathf.Clamp(Vector3.SignedAngle(middle - actor.position, next - middle, Vector3.up), -34f, 34f);
+                }
+                actor.visuals.Step(step, actor.speed, dt, steerAngle);
+            }
             if (!walking)
             {
-                bool braking = target < actor.speed - .8f || (actor.speed < .25f && gap < 4f) || actor.dwelling;
+                bool braking = previousSpeed - actor.speed > .8f * dt || (actor.speed < .25f && gap < 4f) || actor.dwelling;
                 if (actor.laneChangeElapsed < actor.laneChangeDuration) turnSignal = actor.laneChangeSide;
                 actor.visuals.UpdateIndicators(braking, turnSignal, animate, Time.time);
             }
@@ -1277,30 +1323,14 @@ namespace TeslaRoadster.UI
 
             var oldCell = CellAt(actor.position);
             actor.distance += step;
-            Vector3 centerPos = actor.lane.At(actor.distance, out var tangent);
             // Sample both sides so heading changes smoothly, including across the lap seam.
-            float lookDist = walking ? .35f : Mathf.Clamp(actor.halfLength * .55f, .7f, 2.2f);
-            var heading = actor.lane.At(actor.distance + lookDist, out _) - actor.lane.At(actor.distance - lookDist, out _);
-            Vector3 baseForward = heading.sqrMagnitude > .0001f ? heading.normalized : tangent;
-
             if (actor.laneChangeElapsed < actor.laneChangeDuration)
-            {
-                actor.laneChangeElapsed = Mathf.Min(actor.laneChangeDuration, actor.laneChangeElapsed + dt);
-                float u = actor.laneChangeElapsed / actor.laneChangeDuration;
-                float s = u * u * (3f - 2f * u);
-                float latOffset = actor.laneChangeStartOffset * (1f - s);
-                float dLatDt = -actor.laneChangeStartOffset * (6f * u * (1f - u)) / actor.laneChangeDuration;
-                Vector3 right = new Vector3(baseForward.z, 0f, -baseForward.x);
-                if (right.sqrMagnitude > 1e-5f) right.Normalize();
-                actor.position = centerPos + right * latOffset;
-                Vector3 steered = baseForward * Mathf.Max(actor.speed, 1.5f) + right * dLatDt;
-                actor.forward = steered.sqrMagnitude > .0001f ? steered.normalized : baseForward;
-            }
-            else
-            {
-                actor.position = centerPos;
-                actor.forward = baseForward;
-            }
+                actor.laneChangeElapsed = Mathf.Min(actor.laneChangeDuration,
+                    actor.laneChangeElapsed + step * actor.laneChangeDuration / actor.laneChangeLength);
+            float lookDist = walking ? .35f : Mathf.Clamp(actor.halfLength * .55f + actor.speed * .10f, .9f, 3f);
+            actor.position = DrivingPosition(actor, 0f);
+            Vector3 heading = DrivingPosition(actor, lookDist) - DrivingPosition(actor, -lookDist);
+            if (heading.sqrMagnitude > .0001f) actor.forward = heading.normalized;
 
             var newCell = CellAt(actor.position);
             if (oldCell != newCell)
@@ -1312,7 +1342,24 @@ namespace TeslaRoadster.UI
             actor.body.MoveRotation(Quaternion.LookRotation(actor.forward));
         }
 
-        private bool TryEvaluateLaneChange(Actor actor, float currentGap, bool impeded, bool yielding, bool playerPassingLeft,
+        private static Vector3 LanePosition(Lane lane, double distance, float offset, float fraction)
+        {
+            Vector3 point = lane.At(distance, out Vector3 tangent);
+            if (offset == 0f || fraction >= 1f) return point;
+            float u = Mathf.Clamp01(fraction);
+            float blend = u * u * u * (u * (6f * u - 15f) + 10f);
+            Vector3 right = new Vector3(tangent.z, 0f, -tangent.x).normalized;
+            return point + right * (offset * (1f - blend));
+        }
+
+        private static Vector3 DrivingPosition(Actor actor, float ahead)
+        {
+            float fraction = actor.laneChangeDuration > 0f
+                ? actor.laneChangeElapsed / actor.laneChangeDuration + ahead / actor.laneChangeLength : 1f;
+            return LanePosition(actor.lane, actor.distance + ahead, actor.laneChangeStartOffset, fraction);
+        }
+
+        private bool TryEvaluateLaneChange(Actor actor, float currentGap, bool returning, bool yielding, bool playerPassingLeft,
             out float selectedLeadGap, out float selectedLeadSpeed)
         {
             selectedLeadGap = float.PositiveInfinity;
@@ -1320,19 +1367,22 @@ namespace TeslaRoadster.UI
 
             // Prefer overtaking on the left when impeded, or moving away from a passing player.
             bool firstRight = yielding && playerPassingLeft;
+            float mergeLength = Mathf.Clamp(actor.speed * LaneChangeDuration, 8f, 45f);
+            float gateClearance = Mathf.Max(24f, mergeLength + 8f);
+            if (NextGateDistance(actor.lane, (float)(actor.distance % actor.lane.Length), actor.halfLength) <= gateClearance)
+                return false;
             for (int attempt = 0; attempt < 2; attempt++)
             {
                 bool goRight = attempt == 0 ? firstRight : !firstRight;
                 if (!TryGetAdjacentLane(actor.lane, actor.distance, goRight, out Lane targetLane, out float targetStation, out float lateral))
                     continue;
+                if (returning && targetLane != actor.returnLane) continue;
 
-                float aheadCheck = Mathf.Clamp(actor.speed * LaneChangeDuration, 12f, 45f);
-                if (!TryGetAdjacentLane(actor.lane, actor.distance + aheadCheck, goRight, out Lane aheadLane, out _, out _) ||
+                if (!TryGetAdjacentLane(actor.lane, actor.distance + mergeLength, goRight, out Lane aheadLane, out _, out _) ||
                     aheadLane != targetLane)
                     continue;
 
-                if (actor.isBus && NearestBusStopDistance(targetLane, targetStation) <= 90f) continue;
-                if (NextGateDistance(targetLane, targetStation, actor.halfLength) <= 24f) continue;
+                if (NextGateDistance(targetLane, targetStation, actor.halfLength) <= gateClearance) continue;
 
                 Vector3 targetPos = targetLane.At(targetStation, out Vector3 targetTan);
                 Vector3 targetRight = new Vector3(targetTan.z, 0f, -targetTan.x);
@@ -1351,13 +1401,13 @@ namespace TeslaRoadster.UI
                         float bwd = targetLane.Length - fwd;
                         if (fwd <= bwd)
                         {
-                            float g = Mathf.Max(0f, fwd - actor.halfLength - other.halfLength - 2.1f);
+                            float g = Mathf.Max(0f, fwd - actor.halfLength - other.halfLength - VehicleStandstillGap);
                             if (g < leadGap) { leadGap = g; leadSpeed = other.speed; }
                         }
                         else
                         {
-                            float lagGap = Mathf.Max(0f, bwd - actor.halfLength - other.halfLength - 2.1f);
-                            if (lagGap <= Mathf.Max(10f, other.speed * 1.35f + 4f)) { lagBlocked = true; break; }
+                            float lagGap = bwd - actor.halfLength - other.halfLength;
+                            if (lagGap < MergeRearClearance(actor.speed, other.speed)) { lagBlocked = true; break; }
                         }
                         continue;
                     }
@@ -1369,13 +1419,13 @@ namespace TeslaRoadster.UI
                     float along = Vector3.Dot(delta, targetTan);
                     if (along >= 0f)
                     {
-                        float g = Mathf.Max(0f, along - actor.halfLength - other.halfLength - 2.1f);
+                        float g = Mathf.Max(0f, along - actor.halfLength - other.halfLength - VehicleStandstillGap);
                         if (g < leadGap) { leadGap = g; leadSpeed = other.speed; }
                     }
                     else
                     {
-                        float lagGap = Mathf.Max(0f, -along - actor.halfLength - other.halfLength - 2.1f);
-                        if (lagGap <= Mathf.Max(10f, other.speed * 1.35f + 4f)) { lagBlocked = true; break; }
+                        float lagGap = -along - actor.halfLength - other.halfLength;
+                        if (lagGap < MergeRearClearance(actor.speed, other.speed)) { lagBlocked = true; break; }
                     }
                 }
                 if (lagBlocked) continue;
@@ -1391,12 +1441,8 @@ namespace TeslaRoadster.UI
                     float pHalfLen = Mathf.Abs(pSize.z);
                     float pHalfWidth = Mathf.Abs(pSize.x);
                     Vector3 pVel = playerBody.linearVelocity;
-                    float maneuverDist = Mathf.Clamp(Mathf.Max(actor.speed, 4f) * LaneChangeDuration, 8f, 45f);
-                    Vector3 endPos = targetLane.At(targetStation + maneuverDist, out _);
-                    float fpGap = AuroraTrafficAvoidance.FootprintGap(actor.position, endPos,
-                        actor.halfLength + .15f, actor.halfWidth + .15f,
-                        pCenter, player.transform.forward, pHalfLen, pHalfWidth, pVel * LaneChangeDuration);
-                    if (!float.IsPositiveInfinity(fpGap)) continue;
+                    if (MergeIntersects(actor, targetLane, targetStation, -lateral, mergeLength,
+                        pCenter, player.transform.forward, pHalfLen, pHalfWidth, pVel)) continue;
 
                     Vector3 pDelta = pCenter - targetPos;
                     if (Mathf.Abs(pDelta.y) < 3.5f && Mathf.Abs(Vector3.Dot(pDelta, targetRight)) < actor.halfWidth + pHalfWidth + .8f)
@@ -1405,26 +1451,38 @@ namespace TeslaRoadster.UI
                         float pSpeed = Mathf.Max(0f, Vector3.Dot(pVel, targetTan));
                         if (pAlong >= 0f)
                         {
-                            float g = Mathf.Max(0f, pAlong - actor.halfLength - pHalfLen - 2.1f);
+                            float g = Mathf.Max(0f, pAlong - actor.halfLength - pHalfLen - VehicleStandstillGap);
                             if (g < leadGap) { leadGap = g; leadSpeed = pSpeed; }
                         }
                         else
                         {
-                            float lagGap = Mathf.Max(0f, -pAlong - actor.halfLength - pHalfLen - 2.1f);
-                            if (lagGap <= Mathf.Max(10f, pSpeed * 1.35f + 4f)) continue;
+                            float lagGap = -pAlong - actor.halfLength - pHalfLen;
+                            if (lagGap < MergeRearClearance(actor.speed, pSpeed)) continue;
                         }
                     }
                 }
 
-                if (leadGap <= 18f) continue;
-                if (impeded && leadGap <= currentGap + 12f) continue;
-                if (!impeded && !float.IsPositiveInfinity(currentGap) && leadGap <= currentGap + 12f) continue;
+                float safeFrontGap = Mathf.Max(10f, actor.speed * actor.timeHeadway + (actor.speed - leadSpeed) * 1.6f);
+                if (leadGap < safeFrontGap || (!returning && !yielding && leadGap <= currentGap + 7f)) continue;
+                if (returning && leadGap < Mathf.Max(25f, actor.speed * 2.5f)) continue;
 
-                float staticProbeRange = Mathf.Max(22f, actor.speed * 1.45f + 10f);
-                float staticTargetGap = ProbeLaneStaticGap(actor, targetLane, targetStation, actor.position, staticProbeRange);
+                bool sweptClear = true;
+                foreach (var other in Nearby(actor.position, mergeLength + 18f))
+                {
+                    if (other == actor || (other.lane.walking && other.position.y > actor.position.y + .095f)) continue;
+                    if (!MergeIntersects(actor, targetLane, targetStation, -lateral, mergeLength, other.position,
+                        other.forward, other.halfLength, other.halfWidth, other.forward * other.speed)) continue;
+                    sweptClear = false;
+                    break;
+                }
+                if (!sweptClear) continue;
+
+                float staticProbeRange = Mathf.Max(returning ? 35f : 22f, mergeLength + 10f);
+                float staticTargetGap = ProbeLaneStaticGap(actor, targetLane, targetStation, actor.position, staticProbeRange, -lateral, mergeLength);
                 if (staticTargetGap < staticProbeRange) continue;
 
                 // Commit smooth lane change while updating actor route & gate state cleanly.
+                actor.returnLane = returning || targetLane == actor.returnLane ? null : actor.returnLane ?? actor.lane;
                 actor.lane = targetLane;
                 actor.distance = targetStation;
                 SyncActorGate(actor, targetLane, targetStation);
@@ -1432,9 +1490,10 @@ namespace TeslaRoadster.UI
                 actor.nextObstacleCheck = Time.time + .20f;
                 actor.laneChangeStartOffset = -lateral;
                 actor.laneChangeDuration = LaneChangeDuration;
+                actor.laneChangeLength = mergeLength;
                 actor.laneChangeElapsed = 0f;
                 actor.laneChangeSide = goRight ? 1 : -1;
-                actor.laneChangeCooldownUntil = Time.time + 3.5f + ((actor.priority * 13) % 21) * .1f;
+                actor.laneChangeDelay = 3.5f + ((actor.priority * 13) % 21) * .1f;
 
                 selectedLeadGap = Mathf.Min(leadGap, staticTargetGap);
                 selectedLeadSpeed = leadSpeed;
@@ -1443,18 +1502,27 @@ namespace TeslaRoadster.UI
             return false;
         }
 
-        private static float NearestBusStopDistance(Lane lane, double distance)
+        private static float MergeRearClearance(float speed, float rearSpeed) =>
+            Mathf.Max(8f, Mathf.Max(rearSpeed * .9f + 3f, (rearSpeed - speed) * 2.2f + 4f));
+
+        private static bool MergeIntersects(Actor actor, Lane lane, float station, float offset, float length,
+            Vector3 obstacle, Vector3 obstacleForward, float halfLength, float halfWidth, Vector3 velocity)
         {
-            if (lane.gates == null || lane.gates.Length == 0 || lane.stations == null) return float.PositiveInfinity;
-            float s = Mathf.Repeat((float)(distance % lane.Length), lane.Length);
-            float best = float.PositiveInfinity;
-            for (int i = 0; i < lane.gates.Length; i++)
+            float duration = Mathf.Clamp(length / Mathf.Max(2f, actor.speed), LaneChangeDuration, 3f);
+            if (Mathf.Abs(obstacle.y - actor.position.y) > 3.5f ||
+                (obstacle - actor.position).sqrMagnitude > Mathf.Pow(length + velocity.magnitude * duration + actor.halfLength + halfLength + 3f, 2f))
+                return false;
+            Vector3 start = actor.position;
+            for (int i = 1; i <= 6; i++)
             {
-                if (!lane.gates[i].busStop) continue;
-                float d = Mathf.Repeat(lane.stations[lane.gates[i].entryPoint] - s, lane.Length);
-                if (d < best) best = d;
+                float fraction = i / 6f;
+                Vector3 end = LanePosition(lane, station + length * fraction, offset, fraction);
+                float gap = AuroraTrafficAvoidance.FootprintGap(start, end, actor.halfLength + .15f, actor.halfWidth + .15f,
+                    obstacle + velocity * (duration * (i - 1) / 6f), obstacleForward, halfLength, halfWidth, velocity * (duration / 6f));
+                if (!float.IsPositiveInfinity(gap)) return true;
+                start = end;
             }
-            return best;
+            return false;
         }
 
         private static float NextGateDistance(Lane lane, float station, float halfLength)
@@ -1468,13 +1536,6 @@ namespace TeslaRoadster.UI
                 if (d >= 0f && d < best) best = d;
             }
             return best;
-        }
-
-        private static bool AlreadyHoldsGate(Actor actor, int gateUid)
-        {
-            for (int i = 0; i < actor.reservations.Count; i++)
-                if (actor.reservations[i].gateUid == gateUid) return true;
-            return false;
         }
 
         private bool HasConflictingReservation(int gateUid)
@@ -1520,7 +1581,7 @@ namespace TeslaRoadster.UI
             for (float travelled = 0f; travelled < range; travelled += segmentLength)
             {
                 float next = Mathf.Min(range, travelled + segmentLength);
-                Vector3 end = actor.lane.At(actor.distance + next, out _);
+                Vector3 end = DrivingPosition(actor, next);
                 float local = AuroraTrafficAvoidance.FootprintGap(start, end, actor.halfLength + .08f, actor.halfWidth + .08f,
                     obstacle, obstacleForward, halfLength, halfWidth, Vector3.zero);
                 gap = Mathf.Min(gap, travelled + local);
@@ -1540,15 +1601,18 @@ namespace TeslaRoadster.UI
         }
 
         private float StaticObstacleGap(Actor actor) =>
-            ProbeLaneStaticGap(actor, actor.lane, actor.distance, actor.position, LookAhead(actor));
+            ProbeLaneStaticGap(actor, actor.lane, actor.distance, actor.position, LookAhead(actor),
+                actor.laneChangeStartOffset, actor.laneChangeLength,
+                actor.laneChangeDuration > 0f ? actor.laneChangeElapsed / actor.laneChangeDuration : 1f);
 
-        private float ProbeLaneStaticGap(Actor actor, Lane lane, double baseDistance, Vector3 start, float range)
+        private float ProbeLaneStaticGap(Actor actor, Lane lane, double baseDistance, Vector3 start, float range,
+            float offset, float mergeLength, float fraction = 0f)
         {
-            float spacing = lane.walking ? 2f : 8f;
+            float spacing = lane.walking ? 2f : fraction < 1f && mergeLength > 0f ? 2f : 8f;
             for (float travelled = 0f; travelled < range; travelled += spacing)
             {
                 float next = Mathf.Min(range, travelled + spacing);
-                Vector3 end = lane.At(baseDistance + next, out _);
+                Vector3 end = LanePosition(lane, baseDistance + next, offset, mergeLength > 0f ? fraction + next / mergeLength : 1f);
                 Vector3 direction = end - start;
                 Quaternion rotation = Quaternion.LookRotation(direction.sqrMagnitude > .0001f ? direction : actor.forward);
                 float local = avoidance.ObstacleGap(actor.root, start + rotation * actor.probeCenter,
@@ -1583,17 +1647,57 @@ namespace TeslaRoadster.UI
             return dist / closing < 2.6f;
         }
 
-        private bool CanEnter(Actor actor, Gate gate, int gateUid, float toLine)
+        private bool ClearToCross(Actor actor, int gateUid, float toLine, float gap, float obstacleGap)
+        {
+            if (toLine > LookAhead(actor)) return true;
+            Gate gate = actor.lane.gates[actor.gateIndex];
+            float entry = actor.lane.stations[gate.entryPoint];
+            float span = Mathf.Repeat(actor.lane.stations[gate.exitPoint] - entry, actor.lane.Length);
+            bool permitted = CanProceedOnSignal(actor, gate, toLine);
+            float requestWindow = actor.lane.walking ? 2.2f : Mathf.Max(2f, actor.speed * .7f);
+            bool approachClear = gap > Mathf.Max(0f, toLine) + (actor.lane.walking ? .12f : .75f) &&
+                obstacleGap > Mathf.Max(0f, toLine) + span + actor.halfLength;
+            actor.readyForGate = permitted && approachClear && toLine <= requestWindow;
+
+            for (int i = 0; i < actor.reservations.Count; i++)
+            {
+                if (actor.reservations[i].gateUid != gateUid) continue;
+                if (toLine <= 0f || (toLine <= .02f && permitted))
+                {
+                    NextGate(actor);
+                    return true;
+                }
+                if (actor.readyForGate) return true;
+                // The vehicle is still behind the stop line and can give up its place.
+                actor.reservations.RemoveAt(i);
+                activeReservationCounts[gateUid]--;
+                break;
+            }
+
+            if (toLine > requestWindow)
+                return permitted && approachClear && !HasConflictingReservation(gateUid) && HasExitSpace(actor, gate);
+            if (!actor.readyForGate || !CanEnter(actor, gate, gateUid)) return false;
+            activeReservationCounts[gateUid]++;
+            actor.reservations.Add(new ActiveReservation
+            {
+                gateUid = gateUid,
+                releaseDistance = actor.gateDistance + span + actor.halfLength + .45f
+            });
+            if (toLine <= .02f) NextGate(actor);
+            return true;
+        }
+
+        private bool CanEnter(Actor actor, Gate gate, int gateUid)
         {
             if (actor.lane.walking && gate.signalOffset < 0 && ShouldYieldAtCurb(actor, gate)) return false;
-            if (HasConflictingReservation(gateUid) || !CanProceedOnSignal(actor, gate, toLine)) return false;
+            if (HasConflictingReservation(gateUid) || !HasExitSpace(actor, gate)) return false;
 
             int[] conflicts = conflictingGateUids[gateUid];
             if (conflicts.Length > 0)
             {
                 foreach (var other in actors)
                 {
-                    if (other == actor || other.ticket == 0 || other.ticket >= actor.ticket) continue;
+                    if (other == actor || !other.readyForGate || other.ticket == 0 || other.ticket >= actor.ticket) continue;
                     bool isConflicting = false;
                     for (int i = 0; i < conflicts.Length; i++)
                         if (conflicts[i] == other.pendingGateUid) { isConflicting = true; break; }
@@ -1601,12 +1705,11 @@ namespace TeslaRoadster.UI
 
                     Gate next = other.lane.gates[other.gateIndex];
                     float otherToLine = (float)(other.gateDistance - other.distance) - other.halfLength - .22f;
-                    float otherWindow = other.lane.walking ? 1.8f : (other.lane.highway ? 20f : 7f);
-                    if (otherToLine <= otherWindow && CanProceedOnSignal(other, next, otherToLine) && HasExitSpace(other, next))
+                    if (CanProceedOnSignal(other, next, otherToLine) && !HasConflictingReservation(other.pendingGateUid) && HasExitSpace(other, next))
                         return false;
                 }
             }
-            return HasExitSpace(actor, gate);
+            return true;
         }
 
         private bool HasExitSpace(Actor actor, Gate gate)
@@ -1639,19 +1742,22 @@ namespace TeslaRoadster.UI
             return true;
         }
 
-        private static bool CanProceedOnSignal(Actor actor, Gate gate, float toLine)
+        private bool CanProceedOnSignal(Actor actor, Gate gate, float toLine)
         {
             if (gate.signalOffset < 0) return true;
-            int colour = AuroraTrafficSignal.ColourAt(gate.eastWest, gate.signalOffset, Time.timeSinceLevelLoad);
+            int colour = AuroraTrafficSignal.ColourAt(gate.eastWest, gate.signalOffset, signalTime);
             if (colour == 2) return true;
-            // Allow an approaching vehicle already committing inside 1.8m at >4.5 m/s to clear Amber cleanly.
-            return colour == 1 && !actor.lane.walking && toLine < 1.8f && actor.speed > 4.5f;
+            if (colour != 1 || actor.lane.walking || actor.speed <= 3f) return false;
+            // A moving driver close enough that a comfortable stop is impossible clears the amber.
+            float stoppingDistance = actor.speed * actor.speed / (2f * actor.comfortBrake);
+            return toLine < Mathf.Min(stoppingDistance, actor.speed * 1.15f);
         }
 
         private static void NextGate(Actor actor)
         {
             actor.ticket = 0;
             actor.pendingGateUid = -1;
+            actor.readyForGate = false;
             var gates = actor.lane.gates;
             int prior = actor.gateIndex;
             actor.gateIndex = (prior + 1) % gates.Length;

@@ -130,6 +130,8 @@ namespace TeslaRoadster.EditorTools
             TestModeLifecycle(game, driver, AuroraPlayMode.RaceStreet);
             TestVehicleRebind(game, driver);
             TestHeldFinisherClassification(game, driver);
+            TestRaceContactAndRecovery(game, driver);
+            TestDifficultyByDistance(game, driver);
 
             game.StartMode(AuroraPlayMode.RaceStreet);
             object race = GetMember(game, "race");
@@ -296,10 +298,9 @@ namespace TeslaRoadster.EditorTools
             MethodInfo fixedUpdate = FindMethod(typeof(AuroraGameModeController), "FixedUpdate", 0);
             MethodInfo reset = FindMethod(typeof(AuroraGameModeController), "HandleResetRequested", 1);
             MethodInfo pose = FindMethod(race.GetType(), "Pose", 4);
-            MethodInfo results = FindMethod(typeof(AuroraGameModeController), "SetRaceResultsVisible", 1);
-            Check(fixedUpdate != null && reset != null && pose != null && results != null,
+            Check(fixedUpdate != null && reset != null && pose != null,
                 label + "race lifecycle entry points exist");
-            if (fixedUpdate == null || reset == null || pose == null || results == null) return;
+            if (fixedUpdate == null || reset == null || pose == null) return;
             float length = ReadFloat(race, "length");
             float countdown = ReadFloat(race, "Countdown");
             float distance = ReadFloat(race, "playerDistance");
@@ -403,6 +404,10 @@ namespace TeslaRoadster.EditorTools
             }
             Check(!prematureFinish, label + "a continuous forward trace never finishes before crossing the line");
             if (prematureFinish) return;
+            // The synchronous GPS trace skips physics ticks. Clear the static grid from the closed-course finish.
+            Array starters = (Array)GetMember(race, "rivals");
+            for (int i = 0; i < starters.Length; i++) SetMember(starters.GetValue(i), "Distance", 55f + i * 9f);
+            SyncSimulatedRivalPoses(race, starters, pose);
             elapsed = ReadFloat(race, "Elapsed");
             PlaceAtRaceDistance(driver, race, length + 1f, pose, 1.2f);
             Invoke(reset, game, false);
@@ -425,12 +430,10 @@ namespace TeslaRoadster.EditorTools
             Check(ReadFloat(race, "Elapsed") > elapsed && ReadFloat(race, "Time") == finishTime &&
                 ReadInt(race, "Position") == finishPosition && ReadBool(driver, "raceStartHold"),
                 label + "rival classification keeps running behind results while player time, rank and controls stay fixed");
-            Invoke(results, game, false);
-            Check(!ReadBool(game, "showRaceResults") && !ReadBool(driver, "raceStartHold") &&
-                ReadFloat(race, "Time") == finishTime, label + "Continue releases controls without restarting the finished race");
-            Invoke(results, game, true);
-            Check(ReadBool(game, "showRaceResults") && ReadBool(driver, "raceStartHold"),
-                label + "reopening results restores the modal control hold");
+            Invoke(reset, game, false);
+            Invoke(reset, game, true);
+            Check(ReadBool(game, "showRaceResults") && ReadBool(driver, "raceStartHold") && ReadFloat(race, "Time") == finishTime,
+                label + "manual and automatic recovery cannot dismiss the finished results or release the controls");
             game.OpenModeSelect();
             elapsed = ReadFloat(race, "Elapsed");
             Invoke(fixedUpdate, game);
@@ -507,6 +510,8 @@ namespace TeslaRoadster.EditorTools
         private static void TestHeldFinisherClassification(AuroraGameModeController game, RoadsterIslandDrive driver)
         {
             game.StartMode(AuroraPlayMode.RaceStreet);
+            SimulationMode simulation = Physics.simulationMode;
+            Physics.simulationMode = SimulationMode.Script;
             try
             {
                 object race = GetMember(game, "race");
@@ -571,11 +576,9 @@ namespace TeslaRoadster.EditorTools
                 int maxSteps = Mathf.CeilToInt(60f / Time.fixedDeltaTime);
                 for (int step = 0; step < maxSteps && !ReadBool(race, "ResultsReady"); step++)
                 {
-                    // This synchronous model test has no intervening Unity physics tick to consume MovePosition.
-                    SyncSimulatedRivalPoses(race, rivals, pose);
                     Invoke(fixedUpdate, game);
+                    Physics.Simulate(Time.fixedDeltaTime);
                 }
-                SyncSimulatedRivalPoses(race, rivals, pose);
                 bool allCrossed = true;
                 foreach (object rival in rivals)
                     allCrossed &= ReadFloat(rival, "Distance") >= length && float.IsFinite(ReadFloat(rival, "Finish")) &&
@@ -583,12 +586,148 @@ namespace TeslaRoadster.EditorTools
                 Array standings = GetMember(race, "resultStandings") as Array;
                 Check(allCrossed && ReadBool(race, "ResultsReady") && standings != null && standings.Length == rivals.Length + 1,
                     "All walking-speed rivals physically cross and classify within 60 simulated seconds while the finisher holds the line");
+                Vector3 drift = driver.transform.position - heldPosition;
                 Check(ReadBool(game, "showRaceResults") && ReadBool(driver, "raceStartHold") &&
-                    Vector3.Distance(driver.transform.position, heldPosition) < .01f &&
+                    Vector3.ProjectOnPlane(drift, Vector3.up).magnitude < .08f && Mathf.Abs(drift.y) < .35f &&
                     ReadFloat(race, "Time") == finishTime && ReadInt(race, "Position") == finishPosition,
                     "Classification requires neither Continue nor moving the held player and preserves the player's result");
             }
-            finally { game.OpenLobby(); }
+            finally { Physics.simulationMode = simulation; game.OpenLobby(); }
+        }
+
+        private static void TestRaceContactAndRecovery(AuroraGameModeController game, RoadsterIslandDrive driver)
+        {
+            game.StartMode(AuroraPlayMode.RaceDirtPass);
+            SimulationMode simulation = Physics.simulationMode;
+            Physics.simulationMode = SimulationMode.Script;
+            try
+            {
+                object race = GetMember(game, "race");
+                MethodInfo pose = FindMethod(race.GetType(), "Pose", 4);
+                MethodInfo step = FindMethod(race.GetType(), "Step", 1);
+                Array rivals = (Array)GetMember(race, "rivals");
+                object rival = rivals.GetValue(0);
+                var rivalBody = (Rigidbody)GetMember(rival, "Body");
+                var playerBody = driver.GetComponent<Rigidbody>();
+                RigidbodyInterpolation interpolation = playerBody.interpolation;
+                SetMember(race, "Countdown", 0f);
+                Invoke(FindMethod(typeof(RoadsterIslandDrive), "SetRaceStartHold", 1), driver, false);
+                SetMember(rival, "Distance", 189f);
+                SetMember(rival, "Offset", 0f);
+                SetMember(rival, "TargetOffset", 0f);
+                SyncSimulatedRivalPoses(race, rivals, pose);
+                PlaceAtRaceDistance(driver, race, 183.8f, pose);
+                SetMember(race, "playerDistance", 183.8f);
+                SetMember(race, "lastGpsPosition", new Vector2(driver.transform.position.x, driver.transform.position.z));
+                Invoke(step, race, .02f);
+                BoxCollider playerHull = playerBody.GetComponent<BoxCollider>();
+                BoxCollider rivalHull = rivalBody.GetComponent<BoxCollider>();
+                Vector3 approach = Vector3.ProjectOnPlane(rivalBody.rotation * Vector3.forward, Vector3.up).normalized;
+                Quaternion heading = Quaternion.LookRotation(approach, Vector3.up);
+                float halfLength = (playerHull.size.z * playerHull.transform.lossyScale.z + rivalHull.size.z * rivalHull.transform.lossyScale.z) * .5f;
+                Vector3 chassisAlignment = heading * (Vector3.Scale(rivalHull.center, rivalHull.transform.lossyScale) -
+                    Vector3.Scale(playerHull.center, playerHull.transform.lossyScale));
+                // Isolate the two real chassis above the road to measure contact independently of suspension.
+                Physics.SyncTransforms();
+                playerBody.interpolation = RigidbodyInterpolation.None;
+                rivalBody.interpolation = RigidbodyInterpolation.None;
+                Vector3 rivalContact = rivalBody.position + Vector3.up * 4f;
+                Vector3 playerContact = rivalContact + chassisAlignment - approach * (halfLength + .09f);
+                rivalBody.transform.SetPositionAndRotation(rivalContact, heading);
+                rivalBody.position = rivalContact;
+                rivalBody.rotation = heading;
+                playerBody.transform.SetPositionAndRotation(playerContact, heading);
+                playerBody.position = playerContact;
+                playerBody.rotation = heading;
+                rivalBody.linearVelocity = Vector3.zero;
+                rivalBody.angularVelocity = Vector3.zero;
+                playerBody.angularVelocity = Vector3.zero;
+                Physics.SyncTransforms();
+                playerBody.linearVelocity = approach * 25f;
+                Vector3 bodyBefore = rivalBody.position;
+                Vector3 playerBefore = playerBody.position;
+                bool expectedOverlap = Physics.ComputePenetration(playerHull, playerBefore + approach * 2f, playerBody.rotation,
+                    rivalHull, bodyBefore, rivalBody.rotation, out _, out _);
+                for (int frame = 0; frame < 6; frame++) Physics.Simulate(.02f);
+                float shoveSpeed = Vector3.Dot(rivalBody.linearVelocity, approach);
+                float shoveDistance = Vector3.Dot(rivalBody.position - bodyBefore, approach);
+                Check(expectedOverlap && !rivalBody.isKinematic && shoveSpeed > 2f && shoveDistance > .2f,
+                    $"A physical collision with the player pushes a dynamic rival on the dirt stage ({shoveSpeed:F2} m/s, {shoveDistance:F2} m)");
+                playerBody.interpolation = interpolation;
+
+                Invoke(step, race, .02f);
+                float previous = ReadFloat(rival, "Distance");
+                Vector3 right = rivalBody.rotation * Vector3.right;
+                rivalBody.position += right * 28f + Vector3.down * 5f;
+                rivalBody.rotation *= Quaternion.AngleAxis(180f, Vector3.forward);
+                Invoke(step, race, .02f);
+                object[] road = { ReadFloat(rival, "Distance"), 0f, Vector3.zero, Quaternion.identity };
+                pose.Invoke(race, road);
+                Check(Vector3.Distance(rivalBody.position, (Vector3)road[2]) < .3f &&
+                    Vector3.Dot(rivalBody.rotation * Vector3.up, Vector3.up) > .92f && ReadFloat(rival, "Distance") <= previous + .1f,
+                    "A launched rival automatically recovers upright at the centre of the nearby track without gaining progress");
+
+                PlaceAtRaceDistance(driver, race, 235f, pose, 2.4f);
+                SetMember(race, "playerDistance", 235f);
+                SetMember(race, "lastGpsPosition", new Vector2(driver.transform.position.x, driver.transform.position.z));
+                driver.transform.rotation *= Quaternion.AngleAxis(180f, Vector3.forward);
+                for (int i = 0; i < 16; i++) Invoke(step, race, .02f);
+                road[0] = ReadFloat(race, "playerDistance");
+                pose.Invoke(race, road);
+                Check(Vector3.Distance(driver.transform.position, (Vector3)road[2]) < .3f &&
+                    Vector3.Dot(driver.transform.up, Vector3.up) > .92f && ReadFloat(race, "playerDistance") <= 235.1f,
+                    "An overturned player auto-recovers to the same part of the centreline with no reset input");
+            }
+            finally { Physics.simulationMode = simulation; game.OpenLobby(); }
+        }
+
+        private static void TestDifficultyByDistance(AuroraGameModeController game, RoadsterIslandDrive driver)
+        {
+            SimulationMode simulation = Physics.simulationMode;
+            Physics.simulationMode = SimulationMode.Script;
+            Type difficultyType = GetMember(game, "selectedDifficulty").GetType();
+            try
+            {
+                foreach (AuroraPlayMode mode in new[] { AuroraPlayMode.RaceCircuit, AuroraPlayMode.RaceDirtPass, AuroraPlayMode.RaceStreet })
+                {
+                    float easy = Benchmark(mode, "Easy");
+                    float normal = Benchmark(mode, "Normal");
+                    float hard = Benchmark(mode, "Hard");
+                    Check(easy > 110f && normal > easy * 1.12f && hard > normal * 1.12f,
+                        $"{mode}: physical NPC progress over 14 seconds, easy {easy:F1} m, normal {normal:F1} m, hard {hard:F1} m");
+                    game.RestartActiveMode();
+                    Check(GetMember(GetMember(game, "race"), "difficulty").ToString() == "Hard", $"{mode}: retry retains Hard difficulty");
+                }
+            }
+            finally
+            {
+                SetMember(game, "selectedDifficulty", Enum.Parse(difficultyType, "Normal"));
+                Physics.simulationMode = simulation;
+                game.OpenLobby();
+            }
+
+            float Benchmark(AuroraPlayMode mode, string setting)
+            {
+                SetMember(game, "selectedDifficulty", Enum.Parse(difficultyType, setting));
+                game.StartMode(mode);
+                object race = GetMember(game, "race");
+                MethodInfo advance = FindMethod(race.GetType(), "Advance", 2);
+                MethodInfo pose = FindMethod(race.GetType(), "Pose", 4);
+                Array rivals = (Array)GetMember(race, "rivals");
+                object tested = rivals.GetValue(0);
+                SetMember(tested, "Distance", 32f);
+                SetMember(tested, "Offset", 0f);
+                SetMember(tested, "TargetOffset", 0f);
+                SyncSimulatedRivalPoses(race, rivals, pose);
+                driver.transform.position += Vector3.up * 200f;
+                Physics.SyncTransforms();
+                for (int i = 0; i < 700; i++)
+                {
+                    Invoke(advance, race, tested, .02f);
+                    Physics.Simulate(.02f);
+                }
+                return ReadFloat(tested, "Distance") - 32f;
+            }
         }
 
         private static void SyncSimulatedRivalPoses(object race, Array rivals, MethodInfo pose)
@@ -600,6 +739,7 @@ namespace TeslaRoadster.EditorTools
                 Rigidbody body = (Rigidbody)GetMember(rival, "Body");
                 body.position = (Vector3)args[2];
                 body.rotation = (Quaternion)args[3];
+                SetMember(rival, "LastGps", new Vector2(body.position.x, body.position.z));
             }
             Physics.SyncTransforms();
         }

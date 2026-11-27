@@ -53,7 +53,9 @@ namespace TeslaRoadster.UI
 
         private readonly Transform modelRoot;
         private readonly Joint[] wheels, legs, knees, arms;
-        private readonly float[] wheelRadius;
+        private readonly float[] wheelRadius, wheelSpin;
+        private readonly Vector3[] wheelSteeringAxes;
+        private float wheelSteering;
         private float phase, activity;
         private float strideCycle = 1.40f;
         private MeshRenderer brakeLeft, brakeRight, signalLeft, signalRight;
@@ -93,14 +95,20 @@ namespace TeslaRoadster.UI
             {
                 var pivots = new List<Joint>();
                 var radii = new List<float>();
+                var steeringAxes = new List<Vector3>();
                 foreach (var part in transforms)
                 {
                     if (!part.name.StartsWith("Wheel_", StringComparison.Ordinal)) continue;
                     pivots.Add(new Joint(part, root.right, part.localRotation));
                     radii.Add(Mathf.Clamp(root.InverseTransformPoint(part.position).y, .13f, .75f));
+                    bool front = part.name.EndsWith("_FL", StringComparison.Ordinal) ||
+                        part.name.EndsWith("_FR", StringComparison.Ordinal) || part.name.EndsWith("_F", StringComparison.Ordinal);
+                    steeringAxes.Add(front ? part.parent.InverseTransformDirection(root.up) : Vector3.zero);
                 }
                 wheels = pivots.ToArray();
                 wheelRadius = radii.ToArray();
+                wheelSteeringAxes = steeringAxes.ToArray();
+                wheelSpin = new float[wheels.Length];
             }
         }
 
@@ -261,15 +269,20 @@ namespace TeslaRoadster.UI
             return mat;
         }
 
-        internal void Step(float metres, float speed, float dt)
+        internal void Step(float metres, float speed, float dt, float steerAngle)
         {
             if (wheels != null)
             {
-                // One continuous phase per axle, including differently sized front and back wheels.
+                wheelSteering = Mathf.MoveTowards(wheelSteering, steerAngle, dt * 95f);
                 for (int i = 0; i < wheels.Length; i++)
-                    if (metres > 0f && wheels[i].bone != null)
-                        wheels[i].bone.localRotation = Quaternion.AngleAxis(metres / wheelRadius[i] * Mathf.Rad2Deg,
-                            wheels[i].axis) * wheels[i].bone.localRotation;
+                {
+                    Joint wheel = wheels[i];
+                    if (wheel.bone == null) continue;
+                    wheelSpin[i] = Mathf.Repeat(wheelSpin[i] + metres / wheelRadius[i] * Mathf.Rad2Deg, 360f);
+                    Quaternion roll = Quaternion.AngleAxis(wheelSpin[i], wheel.axis) * wheel.rest;
+                    Vector3 axis = wheelSteeringAxes[i];
+                    wheel.bone.localRotation = axis == Vector3.zero ? roll : Quaternion.AngleAxis(wheelSteering, axis) * roll;
+                }
                 return;
             }
             phase = Mathf.Repeat(phase + metres * Mathf.PI * 2f / strideCycle, Mathf.PI * 2f);

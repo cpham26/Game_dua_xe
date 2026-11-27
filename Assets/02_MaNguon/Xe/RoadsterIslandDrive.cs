@@ -13,6 +13,10 @@ namespace TeslaRoadster.Vehicle
         public enum SpawnZone { Town, Pass, Circuit }
         public enum TurnSignalMode { Off, Left, Right, Hazard }
 
+        public static readonly Vector2 TownRoadsideSpawn = new Vector2(2595f, -223.175f);
+        private static readonly float[] RecoveryLaneOffsets = { 13.175f, 10f, 7f, 3.7f, 2.5f };
+        private static readonly float[] RecoveryStationOffsets = { 0f, 11f, -11f, 22f, -22f, 33f, -33f };
+
         private const float TurnSignalFlashHz = 1.8f;
         private const float TurnCancelArmSteer = 0.42f;
         private const float TurnCancelArmSpeedMs = 4.0f;
@@ -53,6 +57,7 @@ namespace TeslaRoadster.Vehicle
         private RoadsterCabinDetail cabinDetail;
         private RoadsterDriverAvatar driverAvatar;
         private Collider dirt;
+        private AuroraNavigationMap recoveryMap;
         private float nextDirtLookupTime;
 
         private bool lights;
@@ -451,16 +456,16 @@ namespace TeslaRoadster.Vehicle
         {
             GetSpawnOrigin(zone, out Vector3 origin, out Vector3 heading);
 
-            RaycastHit ground = FindGroundHit(origin);
-            if (ground.collider == null) return;
-
-            for (int attempt = 0; attempt < 3 && IsSpawnOccupied(ground.point, heading); attempt++)
+            RaycastHit ground = default;
+            foreach (float offset in RecoveryStationOffsets)
             {
-                origin -= heading * 10.5f;
-                RaycastHit shifted = FindGroundHit(origin);
-                if (shifted.collider != null) ground = shifted;
-                else break;
+                RaycastHit candidate = FindGroundHit(origin + heading * offset);
+                if (candidate.collider == null || (zone == SpawnZone.Town && !IsRecoveryRoad(candidate.collider)) ||
+                    IsSpawnOccupied(candidate.point, heading)) continue;
+                ground = candidate;
+                break;
             }
+            if (ground.collider == null) return;
 
             CurrentZone = zone;
             ApplyGroundedPose(ground, heading, keepSpeed: false, showcaseHeight: parkForShowcase);
@@ -520,9 +525,66 @@ namespace TeslaRoadster.Vehicle
         private void RequestRecovery(bool automatic)
         {
             if (OnResetRequested != null && OnResetRequested(automatic)) return;
-            if (automatic) Restart();
+            if (CurrentZone == SpawnZone.Town && !automatic)
+            {
+                if (TryRecoverOnRoad()) return;
+                Restart();
+            }
+            else if (automatic) Restart();
             else TeleportToPose(transform.position, transform.forward, keepSpeed: false, preferRoadHeight: true);
         }
+
+        private bool TryRecoverOnRoad()
+        {
+            Vector3 position = transform.position;
+            Vector3 heading = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+            if (TryRecoveryGround(position, heading, out RaycastHit ground))
+            {
+                ApplyGroundedPose(ground, heading, keepSpeed: false, showcaseHeight: false);
+                return true;
+            }
+
+            if (recoveryMap == null)
+            {
+                var graph = Resources.Load<TextAsset>("AuroraMap/Roads");
+                if (graph == null) return false;
+                recoveryMap = new AuroraNavigationMap(graph);
+            }
+            Vector2 flat = new Vector2(position.x, position.z);
+            if (!recoveryMap.TryRoadDirection(flat, 220f, out Vector2 point, out Vector2 direction)) return false;
+            Vector2 right = new Vector2(direction.y, -direction.x);
+            float side = Vector2.Dot(flat - point, right);
+            if (side < 0f) { right = -right; direction = -direction; }
+            heading = new Vector3(direction.x, 0f, direction.y);
+
+            foreach (float station in RecoveryStationOffsets)
+            foreach (float offset in RecoveryLaneOffsets)
+            {
+                Vector2 roadside = point + direction * station + right * offset;
+                if (!TryRecoveryGround(new Vector3(roadside.x, position.y, roadside.y), heading, out ground)) continue;
+                ApplyGroundedPose(ground, heading, keepSpeed: false, showcaseHeight: false);
+                return true;
+            }
+            return false;
+        }
+
+        private bool TryRecoveryGround(Vector3 position, Vector3 heading, out RaycastHit ground)
+        {
+            ground = default;
+            if (heading.sqrMagnitude < .1f) return false;
+            Vector3 right = Vector3.Cross(Vector3.up, heading);
+            foreach (float offset in new[] { 0f, -1.35f, 1.35f })
+            {
+                RaycastHit hit = FindGroundHitNear(position + right * offset, preferRoadHeight: true);
+                if (!IsRecoveryRoad(hit.collider) || hit.normal.y < .76f) return false;
+                if (offset == 0f) ground = hit;
+                else if (Mathf.Abs(ground.point.y - hit.point.y) > .65f) return false;
+            }
+            return !IsSpawnOccupied(ground.point, heading);
+        }
+
+        private static bool IsRecoveryRoad(Collider surface) => surface != null &&
+            (surface.name == "Mặt nhựa và nút giao" || surface.name == "Đường vào sân bay Aurora" || surface.name == "Mặt đèo đất nện");
 
         private static void GetSpawnOrigin(SpawnZone zone, out Vector3 origin, out Vector3 heading)
         {
@@ -539,8 +601,8 @@ namespace TeslaRoadster.Vehicle
                 return;
             }
 
-            // Default: Town (Phố ven vịnh) - Eastbound Lane 2 of 8-lane Central Avenue
-            origin = new Vector3(2595f, 900f, -216.48f);
+            // The outside eastbound lane beside the south curb of Central Avenue.
+            origin = new Vector3(TownRoadsideSpawn.x, 900f, TownRoadsideSpawn.y);
             heading = Vector3.right;
         }
 
@@ -678,7 +740,7 @@ namespace TeslaRoadster.Vehicle
 
         private bool IsLooseSurface(Collider surface) => surface != null &&
             (surface == dirt || surface is TerrainCollider || surface.name == "Mặt đèo đất nện" ||
-             surface.name == "Lề sỏi và đất");
+             surface.name == "Lề sỏi và đất" || surface.name == "Lề đất đèo Rừng Thông");
 
         private void SnapHubsToRestPose()
         {
@@ -698,13 +760,9 @@ namespace TeslaRoadster.Vehicle
                 Quaternion.LookRotation(fwd, Vector3.up), ~0, QueryTriggerInteraction.Ignore);
             foreach (var hit in hits)
             {
-                if (hit.attachedRigidbody != null &&
-                    hit.attachedRigidbody.isKinematic &&
-                    hit.attachedRigidbody != body &&
-                    !hit.transform.IsChildOf(transform))
-                {
+                if (hit.transform.IsChildOf(transform) || hit is TerrainCollider || IsRecoveryRoad(hit)) continue;
+                if (hit.attachedRigidbody != null || hit.bounds.max.y > point.y + .48f)
                     return true;
-                }
             }
             return false;
         }

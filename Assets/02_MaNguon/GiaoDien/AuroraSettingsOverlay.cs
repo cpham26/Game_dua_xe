@@ -214,7 +214,7 @@ namespace TeslaRoadster.UI
 
             SampleTelemetry();
 
-            if (Input.GetKeyDown(KeyCode.Escape))
+            if (Input.GetKeyDown(KeyCode.Escape) && AuroraGameModeController.Current?.IsRaceResultsOpen != true)
             {
                 if (isOpen)
                 {

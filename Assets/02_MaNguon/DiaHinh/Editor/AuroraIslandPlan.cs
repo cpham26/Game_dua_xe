@@ -56,6 +56,13 @@ namespace TeslaRoadster.EditorTools
             surface == Surface.Highway || surface == Surface.Street || surface == Surface.District;
         internal static float BoulevardLaneCenter(int lane) => InnerLaneCenter + lane * BoulevardLaneWidth;
 
+        internal static float DirtHalfAt(Route route, float station)
+        {
+            float fromJunction = Mathf.Min(station, route.Distance - station);
+            return Mathf.Lerp(route.Half, UI.AuroraGameModeController.DirtRaceHalfWidth,
+                Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(40f, 114f, fromJunction)));
+        }
+
         internal static IEnumerable<(float Start, float End)> MedianSpans(Route route)
         {
             if (!IsBoulevard(route.Kind)) yield break;
@@ -851,7 +858,7 @@ namespace TeslaRoadster.EditorTools
             private struct Segment
             {
                 internal Vector3 A, B;
-                internal float Half;
+                internal float Half, HalfEnd;
                 internal Surface Kind;
             }
 
@@ -862,8 +869,11 @@ namespace TeslaRoadster.EditorTools
                 {
                     Vector3 a = route.Positions[i - 1], b = route.Positions[i];
                     // Cover the full HeightAt blend, including beyond town sidewalks.
-                    float radius = route.Half + (route.Kind == Surface.Dirt ? 42f : 63f);
-                    var segment = new Segment { A = a, B = b, Half = route.Half, Kind = route.Kind };
+                    bool dirt = route.Kind == Surface.Dirt;
+                    float halfA = dirt ? DirtHalfAt(route, route.Stations[i - 1]) : route.Half;
+                    float halfB = dirt ? DirtHalfAt(route, route.Stations[i]) : route.Half;
+                    float radius = Mathf.Max(halfA, halfB) + (dirt ? 42f : 63f);
+                    var segment = new Segment { A = a, B = b, Half = halfA, HalfEnd = halfB, Kind = route.Kind };
                     for (int z = Index(Mathf.Min(a.z, b.z) - radius); z <= Index(Mathf.Max(a.z, b.z) + radius); z++)
                     for (int x = Index(Mathf.Min(a.x, b.x) - radius); x <= Index(Mathf.Max(a.x, b.x) + radius); x++)
                     {
@@ -920,27 +930,29 @@ namespace TeslaRoadster.EditorTools
                     var length = new Vector2(segment.B.x, segment.B.z) - a;
                     float t = Mathf.Clamp01(Vector2.Dot(p - a, length) / Mathf.Max(.001f, length.sqrMagnitude));
                     float squared = (p - (a + length * t)).sqrMagnitude;
-                    if (protectDirt && segment.Kind == Surface.Dirt &&
-                        squared < (segment.Half + 36f) * (segment.Half + 36f)) return false;
+                    float width = Mathf.Lerp(segment.Half, segment.HalfEnd, t);
+                    if (protectDirt && segment.Kind == Surface.Dirt && squared < (width + 36f) * (width + 36f)) return false;
                     if (squared >= nearest) continue;
                     nearest = squared;
                     road = Mathf.Lerp(segment.A.y, segment.B.y, t);
-                    half = segment.Half;
+                    half = width;
                     kind = segment.Kind;
                 }
                 distance = Mathf.Sqrt(nearest);
                 return true;
             }
 
-            private static float GradeBase(float height, float fromCenter, float road, float half, Surface kind)
+            internal static float GradeBase(float height, float fromCenter, float road, float half, Surface kind)
             {
                 if (kind == Surface.Dirt)
                 {
                     float cut = Mathf.Max(0f, height - road);
                     float cutBlend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.15f, 10f, cut));
-                    float inner = half + Mathf.Lerp(4.5f, 19.0f, cutBlend);
-                    float outer = half + Mathf.Lerp(24f, 38f, cutBlend);
-                    float drop = Mathf.Lerp(.28f, .36f, cutBlend);
+                    float widened = Mathf.InverseLerp(HalfWidth(Surface.Dirt), UI.AuroraGameModeController.DirtRaceHalfWidth, half);
+                    // The heightfield grid is coarser than the tread. Keep the nearby sample points on the same grade.
+                    float inner = half + Mathf.Lerp(Mathf.Lerp(4.5f, 19f, cutBlend), 18.5f, widened);
+                    float outer = half + Mathf.Lerp(Mathf.Lerp(24f, 38f, cutBlend), Mathf.Lerp(34f, 41f, cutBlend), widened);
+                    float drop = Mathf.Lerp(Mathf.Lerp(.28f, .36f, cutBlend), Mathf.Lerp(.24f, .30f, cutBlend), widened);
                     float dirtWeight = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(inner, outer, fromCenter));
                     return Mathf.Lerp(height, road - drop, dirtWeight);
                 }

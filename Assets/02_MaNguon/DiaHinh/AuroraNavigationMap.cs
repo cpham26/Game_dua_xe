@@ -121,6 +121,16 @@ namespace TeslaRoadster.UI
             TurnDirection = 0;
         }
 
+        internal bool TryRoadDirection(Vector2 position, float range, out Vector2 point, out Vector2 direction)
+        {
+            point = direction = default;
+            if (!FindRoad(position, range, out RoadPosition road)) return false;
+            Edge edge = edges[road.EdgeIndex];
+            point = road.Point;
+            direction = (points[edge.B] - points[edge.A]) / edge.Length;
+            return true;
+        }
+
         internal void UpdatePosition(Vector2 car, bool immediately = false)
         {
             if (!HasDestination || Arrived || (!immediately && Time.unscaledTime < nextUpdate)) return;

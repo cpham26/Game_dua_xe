@@ -245,7 +245,8 @@ namespace TeslaRoadster.UI
 
         private void OpenNavigationMap()
         {
-            if (!isActiveAndEnabled || navigation == null || navigationOpen || driver == null || AuroraSettingsOverlay.IsOpen || AuroraGameModeController.IsInLobbyOrMenu) return;
+            if (!isActiveAndEnabled || navigation == null || navigationOpen || driver == null || AuroraSettingsOverlay.IsOpen ||
+                AuroraGameModeController.IsInLobbyOrMenu || modeController?.IsRaceResultsOpen == true) return;
             ReleaseDriveOrbitControl();
             navigation.OpenOverview();
             previousTimeScale = Time.timeScale;
@@ -906,13 +907,12 @@ namespace TeslaRoadster.UI
                 if (modeController.DrawRaceTelemetryHud(sw, sh, raceHudTopY)) return;
             }
 
-            // Subtle brief camera mode switch toast (spaced cleanly below race telemetry & boundary toast)
+            // Keep the camera-mode label below race telemetry.
             if (cameraToastTimer > 0f && !string.IsNullOrEmpty(cameraToastLabel))
             {
                 float toastW = 216f;
                 float toastY = raceHudTopY;
                 if (AuroraGameModeController.IsRestrictedMode) toastY += 62f;
-                if (modeController != null && !string.IsNullOrEmpty(modeController.BoundaryWarningText)) toastY += 42f;
                 Rect toastRect = new Rect((sw - toastW) * 0.5f, toastY, toastW, 30f);
                 AuroraLiquidGlass.DrawGlassPill(toastRect, active: true);
                 AuroraLiquidGlass.DrawShadowedLabel(toastRect, $"Góc nhìn: {cameraToastLabel}", statusPillStyle);

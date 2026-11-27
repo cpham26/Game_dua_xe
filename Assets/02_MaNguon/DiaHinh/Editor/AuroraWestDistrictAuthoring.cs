@@ -17,8 +17,6 @@ namespace TeslaRoadster.EditorTools
             Transform landscaping = Group("Cây xanh và chiếu sáng Tây Vịnh", district);
             var platforms = new Geometry();
             var paths = new Geometry();
-            var parking = new Geometry();
-            var stripes = new Geometry();
             const float plazaY = WestLevel + .18f;
             const float platformY = WestLevel + .23f;
             const float yardY = WestLevel + .10f;
@@ -47,16 +45,6 @@ namespace TeslaRoadster.EditorTools
             paths.Rect(WestStadium.x, 232.55f, 16f, 4.2f, plazaY);
             paths.Rect(-3065f, 232.55f, 12f, 4.2f, plazaY);
             paths.Rect(-2730f, 232.55f, 12f, 4.2f, plazaY);
-
-            parking.Rect(-2609f, 157f, 83f, 124f, plazaY);
-            parking.Rect(-2609f, 226.8f, 11f, 15.6f, plazaY);
-            for (int i = 0; i < 19; i++)
-            {
-                float z = 105f + i * 5.65f;
-                stripes.Rect(-2637f, z, 17f, .22f, plazaY + .025f);
-                stripes.Rect(-2581f, z, 17f, .22f, plazaY + .025f);
-            }
-            stripes.Rect(-2609f, 157f, .24f, 97f, plazaY + .025f);
 
             string[] models = { "Residence_Limestone_Villa", "Residence_Terracotta_Row", "Residence_Modern_Loft" };
             for (int i = 0; i < 7; i++)
@@ -161,10 +149,6 @@ namespace TeslaRoadster.EditorTools
                 Mat("WestWarmStone", "B8B1A0", .13f, "EBE8E2"), true);
             paths.Save("Quảng trường và lối vào Tây Vịnh", Baked + "/WestPromenade.asset", district,
                 Mat("WestPromenade", "B7B5A7", .16f, "F1E7D3"), true);
-            parking.Save("Bãi đỗ xe Tây Vịnh", Baked + "/WestParking.asset", district,
-                Mat("WestParking", "464F54", .15f, "EBE8E2"), true);
-            stripes.Save("Vạch bãi đỗ Tây Vịnh", Baked + "/WestParkingPaint.asset", district,
-                Mat("WestMarking", "E8D4AC", .16f), false);
             report.AppendLine("Tây Vịnh: sân vận động 204 × 159 m, nhà thi đấu, trung tâm thể thao dưới nước, quảng trường cờ lễ hội, 14 nhà vườn và bãi đỗ xe.");
             return district;
 

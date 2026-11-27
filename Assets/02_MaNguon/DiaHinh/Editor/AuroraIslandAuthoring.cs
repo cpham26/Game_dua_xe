@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using TeslaRoadster.UI;
+using TeslaRoadster.Vehicle;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -249,7 +250,7 @@ namespace TeslaRoadster.EditorTools
             }
         }
 
-        private readonly struct OverlookFrame
+        internal readonly struct OverlookFrame
         {
             internal readonly float Station;
             internal readonly Vector3 Origin;
@@ -339,6 +340,7 @@ namespace TeslaRoadster.EditorTools
             AuroraRoadSurfaceBake.UnifyMaterials(roads, airport.transform);
             AuroraRoadSurfaceBake.RaiseVerges(terrain, roads, airport.transform, routes);
             AuroraRoadPaintBake.Fit(roads, terrain, airport.transform);
+            AuroraFacilityParking.Build(city, westDistrict, airport.transform);
             AuroraTownTrafficAuthoring.Build(routes);
             Transform harbour = AuroraHarbourAuthoring.Build(quayViewAnchor, terrain);
             SetLighting();
@@ -348,7 +350,7 @@ namespace TeslaRoadster.EditorTools
             camera.fieldOfView = 65f;
             camera.nearClipPlane = .12f;
             camera.farClipPlane = 1600f;
-            var start = new Vector3(2595f, Town, -216.48f);
+            var start = new Vector3(RoadsterIslandDrive.TownRoadsideSpawn.x, Town, RoadsterIslandDrive.TownRoadsideSpawn.y);
             var lens = start + new Vector3(-6.3f, 3.27f, 0f);
             cameraObject.transform.SetPositionAndRotation(lens,
                 Quaternion.LookRotation(start + new Vector3(2.6f, 1.32f, 0f) - lens));
@@ -1081,6 +1083,8 @@ namespace TeslaRoadster.EditorTools
             SaveCustom(model.MedianCurbs, "Bó vỉa dải phân cách", "MedianCurbs", concrete, true);
             Save(model.MedianLawn, "Thảm cỏ dải phân cách", "MedianLawn", "788354", .03f, "C7D19C", true);
             SaveCustom(model.Gravel, "Lề sỏi và đất", "Shoulders", BuildShouldersMaterial(), true);
+            SaveCustom(model.DirtVerge, "Lề đất đèo Rừng Thông", "DirtVerge", BuildShouldersMaterial(), true);
+            SaveCustom(model.DirtBoundary, "Hàng rào gỗ ngoài đường đua đèo", "DirtBoundary", AuroraDirtPassBake.BoundaryMaterial(), true);
             Save(model.White, "Vạch trắng · phân làn, mép và vạch dừng", "WhitePaint", "F7F3E6", .12f, null, false);
             Save(model.Yellow, "Vạch vàng · tim đường hai chiều", "YellowPaint", "F4C444", .12f, null, false);
             Save(model.Red, "Gờ cua đỏ trường đua", "RaceRed", "B9342B", .16f, null, false);
@@ -1611,7 +1615,6 @@ namespace TeslaRoadster.EditorTools
                 PlinthBox(paving, midX - 5.2f, midX + 5.2f, zMin, zMax, Town + .040f, Town - .30f, false, false, false, false);
                 PlinthBox(paving, item.rect.X0, item.rect.X1, item.rect.Z0, item.rect.Z1, Town + .040f, Town - .30f, false, false, false, false);
                 serviceLanes.Rect(midX, nearZ + sign * 6.2f, 6.8f, 12.4f, Town + .052f);
-                Parking(serviceLanes, parkingPaint, midX, nearZ + sign * 22.8f, Town + .054f);
                 CivicAsphaltZones.Add(($"Avenue drive throat ({midX:F0})", null,
                     new Rect2D(midX - 3.4f, midX + 3.4f, Mathf.Min(nearZ, nearZ + sign * 12.4f), Mathf.Max(nearZ, nearZ + sign * 12.4f))));
                 CivicAsphaltZones.Add(($"Avenue parking court ({midX:F0})", null,
@@ -2424,11 +2427,6 @@ namespace TeslaRoadster.EditorTools
             if (lot.Model == "Island_School")
             {
                 AddDrive("gate", lot.GateX, near + lot.Side * 3.2f, 2f * lot.GateHalf, 6.4f, Town + .055f);
-                float parkX = origin.x - lot.Width * .5f + 15f;
-                float parkZ = near + lot.Side * 14f;
-                AddDrive("parking", parkX, parkZ, 16f, 6f, Town + .055f);
-                for (int i = 0; i <= 5; i++)
-                    paint.Rect(parkX - 7f + 2.8f * i, parkZ, .12f, 5f, Town + .078f);
                 foreach (float side in new[] { -1f, 1f })
                 {
                     float rim = origin.x + side * (lot.Width * .5f - 2.7f);
@@ -2448,10 +2446,6 @@ namespace TeslaRoadster.EditorTools
             if (lot.Model == "Bay_Library")
             {
                 AddDrive("gate", lot.GateX, near + lot.Side * .75f, 2f * lot.GateHalf, 1.5f, Town + .055f);
-                float backParkZ = near + lot.Side * (lot.Depth - 10f);
-                AddDrive("parking", origin.x, backParkZ, 20f, 6f, Town + .055f);
-                for (int i = 0; i <= 6; i++)
-                    paint.Rect(origin.x - 8.4f + 2.8f * i, backParkZ, .12f, 5f, Town + .078f);
                 foreach (float side in new[] { -1f, 1f })
                 {
                     float rim = origin.x + side * (lot.Width * .5f - 3.5f);
@@ -2465,12 +2459,10 @@ namespace TeslaRoadster.EditorTools
             }
 
             float pX = origin.x - lot.Width * .5f + (lot.Model == "Fire_Station" ? 11.5f : 14f);
-            float pZ = near + lot.Side * (lot.Model == "Fire_Station" ? 10.2f : 12.5f);
             float left = pX - 8f, right = lot.GateX + lot.GateHalf;
             float crossZ = near + lot.Side * (lot.Model == "Fire_Station" ? 6.0f : 7.25f);
             float crossD = lot.Model == "Fire_Station" ? 5.0f : 5.5f;
             AddDrive("cross", (left + right) * .5f, crossZ, right - left, crossD, Town + .055f);
-            AddDrive("parking", pX, pZ, 16f, 4.8f, Town + .055f);
             AddDrive("gate", lot.GateX, near + lot.Side * 2.25f, 2f * lot.GateHalf, 4.5f, Town + .055f);
 
             float end = lot.Setback - (lot.Model == "Island_Hospital" ? 6.2f : 6.9f) - SidewalkWidth;
@@ -2506,8 +2498,6 @@ namespace TeslaRoadster.EditorTools
                 lawns.Rect(vergeX, near + lot.Side * 2.0f, island ? 6f : 12f, 2.7f, Town + .064f);
                 Place("Palm", site, new Vector3(vergeX, Town + .064f, near + lot.Side * 2.0f), lot.Front, scale: .86f);
             }
-            for (int i = 0; i <= 5; i++)
-                paint.Rect(pX - 7f + 2.8f * i, pZ, .12f, 4.8f, Town + .078f);
             for (int j = 0; j < 4; j++)
             {
                 float x = origin.x + (j < 2 ? -1 : 1) * (lot.Width * .5f - 2.7f);
@@ -2761,19 +2751,6 @@ namespace TeslaRoadster.EditorTools
             report.AppendLine($"Public parks: {AllParkAssets.Length}/{AllParkAssets.Length} amenity types placed ({totalParkItems} park structures & shade trees across 3 signature parks + 20 block courtyards).");
         }
 
-        private static void Parking(Geometry pad, Geometry markings, float x, float z, float level)
-        {
-            pad.Rect(x, z, 31.6f, 19.5f, level);
-            for (int i = 0; i < 11; i++)
-            {
-                float at = x - 14.4f + i * 2.88f;
-                markings.Rect(at, z + 6.89f, .12f, 4.6f, level + .024f);
-                markings.Rect(at, z - 6.89f, .12f, 4.6f, level + .024f);
-            }
-            markings.Rect(x, z + 9.17f, 28.8f, .12f, level + .024f);
-            markings.Rect(x, z - 9.17f, 28.8f, .12f, level + .024f);
-        }
-
         private static void PlaceCircuit(Transform parent, StringBuilder report)
         {
             float y = Paddock;
@@ -2953,22 +2930,16 @@ namespace TeslaRoadster.EditorTools
             list.Add((p, radius));
         }
 
-        private static void PlaceMountain(Transform parent, Terrain ground, Roadbed bed, Route trunk, Route dirt,
-            List<Route> allRoutes, OverlookFrame overlook, Vector3 camPos, Vector3 camTarget, StringBuilder report)
+        internal static Geometry BuildOverlookPad(Route dirt, OverlookFrame overlook)
         {
-            Transform overlookGroup = Group("Trạm dừng chân Đèo Rừng Thông", parent);
-            Transform floraGroup = Group("Rừng thông và đá sườn đèo", parent);
             var pad = new Geometry();
-            var random = new System.Random(841);
-
-            // 1. Scenic summit turnout and rest stop.
             float padY = overlook.PadY;
             float skirtY = padY - 12.5f;
             float terraceOutMin = dirt.Half + 7.20f; // 12.40m from centerline
             float terraceOutMax = dirt.Half + 26.20f; // 31.40m from centerline
             OrientedPlinthBox(pad, overlook, -18f, 21f, terraceOutMin, terraceOutMax, padY, skirtY);
 
-            // Smooth level drive-in apron connecting the 10.4m dirt road edge seamlessly to the flat Overlook terrace.
+            // Smooth level drive-in apron connecting the widened dirt road edge seamlessly to the flat Overlook terrace.
             const float apronStartOffset = 4f;
             const float apronEndOffset = 21f;
             const float taperEndOffset = 27f;
@@ -2979,7 +2950,7 @@ namespace TeslaRoadster.EditorTools
                 float along = Mathf.Lerp(apronStartOffset, apronEndOffset, (float)i / apronSteps);
                 float s = Mathf.Clamp(overlook.Station + along, 0f, dirt.Distance);
                 Vector3 roadPt = dirt.At(s, out Vector3 r);
-                Vector3 pIn = roadPt + r * (dirt.Half - .12f) + Vector3.up * .012f;
+                Vector3 pIn = roadPt + r * (DirtHalfAt(dirt, s) - .08f) + Vector3.up * .012f;
                 Vector3 pOut = overlook.ToWorld(along, terraceOutMin + .05f, padY);
                 if (i > 0)
                 {
@@ -3001,8 +2972,8 @@ namespace TeslaRoadster.EditorTools
             {
                 float sEnd = Mathf.Clamp(overlook.Station + taperEndOffset, 0f, dirt.Distance);
                 Vector3 endPt = dirt.At(sEnd, out Vector3 er);
-                Vector3 taperIn = endPt + er * (dirt.Half - .12f) + Vector3.up * .012f;
-                Vector3 taperOut = endPt + er * (dirt.Half + 1.80f) - Vector3.up * .06f;
+                Vector3 taperIn = endPt + er * (DirtHalfAt(dirt, sEnd) - .08f) + Vector3.up * .012f;
+                Vector3 taperOut = endPt + er * (DirtHalfAt(dirt, sEnd) + 1.80f) - Vector3.up * .06f;
                 pad.Quad(prevIn, taperIn, taperOut, prevOut);
                 Vector3 prevOutBot = new Vector3(prevOut.x, skirtY, prevOut.z);
                 Vector3 taperOutBot = new Vector3(taperOut.x, skirtY, taperOut.z);
@@ -3010,6 +2981,19 @@ namespace TeslaRoadster.EditorTools
                 pad.Quad(prevOutBot, taperOutBot, taperOut, prevOut);
                 pad.Quad(taperInBot, taperOutBot, taperOut, taperIn);
             }
+            return pad;
+        }
+
+        private static void PlaceMountain(Transform parent, Terrain ground, Roadbed bed, Route trunk, Route dirt,
+            List<Route> allRoutes, OverlookFrame overlook, Vector3 camPos, Vector3 camTarget, StringBuilder report)
+        {
+            Transform overlookGroup = Group("Trạm dừng chân Đèo Rừng Thông", parent);
+            Transform floraGroup = Group("Rừng thông và đá sườn đèo", parent);
+            var pad = BuildOverlookPad(dirt, overlook);
+            var random = new System.Random(841);
+
+            // 1. Scenic summit turnout and rest stop.
+            float padY = overlook.PadY;
             pad.Save("Sân dừng chân Đèo Rừng Thông", Baked + "/MountainOverlookPad.asset", overlookGroup,
                 BuildMountainStoneWallMaterial(), true);
 
@@ -3095,9 +3079,10 @@ namespace TeslaRoadster.EditorTools
 
                 Vector3 center = dirt.At(bestS, out Vector3 right);
                 Vector3 fwd = Vector3.Cross(right, Vector3.up).normalized;
-                Place("Rally_Start_Arch", rallyGroup, new Vector3(center.x, bestY, center.z), -fwd);
-                Vector3 leftPillar = center - right * 7.975f;
-                Vector3 rightPillar = center + right * 7.975f;
+                var arch = Place("Rally_Start_Arch", rallyGroup, new Vector3(center.x, bestY, center.z), -fwd);
+                AuroraDirtPassBake.WidenArch(arch.transform);
+                Vector3 leftPillar = center - right * 9.97f;
+                Vector3 rightPillar = center + right * 9.97f;
                 RecordOutdoorProp(new Vector2(leftPillar.x, leftPillar.z), 3.8f);
                 RecordOutdoorProp(new Vector2(rightPillar.x, rightPillar.z), 3.8f);
                 archesPlaced++;
@@ -3113,7 +3098,7 @@ namespace TeslaRoadster.EditorTools
                 if (Coast(p) < .065f) return false;
                 if (!IsClearOfAllRoutes(p, allRoutes, r =>
                 {
-                    if (r == dirt || r.Kind == Surface.Dirt) return r.Half + Mathf.Max(5.8f, extraPad);
+                    if (r == dirt || r.Kind == Surface.Dirt) return AuroraGameModeController.DirtRaceHalfWidth + Mathf.Max(5.8f, extraPad);
                     if (r.Kind == Surface.CoastalRing) return r.Half + Mathf.Max(6.5f, extraPad);
                     if (r == trunk || r.Kind == Surface.Highway) return r.Half + Mathf.Max(7.5f, extraPad + 1.5f);
                     return r.Half + Mathf.Max(5.8f, extraPad);

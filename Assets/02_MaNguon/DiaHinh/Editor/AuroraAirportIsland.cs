@@ -176,23 +176,8 @@ namespace TeslaRoadster.EditorTools
             foreach (float x in new[] { 473f, 501f, 537f })
             {
                 if ((row + (int)x + side) % 5 == 0) continue;
-                var car = new GameObject("Xe đỗ " + (placed + 1));
-                car.transform.SetParent(parking, false);
-                car.transform.SetPositionAndRotation(new Vector3(AirportX + x, AirportLevel, AirportZ + side * row),
-                    Quaternion.Euler(0f, side > 0 ? 0f : 180f, 0f));
-                PrefabUtility.InstantiatePrefab(models[placed % models.Length], car.transform);
-                Renderer[] renderers = car.GetComponentsInChildren<Renderer>();
-                if (renderers.Length == 0) { Object.DestroyImmediate(car); continue; }
-                Bounds bounds = renderers[0].bounds;
-                foreach (Renderer renderer in renderers) bounds.Encapsulate(renderer.bounds);
-                if (bounds.size.y > bounds.size.z * .8f || bounds.size.z < 2.5f)
-                    throw new InvalidOperationException("A parked vehicle did not import upright: " + models[placed % models.Length].name);
-                Vector3 lift = Vector3.up * (AirportLevel + .03f - bounds.min.y);
-                car.transform.position += lift;
-                var box = car.AddComponent<BoxCollider>();
-                box.center = car.transform.InverseTransformPoint(bounds.center + lift);
-                box.size = bounds.size * .92f;
-                car.isStatic = true;
+                AuroraFacilityParking.PlaceParkedVehicle(models[placed % models.Length], parking,
+                    new Vector3(AirportX + x, AirportLevel + .03f, AirportZ + side * row), Vector3.forward * side, placed + 1);
                 placed++;
             }
             return placed;
