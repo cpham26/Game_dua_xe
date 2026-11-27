@@ -993,7 +993,7 @@ namespace TeslaRoadster.EditorTools
                     railEnd = 56f;
                     gravelEnd = 42f;
                     edgeEnd = 39f;
-                    markEnd = 140f;
+                    markEnd = 68f;
                 }
                 else if (IsTownWestApproach(route))
                 {
@@ -1017,7 +1017,7 @@ namespace TeslaRoadster.EditorTools
                 {
                     gravelEnd = AirportRailEndClearance;
                     edgeEnd = 1.5f;
-                    markEnd = 42f;
+                    markEnd = 25f;
                 }
                 else if (route.Kind == Surface.District)
                 {
@@ -1155,6 +1155,7 @@ namespace TeslaRoadster.EditorTools
                         });
                     }
 
+                    bool hasDirt = node.Arms.Exists(a => a.Route.Kind == Surface.Dirt);
                     // Determine allowed driver movements, exact mouth clearance, crosswalk & stop-bar station per arm
                     for (int i = 0; i < armCount; i++)
                     {
@@ -1185,7 +1186,7 @@ namespace TeslaRoadster.EditorTools
                         arm.MouthClear = Mathf.Max(clear, 4.5f);
                         bool isPavedArm = arm.Route.Kind == Surface.Highway || arm.Route.Kind == Surface.CoastalRing ||
                             arm.Route.Kind == Surface.District;
-                        arm.HasCrosswalk = isPavedArm && (armCount >= 4 || !arm.CanStraight);
+                        arm.HasCrosswalk = isPavedArm && !hasDirt;
                         arm.StopDist = arm.HasCrosswalk ? (arm.MouthClear + 4.9f) : (arm.MouthClear + 3.2f);
                     }
 
@@ -1525,8 +1526,9 @@ namespace TeslaRoadster.EditorTools
                     if (IsStationValidOnArm(arm, arm.StopDist, 1.5f))
                     {
                         float sStop = arm.Station + arm.StationDir * arm.StopDist;
+                        float innerStop = MedianHalf + 0.30f;
                         EmitSlopedStamp(White, route, sStop, -arm.StationDir,
-                            route.Half - MedianHalf - 0.40f, 0.44f, (route.Half + MedianHalf) * 0.5f, 0.041f);
+                            route.Half - innerStop - 0.40f, 0.44f, (route.Half + innerStop) * 0.5f, 0.041f);
                         StopLines++;
                     }
 
@@ -2375,7 +2377,8 @@ namespace TeslaRoadster.EditorTools
                 Crosswalks++;
                 var stop = center + outward * (junctionHalf + 5.21f) + Vector3.up * .043f;
                 float inner = laneHalf >= HalfWidth(Surface.Avenue) - .01f ? MedianHalf : 0f;
-                White.Stamp(stop, outward, laneHalf - inner - .38f, .30f, -(laneHalf + inner) * .5f);
+                float innerStop = inner > 0f ? MedianHalf + 0.30f : 0f;
+                White.Stamp(stop, outward, laneHalf - innerStop - .38f, .30f, -(laneHalf + innerStop) * .5f);
                 StopLines++;
                 if (inner == 0f) return;
                 for (int i = 0; i < BoulevardLanesPerDirection; i++)

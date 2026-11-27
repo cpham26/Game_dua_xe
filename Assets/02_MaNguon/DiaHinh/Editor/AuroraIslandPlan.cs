@@ -61,34 +61,51 @@ namespace TeslaRoadster.EditorTools
             if (!IsBoulevard(route.Kind)) yield break;
             if (route.Walkway)
             {
-                if (route.Distance <= 28f) yield break;
-                float walkStart = 12.6f;
-                float walkEnd = route.Distance - 12.6f;
+                if (route.Distance <= 12f) yield break;
+                float walkStart = 4.95f;
+                float walkEnd = route.Distance - 4.95f;
                 CivicLot school = CivicFrontage(route, -1f);
                 if (school != null && school.Model == "Island_School")
                 {
                     float crossing = school.CrossingX - route.Positions[0].x;
-                    float breakStart = Mathf.Min(walkEnd, crossing - 6f);
+                    float breakStart = Mathf.Min(walkEnd, crossing - 2.20f);
                     if (breakStart - walkStart > 1f) yield return (walkStart, breakStart);
-                    walkStart = Mathf.Max(walkStart, crossing + 6f);
+                    walkStart = Mathf.Max(walkStart, crossing + 2.20f);
                 }
                 if (walkEnd - walkStart > 1f) yield return (walkStart, walkEnd);
                 yield break;
             }
-            float setback = route.Closed ? 54f : 30f;
-            const float ringCrossingSetback = 60f;
-            float start = route.Closed ? 0f : setback;
-            float endClearance = route.Name == AirportRoadName ? 42f
-                : route.Name == "02 · Đường vào trường đua" ? 140f : setback;
+
+            if (route.MedianCuts.Count > 0)
+            {
+                var cuts = new List<(float s, float e)>(route.MedianCuts);
+                cuts.Sort((a, b) => a.s != b.s ? a.s.CompareTo(b.s) : a.e.CompareTo(b.e));
+                float cursor = 0f;
+                foreach (var cut in cuts)
+                {
+                    float cs = Mathf.Clamp(cut.s, 0f, route.Distance);
+                    float ce = Mathf.Clamp(cut.e, 0f, route.Distance);
+                    if (ce <= cs) continue;
+                    if (cs - cursor > 1f) yield return (cursor, cs);
+                    cursor = Mathf.Max(cursor, ce);
+                }
+                if (route.Distance - cursor > 1f) yield return (cursor, route.Distance);
+                yield break;
+            }
+
+            const float fallbackSetback = 25f;
+            float start = route.Closed ? 0f : fallbackSetback;
+            float endClearance = route.Name == AirportRoadName ? 25f
+                : route.Name == "02 · Đường vào trường đua" ? 68f : fallbackSetback;
             float end = route.Closed ? route.Distance : route.Distance - endClearance;
-            var cuts = new List<(float s, float e)>();
+            var fallbackCuts = new List<(float s, float e)>();
             foreach (float junction in route.Junctions)
-                cuts.Add((junction - setback, junction + setback));
+                fallbackCuts.Add((junction - fallbackSetback, junction + fallbackSetback));
             if (!route.Closed)
                 foreach (RingCrossing rc in route.RingCrossings)
-                    cuts.Add((rc.Station - ringCrossingSetback, rc.Station + ringCrossingSetback));
-            cuts.Sort((a, b) => a.s.CompareTo(b.s));
-            foreach (var cut in cuts)
+                    fallbackCuts.Add((rc.Station - fallbackSetback, rc.Station + fallbackSetback));
+            fallbackCuts.Sort((a, b) => a.s.CompareTo(b.s));
+            foreach (var cut in fallbackCuts)
             {
                 float before = Mathf.Min(end, cut.s);
                 if (before - start > 1f) yield return (start, before);
@@ -217,6 +234,7 @@ namespace TeslaRoadster.EditorTools
             internal readonly List<(float station, Route other, float otherStation)> Connections =
                 new List<(float, Route, float)>();
             internal readonly List<RingCrossing> RingCrossings = new List<RingCrossing>();
+            internal readonly List<(float start, float end)> MedianCuts = new List<(float, float)>();
             private readonly float[] naturalLevels;
             private float? startLevel, endLevel;
             internal float Distance => Stations[Stations.Length - 1];
@@ -510,7 +528,236 @@ namespace TeslaRoadster.EditorTools
             JoinRing(ring, airportAccess, AirportRingJunction);
             roads.Add(airportAccess);
             if (levelPassJunctions) LevelPassJunctions(trunk, dirt);
+            AssignMedianCuts(roads);
             return roads;
+        }
+
+        private sealed class MedianArm
+        {
+            internal Route Route;
+            internal float Station;
+            internal int StationDir;
+            internal Vector3 OutDir;
+            internal float Angle;
+            internal bool LeftHasCorner;
+            internal bool RightHasCorner;
+            internal float LeftAsphCornerT;
+            internal float RightAsphCornerT;
+        }
+
+        private static float StationDistance(Route route, float a, float b)
+        {
+            if (route.Closed)
+            {
+                a = route.WrapStation(a);
+                b = route.WrapStation(b);
+                float d = Mathf.Abs(a - b);
+                return Mathf.Min(d, route.Distance - d);
+            }
+            return Mathf.Abs(a - b);
+        }
+
+        private static void AssignMedianCuts(List<Route> roads)
+        {
+            foreach (Route route in roads) route.MedianCuts.Clear();
+
+            var clusters = new List<(Vector3 center, List<(Route route, float station)> entries)>();
+            foreach (Route route in roads)
+            {
+                if (route.Kind != Surface.Highway && route.Kind != Surface.CoastalRing &&
+                    route.Kind != Surface.Dirt && route.Kind != Surface.District)
+                    continue;
+                foreach (float rawS in route.Junctions)
+                {
+                    float s = route.Closed ? route.WrapStation(rawS) : Mathf.Clamp(rawS, 0f, route.Distance);
+                    Vector3 pos = route.AtWrapped(s, out _);
+                    int match = -1;
+                    for (int i = 0; i < clusters.Count; i++)
+                    {
+                        Vector3 c = clusters[i].center;
+                        float dx = pos.x - c.x, dz = pos.z - c.z;
+                        if (dx * dx + dz * dz < 1.5f * 1.5f) { match = i; break; }
+                    }
+                    if (match < 0)
+                    {
+                        clusters.Add((pos, new List<(Route, float)> { (route, s) }));
+                    }
+                    else
+                    {
+                        bool duplicate = false;
+                        foreach (var e in clusters[match].entries)
+                        {
+                            if (ReferenceEquals(e.route, route) && StationDistance(route, e.station, s) < 2f)
+                            {
+                                duplicate = true;
+                                break;
+                            }
+                        }
+                        if (!duplicate) clusters[match].entries.Add((route, s));
+                    }
+                }
+            }
+
+            void AddCut(Route route, float a, float b)
+            {
+                float lo = Mathf.Min(a, b);
+                float hi = Mathf.Max(a, b);
+                if (hi - lo < 0.01f) return;
+                if (route.Closed)
+                {
+                    float d = route.Distance;
+                    while (lo < 0f && hi <= 0f) { lo += d; hi += d; }
+                    while (lo >= d) { lo -= d; hi -= d; }
+                    if (lo < 0f)
+                    {
+                        route.MedianCuts.Add((0f, Mathf.Min(d, hi)));
+                        route.MedianCuts.Add((Mathf.Max(0f, lo + d), d));
+                    }
+                    else if (hi > d)
+                    {
+                        route.MedianCuts.Add((lo, d));
+                        route.MedianCuts.Add((0f, Mathf.Min(d, hi - d)));
+                    }
+                    else
+                    {
+                        route.MedianCuts.Add((lo, hi));
+                    }
+                }
+                else
+                {
+                    float s = Mathf.Clamp(lo, 0f, route.Distance);
+                    float e = Mathf.Clamp(hi, 0f, route.Distance);
+                    if (e > s + 0.01f) route.MedianCuts.Add((s, e));
+                }
+            }
+
+            var startClustered = new HashSet<Route>();
+            var endClustered = new HashSet<Route>();
+
+            foreach (var cluster in clusters)
+            {
+                if (cluster.entries.Count < 2) continue;
+                bool hasPaved = false;
+                bool hasDirt = false;
+                foreach (var e in cluster.entries)
+                {
+                    if (e.route.Kind == Surface.Highway || e.route.Kind == Surface.CoastalRing ||
+                        e.route.Kind == Surface.District)
+                        hasPaved = true;
+                    else if (e.route.Kind == Surface.Dirt)
+                        hasDirt = true;
+                }
+                if (!hasPaved) continue;
+
+                var arms = new List<MedianArm>();
+                foreach (var entry in cluster.entries)
+                {
+                    Route r = entry.route;
+                    float s = entry.station;
+                    r.AtWrapped(s, out Vector3 right);
+                    Vector3 fwd = Vector3.Cross(right, Vector3.up).normalized;
+
+                    if (r.Closed || s < r.Distance - 1.0f)
+                    {
+                        arms.Add(new MedianArm
+                        {
+                            Route = r,
+                            Station = s,
+                            StationDir = +1,
+                            OutDir = fwd,
+                            Angle = Mathf.Atan2(fwd.z, fwd.x),
+                        });
+                    }
+                    if (r.Closed || s > 1.0f)
+                    {
+                        Vector3 outDir = -fwd;
+                        arms.Add(new MedianArm
+                        {
+                            Route = r,
+                            Station = s,
+                            StationDir = -1,
+                            OutDir = outDir,
+                            Angle = Mathf.Atan2(outDir.z, outDir.x),
+                        });
+                    }
+                }
+
+                arms.Sort((a, b) => a.Angle.CompareTo(b.Angle));
+
+                int armCount = arms.Count;
+                for (int i = 0; i < armCount; i++)
+                {
+                    MedianArm a1 = arms[i];
+                    MedianArm a2 = arms[(i + 1) % armCount];
+                    float theta = a2.Angle - a1.Angle;
+                    if (theta <= 0f) theta += Mathf.PI * 2f;
+                    if (theta > 165f * Mathf.Deg2Rad) continue;
+
+                    float sinT = Mathf.Max(0.20f, Mathf.Sin(theta));
+                    float cosT = Mathf.Cos(theta);
+                    float w1 = a1.Route.Half;
+                    float w2 = a2.Route.Half;
+                    float t1Corner = (w2 + w1 * cosT) / sinT;
+                    float t2Corner = (w1 + w2 * cosT) / sinT;
+
+                    a1.LeftHasCorner = true;
+                    a1.LeftAsphCornerT = Mathf.Max(0f, t1Corner);
+                    a2.RightHasCorner = true;
+                    a2.RightAsphCornerT = Mathf.Max(0f, t2Corner);
+                }
+
+                for (int i = 0; i < armCount; i++)
+                {
+                    MedianArm arm = arms[i];
+                    if (arm.Route.Kind != Surface.Highway && arm.Route.Kind != Surface.CoastalRing &&
+                        arm.Route.Kind != Surface.District)
+                        continue;
+
+                    Vector3 inward = -arm.OutDir;
+                    float clear = Mathf.Max(arm.LeftHasCorner ? arm.LeftAsphCornerT : 0f,
+                        arm.RightHasCorner ? arm.RightAsphCornerT : 0f);
+                    for (int j = 0; j < armCount; j++)
+                    {
+                        if (i == j) continue;
+                        MedianArm other = arms[j];
+                        float dotFwd = Vector3.Dot(other.OutDir, inward);
+                        bool sameRouteStraight = ReferenceEquals(other.Route, arm.Route) && dotFwd > 0.50f;
+                        if (!sameRouteStraight && Mathf.Abs(dotFwd) < 0.92f)
+                        {
+                            float sinA = Mathf.Sqrt(Mathf.Max(0.06f, 1f - dotFwd * dotFwd));
+                            clear = Mathf.Max(clear, other.Route.Half / sinA);
+                        }
+                    }
+
+                    float mouthClear = Mathf.Max(clear, 4.5f);
+                    float cutDist = hasDirt ? (mouthClear + 3.65f) : (mouthClear + 4.35f);
+                    AddCut(arm.Route, arm.Station, arm.Station + arm.StationDir * cutDist);
+
+                    if (!arm.Route.Closed)
+                    {
+                        if (arm.Station <= 1.0f && arm.StationDir > 0) startClustered.Add(arm.Route);
+                        if (arm.Station >= arm.Route.Distance - 1.0f && arm.StationDir < 0) endClustered.Add(arm.Route);
+                    }
+                }
+            }
+
+            foreach (Route route in roads)
+            {
+                if (route.Closed || route.Walkway || !IsBoulevard(route.Kind)) continue;
+                if (!startClustered.Contains(route))
+                {
+                    float startCut = route.Name == "06 · Đường xuống bến ven vịnh" ? 4.95f : 25f;
+                    AddCut(route, 0f, startCut);
+                }
+                if (!endClustered.Contains(route))
+                {
+                    float endCut = route.Name == "03 · Đại lộ vào phố ven vịnh" ? 4.95f
+                        : route.Name == "06 · Đường xuống bến ven vịnh" ? 8.0f
+                        : route.Name == "02 · Đường vào trường đua" ? 68f
+                        : 25f;
+                    AddCut(route, route.Distance - endCut, route.Distance);
+                }
+            }
         }
 
         private static void LevelPassJunctions(Route trunk, Route dirt)

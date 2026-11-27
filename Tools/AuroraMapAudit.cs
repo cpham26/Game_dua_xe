@@ -234,15 +234,41 @@ namespace TeslaRoadster.EditorTools
             Transform trees = scene.GetRootGameObjects().Single(root => root.name == "Cây trên dải phân cách").transform;
             Check(trees.childCount > 500, $"Median trees placed: {trees.childCount}");
             int medians = 0, sidewalks = 0, holes = 0;
+            int walkwayRoutes = 0, walkwayTipChecks = 0, walkwayTipFailures = 0;
             foreach (Route route in Routes())
             {
                 if (route.Kind == Surface.Dirt || route.Kind == Surface.Track || route.Kind == Surface.Pit) continue;
-                foreach (var span in MedianSpans(route))
+                var medianSpans = MedianSpans(route).ToList();
+                foreach (var span in medianSpans)
                 for (float s = span.Start + 5f; s < span.End - 4f; s += 45f)
                 {
                     Vector3 p = route.At(s, out _);
                     medians++;
                     if (!HasSurface(p, "Thảm cỏ dải phân cách")) holes++;
+                }
+
+                if (route.Walkway && route.Distance > 28f)
+                {
+                    walkwayRoutes++;
+                    if (medianSpans.Count == 0 || medianSpans[0].Start > 5.2f || medianSpans[medianSpans.Count - 1].End < route.Distance - 5.2f)
+                    {
+                        walkwayTipFailures++;
+                        Detail(walkwayTipFailures, $"Walkway median span does not reach crosswalks: {route.Name}, spans={medianSpans.Count}");
+                    }
+                    foreach (var span in medianSpans)
+                    {
+                        walkwayTipChecks += 2;
+                        if (!HasSurface(route.At(span.Start + 0.8f, out _), "Thảm cỏ dải phân cách"))
+                        {
+                            walkwayTipFailures++;
+                            Detail(walkwayTipFailures, $"Walkway median start tip missing surface: {route.Name}, s={span.Start + 0.8f:F2}");
+                        }
+                        if (!HasSurface(route.At(span.End - 0.8f, out _), "Thảm cỏ dải phân cách"))
+                        {
+                            walkwayTipFailures++;
+                            Detail(walkwayTipFailures, $"Walkway median end tip missing surface: {route.Name}, s={span.End - 0.8f:F2}");
+                        }
+                    }
                 }
 
                 for (float s = 40f; s < route.Distance - 39f; s += 29f)
@@ -265,6 +291,8 @@ namespace TeslaRoadster.EditorTools
                 }
             }
             Check(holes == 0, $"Median and sidewalk surfaces: {medians} median and {sidewalks} sidewalk samples, {holes} missing.");
+            Check(walkwayRoutes > 0 && walkwayTipFailures == 0,
+                $"Walkway crosswalk-adjacent medians: {walkwayRoutes} routes, {walkwayTipChecks} tip surface checks, {walkwayTipFailures} failures.");
 
             int guardrailCount = 0;
             foreach (GameObject root in scene.GetRootGameObjects())

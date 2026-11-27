@@ -1116,8 +1116,18 @@ namespace TeslaRoadster.EditorTools
                     ? school.CrossingX - route.Positions[0].x : float.NegativeInfinity;
                 foreach (var span in MedianSpans(route))
                 {
-                    float treeStart = route.Walkway ? Mathf.Max(span.Start, 38f) : span.Start;
-                    float treeEnd = route.Walkway ? Mathf.Min(span.End, route.Distance - 38f) : span.End;
+                    float treeStart, treeEnd;
+                    if (route.Walkway)
+                    {
+                        treeStart = Mathf.Max(span.Start + 6f, 38f);
+                        treeEnd = Mathf.Min(span.End - 6f, route.Distance - 38f);
+                    }
+                    else
+                    {
+                        float pad = route.Closed && span.Start <= 0.05f && span.End >= route.Distance - 0.05f ? 0f : 7f;
+                        treeStart = span.Start + pad;
+                        treeEnd = span.End - pad;
+                    }
                     if (treeEnd - treeStart < 2f) continue;
                     int count = Mathf.FloorToInt((treeEnd - treeStart) / spacing);
                     for (int i = 0; i < count; i++)

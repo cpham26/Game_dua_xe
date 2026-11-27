@@ -403,44 +403,26 @@ namespace TeslaRoadster.EditorTools
             float sRingHarbour = ring.FindExactStation(Point(3650f, -210f));
             float sRingNorth = ring.FindExactStation(Point(-1420f, 6330f));
 
-            // 1. Trunk -> City merge turn (junction 304)
-            Vector3 pTrunkBefore = trunk.At(sTrunkCity + 24f, out Vector3 rT0) + rT0 * (-lat);
-            Vector3 tTrunkSouth = -Vector3.Cross(rT0, Vector3.up);
-            Vector3 pCityStart = city.At(24f, out Vector3 rC0) + rC0 * lat;
-            Vector3 tCityEast = Vector3.Cross(rC0, Vector3.up);
-            int g304In = b.AddPointIndexed(pTrunkBefore);
-            b.AddBezier(pTrunkBefore, tTrunkSouth, pCityStart, tCityEast, 6, includeStart: false);
-            int g304Out = b.AddPointIndexed(pCityStart);
-            b.Gates.Add(new AuroraStreetTraffic.Gate { entryPoint = g304In, exitPoint = g304Out, junction = 304, signalOffset = -1, turning = true });
+            // 1. Trunk -> City merge left turn (junction 304)
+            AddJunctionTurnGate(b, trunk, sTrunkCity, -1, -lat, 32f, 14.2f,
+                city, 0f, +1, lat, 32f, 14.2f, 304);
 
             // 2. City highway Eastbound + Central Avenue Eastbound + Harbour West half Eastbound
-            b.AddRouteSpan(city, 30f, city.Distance - 8f, lat, 24f);
+            b.AddRouteSpan(city, 34f, city.Distance - 8f, lat, 24f);
             AddAvenueEastboundWithGates(b, lat, stopAtShelters: false);
-            b.AddRouteSpan(harbour, 8f, sHarbourRing - 24f, lat, 22f);
+            b.AddRouteSpan(harbour, 8f, sHarbourRing - 34f, lat, 22f);
 
-            // 3. Harbour Eastbound -> Ring Northbound (junction 303)
-            Vector3 pH0 = harbour.At(sHarbourRing - 22f, out Vector3 rH0) + rH0 * lat;
-            Vector3 tHEast = Vector3.Cross(rH0, Vector3.up);
-            Vector3 pR0 = ring.AtWrapped(sRingHarbour + 24f, out Vector3 rR0) + rR0 * lat;
-            Vector3 tRNorth = Vector3.Cross(rR0, Vector3.up);
-            int g303In = b.AddPointIndexed(pH0);
-            b.AddBezier(pH0, tHEast, pR0, tRNorth, 6, includeStart: false);
-            int g303Out = b.AddPointIndexed(pR0);
-            b.Gates.Add(new AuroraStreetTraffic.Gate { entryPoint = g303In, exitPoint = g303Out, junction = 303, signalOffset = -1, turning = true });
+            // 3. Harbour Eastbound -> Ring Northbound left turn (junction 303)
+            AddJunctionTurnGate(b, harbour, sHarbourRing, +1, lat, 32f, 14.2f,
+                ring, sRingHarbour, +1, lat, 32f, 14.2f, 303);
 
-            // 4. Ring NE coast -> North Trunk (junction 302)
-            b.AddRingSpan(ring, sRingHarbour + 28f, sRingNorth - 24f, lat, 28f);
-            Vector3 pR1 = ring.AtWrapped(sRingNorth - 22f, out Vector3 rR1) + rR1 * lat;
-            Vector3 tRWest = Vector3.Cross(rR1, Vector3.up);
-            Vector3 pTNorth = trunk.At(sTrunkNorth - 24f, out Vector3 rTN) + rTN * (-lat);
-            Vector3 tTSouth = -Vector3.Cross(rTN, Vector3.up);
-            int g302In = b.AddPointIndexed(pR1);
-            b.AddBezier(pR1, tRWest, pTNorth, tTSouth, 6, includeStart: false);
-            int g302Out = b.AddPointIndexed(pTNorth);
-            b.Gates.Add(new AuroraStreetTraffic.Gate { entryPoint = g302In, exitPoint = g302Out, junction = 302, signalOffset = -1, turning = true });
+            // 4. Ring NE coast -> North Trunk left turn (junction 302)
+            b.AddRingSpan(ring, sRingHarbour + 34f, sRingNorth - 34f, lat, 28f);
+            AddJunctionTurnGate(b, ring, sRingNorth, +1, lat, 32f, 14.2f,
+                trunk, sTrunkNorth, -1, -lat, 32f, 14.2f, 302);
 
             // 5. Trunk Southbound back down to (240, -210)
-            b.AddRouteSpan(trunk, sTrunkNorth - 28f, sTrunkCity + 28f, -lat, 28f);
+            b.AddRouteSpan(trunk, sTrunkNorth - 34f, sTrunkCity + 34f, -lat, 28f);
 
             return b.Build(label, walking: false, highway: true, speed: 15.5f + lane * 0.4f, population: population);
         }
@@ -459,38 +441,25 @@ namespace TeslaRoadster.EditorTools
             float sRingSouth = ring.FindExactStation(Point(-1520f, -6920f));
 
             // 1. Harbour Westbound -> Central Avenue Westbound -> City Westbound
-            Vector3 pH0 = harbour.At(sHarbourRing - 24f, out Vector3 rH0) + rH0 * (-lat);
-            b.AddPoint(pH0);
-            b.AddRouteSpan(harbour, sHarbourRing - 26f, 8f, -lat, 22f);
+            b.AddRouteSpan(harbour, sHarbourRing - 34f, 8f, -lat, 22f);
             AddAvenueWestboundWithGates(b, lat, stopAtShelters: false);
-            b.AddRouteSpan(city, city.Distance - 8f, 26f, -lat, 24f);
+            b.AddRouteSpan(city, city.Distance - 8f, 34f, -lat, 24f);
 
-            // 2. City Westbound -> Trunk Southbound (junction 304)
-            Vector3 pCEnd = city.At(22f, out Vector3 rCEnd) + rCEnd * (-lat);
-            Vector3 tCWest = -Vector3.Cross(rCEnd, Vector3.up);
-            Vector3 pTSouthStart = trunk.At(sTrunkCity - 24f, out Vector3 rTS) + rTS * (-lat);
-            Vector3 tTSouth = -Vector3.Cross(rTS, Vector3.up);
-            int g304In = b.AddPointIndexed(pCEnd);
-            b.AddBezier(pCEnd, tCWest, pTSouthStart, tTSouth, 6, includeStart: false);
-            int g304Out = b.AddPointIndexed(pTSouthStart);
-            b.Gates.Add(new AuroraStreetTraffic.Gate { entryPoint = g304In, exitPoint = g304Out, junction = 304, signalOffset = -1, turning = true });
+            // 2. City Westbound -> Trunk Southbound left turn (junction 304)
+            AddJunctionTurnGate(b, city, 0f, -1, -lat, 32f, 14.2f,
+                trunk, sTrunkCity, -1, -lat, 32f, 14.2f, 304);
 
             // 3. Trunk Southbound -> Circuit Access gate (307) -> South Coast Ring (junction 301)
-            b.AddRouteSpan(trunk, sTrunkCity - 28f, sTrunkCircuit + 26f, -lat, 28f);
+            b.AddRouteSpan(trunk, sTrunkCity - 34f, sTrunkCircuit + 26f, -lat, 28f);
             AddStraightTrunkGate(b, trunk, sTrunkCircuit, -lat, 307, southbound: true);
-            b.AddRouteSpan(trunk, sTrunkCircuit - 26f, sTrunkSouth + 24f, -lat, 28f);
+            b.AddRouteSpan(trunk, sTrunkCircuit - 26f, sTrunkSouth + 34f, -lat, 28f);
 
-            Vector3 pTSouthEnd = trunk.At(sTrunkSouth + 22f, out Vector3 rTEnd) + rTEnd * (-lat);
-            Vector3 tTSouthEnd = -Vector3.Cross(rTEnd, Vector3.up);
-            Vector3 pRSouth = ring.AtWrapped(sRingSouth + 24f, out Vector3 rRS) + rRS * lat;
-            Vector3 tRSouthEast = Vector3.Cross(rRS, Vector3.up);
-            int g301In = b.AddPointIndexed(pTSouthEnd);
-            b.AddBezier(pTSouthEnd, tTSouthEnd, pRSouth, tRSouthEast, 6, includeStart: false);
-            int g301Out = b.AddPointIndexed(pRSouth);
-            b.Gates.Add(new AuroraStreetTraffic.Gate { entryPoint = g301In, exitPoint = g301Out, junction = 301, signalOffset = -1, turning = true });
+            // 3b. South Trunk -> South Coast Ring Eastbound left turn (junction 301)
+            AddJunctionTurnGate(b, trunk, sTrunkSouth, -1, -lat, 32f, 14.2f,
+                ring, sRingSouth, +1, lat, 32f, 14.2f, 301);
 
             // 4. Ring SE coast -> Airport gate (305) -> Harbour Westbound (junction 303)
-            b.AddRingSpan(ring, sRingSouth + 28f, sRingAirport - 26f, lat, 28f);
+            b.AddRingSpan(ring, sRingSouth + 34f, sRingAirport - 26f, lat, 28f);
             Vector3 pAirIn = ring.AtWrapped(sRingAirport - 21f, out Vector3 rAirIn) + rAirIn * lat;
             int g305In = b.AddPointIndexed(pAirIn);
             b.AddPoint(ring.AtWrapped(sRingAirport, out Vector3 rAirMid) + rAirMid * lat);
@@ -498,15 +467,10 @@ namespace TeslaRoadster.EditorTools
             int g305Out = b.AddPointIndexed(pAirOut);
             b.Gates.Add(new AuroraStreetTraffic.Gate { entryPoint = g305In, exitPoint = g305Out, junction = 305, signalOffset = -1 });
 
-            b.AddRingSpan(ring, sRingAirport + 26f, sRingHarbour - 24f, lat, 28f);
-            Vector3 pRHarbour = ring.AtWrapped(sRingHarbour - 22f, out Vector3 rRH) + rRH * lat;
-            Vector3 tRNorth = Vector3.Cross(rRH, Vector3.up);
-            Vector3 pHWest = harbour.At(sHarbourRing - 24f, out Vector3 rHW) + rHW * (-lat);
-            Vector3 tHWest = -Vector3.Cross(rHW, Vector3.up);
-            int g303In = b.AddPointIndexed(pRHarbour);
-            b.AddBezier(pRHarbour, tRNorth, pHWest, tHWest, 6, includeStart: false);
-            int g303Out = b.AddPointIndexed(pHWest);
-            b.Gates.Add(new AuroraStreetTraffic.Gate { entryPoint = g303In, exitPoint = g303Out, junction = 303, signalOffset = -1, turning = true });
+            b.AddRingSpan(ring, sRingAirport + 26f, sRingHarbour - 34f, lat, 28f);
+            // Ring Northbound -> Harbour Westbound left turn (junction 303)
+            AddJunctionTurnGate(b, ring, sRingHarbour, +1, lat, 32f, 14.2f,
+                harbour, sHarbourRing, -1, -lat, 32f, 14.2f, 303);
 
             return b.Build(label, walking: false, highway: true, speed: 15.5f + lane * 0.4f, population: population);
         }
@@ -524,28 +488,22 @@ namespace TeslaRoadster.EditorTools
             float sRingNorth = ring.FindExactStation(Point(-1420f, 6330f));
 
             // 1. Trunk Southbound: North (302) -> City/West (304) -> Circuit (307) -> South (301)
-            b.AddRouteSpan(trunk, sTrunkNorth - 26f, sTrunkCity + 26f, -lat, 28f);
+            b.AddRouteSpan(trunk, sTrunkNorth - 34f, sTrunkCity + 26f, -lat, 28f);
             AddStraightTrunkGate(b, trunk, sTrunkCity, -lat, 304, southbound: true);
             b.AddRouteSpan(trunk, sTrunkCity - 26f, sTrunkCircuit + 26f, -lat, 28f);
             AddStraightTrunkGate(b, trunk, sTrunkCircuit, -lat, 307, southbound: true);
-            b.AddRouteSpan(trunk, sTrunkCircuit - 26f, sTrunkSouth + 26f, -lat, 28f);
+            b.AddRouteSpan(trunk, sTrunkCircuit - 26f, sTrunkSouth + 30f, -lat, 28f);
 
-            // 2. South Trunk -> Ring West Coast Northbound (junction 301, clockwise = -lat on ring)
-            Vector3 pTSouth = trunk.At(sTrunkSouth + 22f, out Vector3 rTS) + rTS * (-lat);
-            Vector3 tTSouth = -Vector3.Cross(rTS, Vector3.up);
-            Vector3 pRSouth = ring.AtWrapped(sRingSouth - 24f, out Vector3 rRS) + rRS * (-lat);
-            Vector3 tRWest = -Vector3.Cross(rRS, Vector3.up);
-            int g301In = b.AddPointIndexed(pTSouth);
-            b.AddBezier(pTSouth, tTSouth, pRSouth, tRWest, 6, includeStart: false);
-            int g301Out = b.AddPointIndexed(pRSouth);
-            b.Gates.Add(new AuroraStreetTraffic.Gate { entryPoint = g301In, exitPoint = g301Out, junction = 301, signalOffset = -1, turning = true });
+            // 2. South Trunk -> Ring West Coast Northbound right turn (junction 301, clockwise = -lat on ring)
+            AddJunctionTurnGate(b, trunk, sTrunkSouth, -1, -lat, 28f, 28f,
+                ring, sRingSouth, -1, -lat, 28f, 28f, 301);
 
             // 3. Ring West Coast Northbound (decreasing station) past West Blvd (306) to North Trunk (302)
             float spanToWest = sRingSouth - sRingWest;
-            int steps1 = Mathf.Max(4, Mathf.CeilToInt((spanToWest - 50f) / 28f));
+            int steps1 = Mathf.Max(4, Mathf.CeilToInt((spanToWest - 56f) / 28f));
             for (int i = 0; i <= steps1; i++)
             {
-                float s = Mathf.Lerp(sRingSouth - 26f, sRingWest + 26f, (float)i / steps1);
+                float s = Mathf.Lerp(sRingSouth - 30f, sRingWest + 26f, (float)i / steps1);
                 Vector3 pos = ring.AtWrapped(s, out Vector3 r);
                 b.AddPoint(pos + r * (-lat));
             }
@@ -555,23 +513,17 @@ namespace TeslaRoadster.EditorTools
             b.Gates.Add(new AuroraStreetTraffic.Gate { entryPoint = g306In, exitPoint = g306Out, junction = 306, signalOffset = -1 });
 
             float spanToNorth = sRingWest - sRingNorth;
-            int steps2 = Mathf.Max(4, Mathf.CeilToInt((spanToNorth - 50f) / 28f));
+            int steps2 = Mathf.Max(4, Mathf.CeilToInt((spanToNorth - 60f) / 28f));
             for (int i = 0; i <= steps2; i++)
             {
-                float s = Mathf.Lerp(sRingWest - 26f, sRingNorth + 26f, (float)i / steps2);
+                float s = Mathf.Lerp(sRingWest - 26f, sRingNorth + 34f, (float)i / steps2);
                 Vector3 pos = ring.AtWrapped(s, out Vector3 r);
                 b.AddPoint(pos + r * (-lat));
             }
 
-            // 4. Ring West -> Trunk Southbound (junction 302)
-            Vector3 pRNorth = ring.AtWrapped(sRingNorth + 22f, out Vector3 rRN) + rRN * (-lat);
-            Vector3 tREast = -Vector3.Cross(rRN, Vector3.up);
-            Vector3 pTNorth = trunk.At(sTrunkNorth - 24f, out Vector3 rTN) + rTN * (-lat);
-            Vector3 tTSouth0 = -Vector3.Cross(rTN, Vector3.up);
-            int g302In = b.AddPointIndexed(pRNorth);
-            b.AddBezier(pRNorth, tREast, pTNorth, tTSouth0, 6, includeStart: false);
-            int g302Out = b.AddPointIndexed(pTNorth);
-            b.Gates.Add(new AuroraStreetTraffic.Gate { entryPoint = g302In, exitPoint = g302Out, junction = 302, signalOffset = -1, turning = true });
+            // 4. Ring West -> Trunk Southbound right turn (junction 302)
+            AddJunctionTurnGate(b, ring, sRingNorth, -1, -lat, 32f, 32f,
+                trunk, sTrunkNorth, -1, -lat, 32f, 32f, 302);
 
             return b.Build(label, walking: false, highway: true, speed: 17.5f + lane * 0.5f, population: population);
         }
@@ -777,35 +729,19 @@ namespace TeslaRoadster.EditorTools
         {
             var b = new LaneBuilder();
             float lat = BoulevardLaneCenter(lane);
-            float turnStart = access.Distance - 40f;
-            float turnApex = access.Distance - 25f - lane * 1.1f; // Terminal throat (median stops 42f before end)
+            // Terminal throat (median stops 25f before end)
+            float turnStart = access.Distance - 23.5f;
+            float turnApex = access.Distance - 7.5f - lane * 0.9f;
 
             // Outbound from Coastal Ring (305) down airportAccess
             b.AddRouteSpan(access, 28f, turnStart, lat, 24f);
-
-            Vector3 pOut = access.At(turnStart, out Vector3 rOut);
-            Vector3 fwdOut = Vector3.Cross(rOut, Vector3.up).normalized;
-            Vector3 p0 = pOut + rOut * lat;
-            Vector3 pTip = access.At(turnApex, out Vector3 rTip);
-            Vector3 tTip = -rTip;
-            Vector3 p1 = pOut - rOut * lat;
-            b.AddBezier(p0, fwdOut, pTip, tTip, 5, includeStart: false);
-            b.AddBezier(pTip, tTip, p1, -fwdOut, 5, includeStart: false);
+            AddFreeUTurn(b, access, turnStart, turnApex, lat);
 
             // Return NE back to Coastal Ring (305)
             b.AddRouteSpan(access, turnStart - 4f, 28f, -lat, 24f);
 
             // Junction 305 turnaround at Coastal Ring mouth (yields to Coastal Ring lanes via jid 305)
-            Vector3 pRingIn = access.At(26f, out Vector3 rR0) - rR0 * lat;
-            Vector3 fwdIn = -Vector3.Cross(rR0, Vector3.up).normalized;
-            Vector3 pRingApex = access.At(4f, out Vector3 rRM);
-            Vector3 pRingOut = access.At(26f, out Vector3 rR1) + rR1 * lat;
-            Vector3 fwdOut2 = Vector3.Cross(rR1, Vector3.up).normalized;
-            int gIn = b.AddPointIndexed(pRingIn);
-            b.AddBezier(pRingIn, fwdIn, pRingApex, rRM, 4, includeStart: false);
-            b.AddBezier(pRingApex, rRM, pRingOut, fwdOut2, 4, includeStart: false);
-            int gOut = b.AddPointIndexed(pRingOut);
-            b.Gates.Add(new AuroraStreetTraffic.Gate { entryPoint = gIn, exitPoint = gOut, junction = 305, signalOffset = -1, turning = true });
+            AddEndpointUTurnGate(b, access, 26f, 13.8f, 3.5f, lat, 305, atEnd: false);
 
             return b.Build(label, walking: false, highway: true, speed: 15.8f + lane * 0.45f, population: population);
         }
@@ -841,7 +777,7 @@ namespace TeslaRoadster.EditorTools
                 b.AddRouteSpan(blvd, sHomesOnBlvd + 24f, blvd.Distance - 28f, lat, 24f);
 
                 // U-turn inside Trunk 304 junction mouth
-                AddEndpointUTurnGate(b, blvd, blvd.Distance - 26f, blvd.Distance - 4f, lat, 304, atEnd: true);
+                AddEndpointUTurnGate(b, blvd, 26f, 13.8f, 3.5f, lat, 304, atEnd: true);
 
                 b.AddRouteSpan(blvd, blvd.Distance - 28f, sHomesOnBlvd + 24f, -lat, 24f);
                 AddStraightTurnGate(b, blvd, sHomesOnBlvd, -lat, 309, forward: false);
@@ -850,7 +786,7 @@ namespace TeslaRoadster.EditorTools
                 b.AddRouteSpan(blvd, sStadiumOnBlvd - 24f, 28f, -lat, 24f);
 
                 // U-turn inside West Coastal Ring 306 junction mouth
-                AddEndpointUTurnGate(b, blvd, 26f, 4f, lat, 306, atEnd: false);
+                AddEndpointUTurnGate(b, blvd, 26f, 13.8f, 3.5f, lat, 306, atEnd: false);
 
                 lanes.Add(b.Build($"Tây Vịnh · Trục Đông–Tây · Làn {lane + 1}",
                     walking: false, highway: true, speed: 16.0f + lane * 0.4f, population: 7));
@@ -861,22 +797,28 @@ namespace TeslaRoadster.EditorTools
             {
                 var b = new LaneBuilder();
                 float lat = BoulevardLaneCenter(lane);
+                float stadiumTurnStart = stadiumFrontage.Distance - 23.5f;
+                float stadiumTurnApex = stadiumFrontage.Distance - 7.5f - lane * 0.9f;
 
-                b.AddRouteSpan(blvd, 28f, sStadiumOnBlvd - 24f, lat, 22f);
-                AddConnectionTurnGate(b, blvd, sStadiumOnBlvd - 22f, +1, lat, stadiumAccess, 22f, +1, lat, 308);
-                b.AddRouteSpan(stadiumAccess, 24f, sFrontageOnAccess - 24f, lat, 20f);
-                AddConnectionTurnGate(b, stadiumAccess, sFrontageOnAccess - 22f, +1, lat, stadiumFrontage, 22f, +1, lat, 310);
-                b.AddRouteSpan(stadiumFrontage, 24f, stadiumFrontage.Distance - 34f, lat, 22f);
+                b.AddRouteSpan(blvd, 28f, sStadiumOnBlvd - 34f, lat, 22f);
+                AddJunctionTurnGate(b, blvd, sStadiumOnBlvd, +1, lat, 32f, 14.2f,
+                    stadiumAccess, 0f, +1, lat, 32f, 14.2f, 308, bezierSteps: 5);
+                b.AddRouteSpan(stadiumAccess, 34f, sFrontageOnAccess - 24f, lat, 20f);
+                AddJunctionTurnGate(b, stadiumAccess, sFrontageOnAccess, +1, lat, 22f, 22f,
+                    stadiumFrontage, 0f, +1, lat, 22f, 22f, 310, bezierSteps: 5);
+                b.AddRouteSpan(stadiumFrontage, 24f, stadiumTurnStart, lat, 22f);
 
-                // Open turnaround before end of stadiumFrontage (median stops 30f before end)
-                AddFreeUTurn(b, stadiumFrontage, stadiumFrontage.Distance - 32f, stadiumFrontage.Distance - 14f - lane * 0.9f, lat);
+                // Open turnaround before end of stadiumFrontage (median stops 25f before end)
+                AddFreeUTurn(b, stadiumFrontage, stadiumTurnStart, stadiumTurnApex, lat);
 
-                b.AddRouteSpan(stadiumFrontage, stadiumFrontage.Distance - 34f, 24f, -lat, 22f);
-                AddConnectionTurnGate(b, stadiumFrontage, 22f, -1, -lat, stadiumAccess, sFrontageOnAccess - 22f, -1, -lat, 310);
-                b.AddRouteSpan(stadiumAccess, sFrontageOnAccess - 24f, 24f, -lat, 20f);
-                AddConnectionTurnGate(b, stadiumAccess, 22f, -1, -lat, blvd, sStadiumOnBlvd - 22f, -1, -lat, 308);
+                b.AddRouteSpan(stadiumFrontage, stadiumTurnStart - 4f, 34f, -lat, 22f);
+                AddJunctionTurnGate(b, stadiumFrontage, 0f, -1, -lat, 32f, 14.2f,
+                    stadiumAccess, sFrontageOnAccess, -1, -lat, 32f, 14.2f, 310, bezierSteps: 5);
+                b.AddRouteSpan(stadiumAccess, sFrontageOnAccess - 34f, 24f, -lat, 20f);
+                AddJunctionTurnGate(b, stadiumAccess, 0f, -1, -lat, 22f, 22f,
+                    blvd, sStadiumOnBlvd, -1, -lat, 22f, 22f, 308, bezierSteps: 5);
                 b.AddRouteSpan(blvd, sStadiumOnBlvd - 24f, 28f, -lat, 22f);
-                AddEndpointUTurnGate(b, blvd, 26f, 4f, lat, 306, atEnd: false);
+                AddEndpointUTurnGate(b, blvd, 26f, 13.8f, 3.5f, lat, 306, atEnd: false);
 
                 lanes.Add(b.Build($"Tây Vịnh · Khu Thể thao · Làn {lane + 1}",
                     walking: false, highway: true, speed: 12.2f + lane * 0.35f, population: lane % 2 == 0 ? 4 : 3));
@@ -887,26 +829,32 @@ namespace TeslaRoadster.EditorTools
             {
                 var b = new LaneBuilder();
                 float lat = BoulevardLaneCenter(lane);
+                float homesTurnStart = homesStreet.Distance - 23.5f;
+                float homesTurnApex = homesStreet.Distance - 7.5f - lane * 0.9f;
 
                 b.AddRouteSpan(blvd, 28f, sStadiumOnBlvd - 24f, lat, 22f);
                 AddStraightTurnGate(b, blvd, sStadiumOnBlvd, lat, 308, forward: true);
                 b.AddRouteSpan(blvd, sStadiumOnBlvd + 24f, sHomesOnBlvd - 24f, lat, 22f);
-                AddConnectionTurnGate(b, blvd, sHomesOnBlvd - 22f, +1, lat, homesAccess, 22f, +1, lat, 309);
+                AddJunctionTurnGate(b, blvd, sHomesOnBlvd, +1, lat, 22f, 22f,
+                    homesAccess, 0f, +1, lat, 22f, 22f, 309, bezierSteps: 5);
                 b.AddRouteSpan(homesAccess, 24f, sHomesOnAccess - 24f, lat, 20f);
-                AddConnectionTurnGate(b, homesAccess, sHomesOnAccess - 22f, +1, lat, homesStreet, 22f, +1, lat, 311);
-                b.AddRouteSpan(homesStreet, 24f, homesStreet.Distance - 34f, lat, 22f);
+                AddJunctionTurnGate(b, homesAccess, sHomesOnAccess, +1, lat, 22f, 22f,
+                    homesStreet, 0f, +1, lat, 22f, 22f, 311, bezierSteps: 5);
+                b.AddRouteSpan(homesStreet, 24f, homesTurnStart, lat, 22f);
 
-                // Open turnaround before end of homesStreet (median stops 30f before end)
-                AddFreeUTurn(b, homesStreet, homesStreet.Distance - 32f, homesStreet.Distance - 14f - lane * 0.9f, lat);
+                // Open turnaround before end of homesStreet (median stops 25f before end)
+                AddFreeUTurn(b, homesStreet, homesTurnStart, homesTurnApex, lat);
 
-                b.AddRouteSpan(homesStreet, homesStreet.Distance - 34f, 24f, -lat, 22f);
-                AddConnectionTurnGate(b, homesStreet, 22f, -1, -lat, homesAccess, sHomesOnAccess - 22f, -1, -lat, 311);
-                b.AddRouteSpan(homesAccess, sHomesOnAccess - 24f, 24f, -lat, 20f);
-                AddConnectionTurnGate(b, homesAccess, 22f, -1, -lat, blvd, sHomesOnBlvd - 22f, -1, -lat, 309);
-                b.AddRouteSpan(blvd, sHomesOnBlvd - 24f, sStadiumOnBlvd + 24f, -lat, 22f);
+                b.AddRouteSpan(homesStreet, homesTurnStart - 4f, 34f, -lat, 22f);
+                AddJunctionTurnGate(b, homesStreet, 0f, -1, -lat, 32f, 14.2f,
+                    homesAccess, sHomesOnAccess, -1, -lat, 32f, 14.2f, 311, bezierSteps: 5);
+                b.AddRouteSpan(homesAccess, sHomesOnAccess - 34f, 34f, -lat, 20f);
+                AddJunctionTurnGate(b, homesAccess, 0f, -1, -lat, 32f, 14.2f,
+                    blvd, sHomesOnBlvd, -1, -lat, 32f, 14.2f, 309, bezierSteps: 5);
+                b.AddRouteSpan(blvd, sHomesOnBlvd - 34f, sStadiumOnBlvd + 24f, -lat, 22f);
                 AddStraightTurnGate(b, blvd, sStadiumOnBlvd, -lat, 308, forward: false);
                 b.AddRouteSpan(blvd, sStadiumOnBlvd - 24f, 28f, -lat, 22f);
-                AddEndpointUTurnGate(b, blvd, 26f, 4f, lat, 306, atEnd: false);
+                AddEndpointUTurnGate(b, blvd, 26f, 13.8f, 3.5f, lat, 306, atEnd: false);
 
                 lanes.Add(b.Build($"Tây Vịnh · Phố Nhà vườn · Làn {lane + 1}",
                     walking: false, highway: true, speed: 12.0f + lane * 0.35f, population: lane % 2 == 0 ? 4 : 3));
@@ -922,33 +870,70 @@ namespace TeslaRoadster.EditorTools
             b.Gates.Add(new AuroraStreetTraffic.Gate { entryPoint = gIn, exitPoint = gOut, junction = jid, signalOffset = -1 });
         }
 
-        private static void AddConnectionTurnGate(LaneBuilder b, Route from, float fromS, int fromDir, float fromLat,
-            Route to, float toS, int toDir, float toLat, int jid)
+        private static void AddJunctionTurnGate(LaneBuilder b,
+            Route from, float fromCenterS, int fromDir, float fromLat, float fromGateDist, float fromTurnDist,
+            Route to, float toCenterS, int toDir, float toLat, float toGateDist, float toTurnDist,
+            int jid, int bezierSteps = 6)
         {
-            Vector3 p0 = from.At(fromS, out Vector3 r0) + r0 * fromLat;
+            float fromGateS = fromCenterS - fromDir * fromGateDist;
+            float fromTurnS = fromCenterS - fromDir * fromTurnDist;
+            float toTurnS = toCenterS + toDir * toTurnDist;
+            float toGateS = toCenterS + toDir * toGateDist;
+
+            int gIn = b.AddPointIndexed(from.AtWrapped(fromGateS, out Vector3 rGateIn) + rGateIn * fromLat);
+            if (Mathf.Abs(fromGateDist - fromTurnDist) > 0.25f)
+            {
+                int approachSteps = Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(fromGateDist - fromTurnDist) / 6f));
+                for (int i = 1; i <= approachSteps; i++)
+                {
+                    float s = Mathf.Lerp(fromGateS, fromTurnS, (float)i / approachSteps);
+                    b.AddPoint(from.AtWrapped(s, out Vector3 r) + r * fromLat);
+                }
+            }
+
+            Vector3 p0 = from.AtWrapped(fromTurnS, out Vector3 r0) + r0 * fromLat;
             Vector3 t0 = Vector3.Cross(r0, Vector3.up).normalized * fromDir;
-            Vector3 p1 = to.At(toS, out Vector3 r1) + r1 * toLat;
+            Vector3 p1 = to.AtWrapped(toTurnS, out Vector3 r1) + r1 * toLat;
             Vector3 t1 = Vector3.Cross(r1, Vector3.up).normalized * toDir;
-            int gIn = b.AddPointIndexed(p0);
-            b.AddBezier(p0, t0, p1, t1, 5, includeStart: false);
-            int gOut = b.AddPointIndexed(p1);
+            b.AddBezier(p0, t0, p1, t1, bezierSteps, includeStart: false);
+
+            if (Mathf.Abs(toGateDist - toTurnDist) > 0.25f)
+            {
+                int exitSteps = Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(toGateDist - toTurnDist) / 6f));
+                for (int i = 1; i <= exitSteps; i++)
+                {
+                    float s = Mathf.Lerp(toTurnS, toGateS, (float)i / exitSteps);
+                    b.AddPoint(to.AtWrapped(s, out Vector3 r) + r * toLat);
+                }
+            }
+
+            int gOut = b.AddPointIndexed(to.AtWrapped(toGateS, out Vector3 rGateOut) + rGateOut * toLat);
             b.Gates.Add(new AuroraStreetTraffic.Gate { entryPoint = gIn, exitPoint = gOut, junction = jid, signalOffset = -1, turning = true });
         }
 
-        private static void AddEndpointUTurnGate(LaneBuilder b, Route route, float edgeS, float apexS, float lat, int jid, bool atEnd)
+        private static void AddEndpointUTurnGate(LaneBuilder b, Route route, float gateDist, float turnEdgeDist, float apexDist,
+            float lat, int jid, bool atEnd)
         {
+            float gateS = atEnd ? route.Distance - gateDist : gateDist;
+            float turnEdgeS = atEnd ? route.Distance - turnEdgeDist : turnEdgeDist;
+            float apexS = atEnd ? route.Distance - apexDist : apexDist;
             float inLat = atEnd ? lat : -lat;
             float outLat = -inLat;
-            Vector3 pIn = route.At(edgeS, out Vector3 r0) + r0 * inLat;
+
+            int gIn = b.AddPointIndexed(route.At(gateS, out Vector3 rGateIn) + rGateIn * inLat);
+            b.AddRouteSpan(route, gateS, turnEdgeS, inLat, 6f);
+
+            Vector3 pIn = route.At(turnEdgeS, out Vector3 r0) + r0 * inLat;
             Vector3 tIn = Vector3.Cross(r0, Vector3.up).normalized * (atEnd ? 1f : -1f);
             Vector3 pApex = route.At(apexS, out Vector3 rM);
-            Vector3 tApex = (atEnd ? -rM : rM);
-            Vector3 pOut = route.At(edgeS, out Vector3 r1) + r1 * outLat;
+            Vector3 tApex = atEnd ? -rM : rM;
+            Vector3 pOut = route.At(turnEdgeS, out Vector3 r1) + r1 * outLat;
             Vector3 tOut = -tIn;
-            int gIn = b.AddPointIndexed(pIn);
             b.AddBezier(pIn, tIn, pApex, tApex, 4, includeStart: false);
             b.AddBezier(pApex, tApex, pOut, tOut, 4, includeStart: false);
-            int gOut = b.AddPointIndexed(pOut);
+
+            b.AddRouteSpan(route, turnEdgeS, gateS, outLat, 6f);
+            int gOut = b.AddPointIndexed(route.At(gateS, out Vector3 rGateOut) + rGateOut * outLat);
             b.Gates.Add(new AuroraStreetTraffic.Gate { entryPoint = gIn, exitPoint = gOut, junction = jid, signalOffset = -1, turning = true });
         }
 
@@ -966,14 +951,14 @@ namespace TeslaRoadster.EditorTools
         {
             var b = new LaneBuilder();
             float lat = BoulevardLaneCenter(lane);
-            // Turn around ~90m before the circuit paddock gate (median ends 140f before access.Distance)
-            float uTurnStart = access.Distance - 138f;
-            float uTurnApex = access.Distance - 122f - lane * 0.9f;
+            // Turn around before the circuit paddock gate (median ends 68f before access.Distance)
+            float uTurnStart = access.Distance - 66f;
+            float uTurnApex = access.Distance - 49f - lane * 0.9f;
 
             b.AddRouteSpan(access, 28f, uTurnStart, lat, 22f);
             AddFreeUTurn(b, access, uTurnStart, uTurnApex, lat);
             b.AddRouteSpan(access, uTurnStart - 4f, 28f, -lat, 22f);
-            AddEndpointUTurnGate(b, access, 26f, 4f, lat, 307, atEnd: false);
+            AddEndpointUTurnGate(b, access, 26f, 13.8f, 3.5f, lat, 307, atEnd: false);
 
             return b.Build(label, walking: false, highway: true, speed: 14.8f + lane * 0.4f, population: population);
         }
