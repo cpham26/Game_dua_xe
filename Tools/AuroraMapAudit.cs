@@ -235,7 +235,8 @@ namespace TeslaRoadster.EditorTools
             Check(trees.childCount > 500, $"Median trees placed: {trees.childCount}");
             int medians = 0, sidewalks = 0, holes = 0;
             int walkwayRoutes = 0, walkwayTipChecks = 0, walkwayTipFailures = 0;
-            foreach (Route route in Routes())
+            List<Route> allRoutes = Routes();
+            foreach (Route route in allRoutes)
             {
                 if (route.Kind == Surface.Dirt || route.Kind == Surface.Track || route.Kind == Surface.Pit) continue;
                 var medianSpans = MedianSpans(route).ToList();
@@ -273,7 +274,7 @@ namespace TeslaRoadster.EditorTools
 
                 for (float s = 40f; s < route.Distance - 39f; s += 29f)
                 {
-                    if (route.Junctions.Any(junction => Mathf.Abs(s - junction) < 46f)) continue;
+                    if (route.Junctions.Any(junction => RouteStationDistance(route, s, junction) < 55f)) continue;
                     // City blocks contain driveway and civic-lot curb ramps at their midpoints.
                     if (route.Walkway && Mathf.Abs(s - route.Distance * .5f) < 45f) continue;
                     Vector3 p = route.At(s, out Vector3 right);
@@ -293,6 +294,68 @@ namespace TeslaRoadster.EditorTools
             Check(holes == 0, $"Median and sidewalk surfaces: {medians} median and {sidewalks} sidewalk samples, {holes} missing.");
             Check(walkwayRoutes > 0 && walkwayTipFailures == 0,
                 $"Walkway crosswalk-adjacent medians: {walkwayRoutes} routes, {walkwayTipChecks} tip surface checks, {walkwayTipFailures} failures.");
+
+            var corners = new[]
+            {
+                (name: "WestStadiumNW", x: -3150f, z: 250f, dx1: 1f, dz1: 0f, dx2: 0f, dz2: -1f),
+                (name: "WestStadiumNE", x: -2440f, z: 250f, dx1: -1f, dz1: 0f, dx2: 0f, dz2: -1f),
+                (name: "WestHomesSE", x: -2660f, z: -170f, dx1: -1f, dz1: 0f, dx2: 0f, dz2: 1f),
+                (name: "WestHomesSW", x: -3320f, z: -170f, dx1: 1f, dz1: 0f, dx2: 0f, dz2: 1f),
+                (name: "CircuitResortNW", x: -505f, z: -3940f, dx1: 1f, dz1: 0f, dx2: 0f, dz2: -1f),
+                (name: "CircuitResortNE", x: 235f, z: -3940f, dx1: -1f, dz1: 0f, dx2: 0f, dz2: -1f),
+            };
+            int cornerChecks = 0, cornerFailures = 0;
+            foreach (var c in corners)
+            {
+                float y = SampleRouteLevel(allRoutes, c.x, c.z);
+                float swMid = HalfWidth(Surface.District) + SidewalkWidth * .5f;
+                Vector3[] cornerProbes =
+                {
+                    new Vector3(c.x + (c.dx1 + c.dx2) * 18.94f, y, c.z + (c.dz1 + c.dz2) * 18.94f),
+                    new Vector3(c.x + c.dx1 * 23.0f + c.dx2 * swMid, y, c.z + c.dz1 * 23.0f + c.dz2 * swMid),
+                    new Vector3(c.x + c.dx2 * 23.0f + c.dx1 * swMid, y, c.z + c.dz2 * 23.0f + c.dz1 * swMid),
+                };
+                foreach (Vector3 probe in cornerProbes)
+                {
+                    cornerChecks++;
+                    if (HasSurface(probe, "Vỉa hè đường công cộng")) continue;
+                    cornerFailures++;
+                    Detail(cornerFailures, $"Corner sidewalk discontinuity at {c.name} ({c.x}, {c.z}) probe {probe:F2}");
+                }
+            }
+            Check(cornerFailures == 0,
+                $"Non-town curved corner sidewalks: {cornerChecks} checks across {corners.Length} corners, {cornerFailures} missing.");
+
+            var driveways = new[]
+            {
+                (label: "WestParking", routeName: "Đường trước sân vận động", x: -2609f, z: 250f, side: 1f, paintArrowZ: 211f),
+                (label: "WestNorthMallParking", routeName: "Đường trước sân vận động", x: -2795f, z: 250f, side: -1f, paintArrowZ: 284f),
+                (label: "CircuitResortParking", routeName: "Đại lộ Khu đô thị Trường đua", x: -135f, z: -3940f, side: 1f, paintArrowZ: -3974f),
+            };
+            int drivewayChecks = 0, drivewayFailures = 0;
+            foreach (var d in driveways)
+            {
+                Route r = allRoutes.Find(rt => rt.Name == d.routeName);
+                float y = r != null ? r.At(r.FindExactStation(Point(d.x, d.z)), out _).y : SampleRouteLevel(allRoutes, d.x, d.z);
+                float swMidZ = d.z - d.side * (HalfWidth(Surface.District) + SidewalkWidth * .5f);
+                foreach (float dx in new[] { -6.2f, 0f, 6.2f })
+                {
+                    drivewayChecks++;
+                    var pt = new Vector3(d.x + dx, y, swMidZ);
+                    if (!TryHitSurface(pt, "Vỉa hè đường công cộng", out float hitY))
+                    {
+                        drivewayFailures++;
+                        Detail(drivewayFailures, $"Driveway sidewalk discontinuity: {d.label} at {pt:F2}");
+                    }
+                    else if (Mathf.Abs(dx) < .1f && hitY > y + .05f)
+                    {
+                        drivewayFailures++;
+                        Detail(drivewayFailures, $"Driveway opening not flush: {d.label} hitY={hitY:F3}, roadY={y:F3}");
+                    }
+                }
+            }
+            Check(drivewayFailures == 0,
+                $"District parking driveway openings: {drivewayChecks} sidewalk continuity checks, {drivewayFailures} failures.");
 
             int guardrailCount = 0;
             foreach (GameObject root in scene.GetRootGameObjects())
@@ -322,13 +385,46 @@ namespace TeslaRoadster.EditorTools
             }
             Check(guardrailCount == 0, $"Zero HighwayGuardrail/AirportGuardrail objects or colliders exist on sidewalk-equipped roads (found {guardrailCount})");
 
-            bool HasSurface(Vector3 point, string group)
+            bool HasSurface(Vector3 point, string group) => TryHitSurface(point, group, out _);
+
+            bool TryHitSurface(Vector3 point, string group, out float hitY)
             {
+                hitY = 0f;
                 foreach (RaycastHit hit in Physics.RaycastAll(point + Vector3.up * .65f, Vector3.down, 1.25f,
                     Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                     for (Transform item = hit.collider.transform; item != null; item = item.parent)
-                        if (item.name == group) return true;
+                        if (item.name == group)
+                        {
+                            hitY = hit.point.y;
+                            return true;
+                        }
                 return false;
+            }
+
+            static float RouteStationDistance(Route route, float a, float b)
+            {
+                if (!route.Closed) return Mathf.Abs(a - b);
+                float d = Mathf.Abs(route.WrapStation(a) - route.WrapStation(b));
+                return Mathf.Min(d, route.Distance - d);
+            }
+
+            static float SampleRouteLevel(List<Route> routes, float x, float z)
+            {
+                Vector2 target = Point(x, z);
+                float bestDist = float.MaxValue;
+                float bestY = Town;
+                foreach (Route route in routes)
+                {
+                    if (route.Kind != Surface.District && route.Kind != Surface.Highway) continue;
+                    Vector3 p = route.At(route.FindExactStation(target), out _);
+                    float d = (new Vector2(p.x, p.z) - target).sqrMagnitude;
+                    if (d < bestDist)
+                    {
+                        bestDist = d;
+                        bestY = p.y;
+                    }
+                }
+                return bestY;
             }
         }
 
@@ -340,6 +436,13 @@ namespace TeslaRoadster.EditorTools
                     filter.name.StartsWith("Vạch vàng", StringComparison.Ordinal));
             var airportPaint = roots.Single(root => root.name == "Sân bay Aurora").GetComponentsInChildren<MeshFilter>()
                 .Where(filter => filter.name == "Airport_Parking_and_Service_Markings").ToArray();
+            var districtParkingPaint = roots
+                .SelectMany(root => root.GetComponentsInChildren<MeshFilter>())
+                .Where(filter => filter.sharedMesh != null &&
+                    (AssetDatabase.GetAssetPath(filter.sharedMesh).EndsWith("/WestParkingPaint.asset", StringComparison.OrdinalIgnoreCase) ||
+                     AssetDatabase.GetAssetPath(filter.sharedMesh).EndsWith("/CircuitResortParkingPaint.asset", StringComparison.OrdinalIgnoreCase)))
+                .Distinct()
+                .ToArray();
             Check(airportPaint.Length == 1 && airportPaint[0].GetComponent<MeshRenderer>()?.enabled == true,
                 "Airport frontage marking renderer exists and is enabled");
             if (airportPaint.Length == 1)
@@ -354,9 +457,22 @@ namespace TeslaRoadster.EditorTools
                 Check(frontage.All(point => HasPaintAt(airportPaint[0], point)),
                     "Airport frontage has both edge lines and a center divider");
             }
+            var drivewayArrows = new[]
+            {
+                (label: "WestParking", point: Point(-2609f, 211f)),
+                (label: "WestNorthMallParking", point: Point(-2795f, 284f)),
+                (label: "CircuitResortParking", point: Point(-135f, -3974f)),
+            };
+            foreach (var arrow in drivewayArrows)
+            {
+                bool hasArrow = districtParkingPaint.Any(paint =>
+                    HasPaintAt(paint, arrow.point + new Vector2(3f, 0f)) &&
+                    HasPaintAt(paint, arrow.point + new Vector2(-3f, 0f)));
+                Check(hasArrow, $"{arrow.label} driveway entry/exit paint arrows are present");
+            }
             var hits = new RaycastHit[64];
             int samples = 0, buried = 0;
-            foreach (MeshFilter filter in roadPaint.Concat(airportPaint))
+            foreach (MeshFilter filter in roadPaint.Concat(airportPaint).Concat(districtParkingPaint))
             {
                 Vector3[] vertices = filter.sharedMesh.vertices.Select(filter.transform.TransformPoint).ToArray();
                 int[] indices = filter.sharedMesh.triangles;

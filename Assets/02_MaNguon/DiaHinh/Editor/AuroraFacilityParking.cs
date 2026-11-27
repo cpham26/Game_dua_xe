@@ -57,13 +57,14 @@ namespace TeslaRoadster.EditorTools
             Transform city = roots.Single(root => root.name == "Phố và bến ven vịnh").transform;
             Transform west = roots.Single(root => root.name.StartsWith("Tây Vịnh", StringComparison.Ordinal)).transform;
             Transform airport = roots.Single(root => root.name == "Sân bay Aurora").transform;
+            Transform motorsport = roots.SingleOrDefault(root => root.name == "Trường đua Aurora")?.transform;
             RemoveOldTownStalls(city);
             foreach (string name in new[] { "Bãi đỗ xe Tây Vịnh", "Vạch bãi đỗ Tây Vịnh" })
             {
                 Transform old = west.Find(name);
                 if (old != null) Object.DestroyImmediate(old.gameObject);
             }
-            Build(city, west, airport);
+            Build(city, west, airport, motorsport);
             Transform camera = roots.Single(root => root.name == "Camera lái xe").transform;
             camera.position = new Vector3(RoadsterIslandDrive.TownRoadsideSpawn.x - 6.3f, Town + 3.27f,
                 RoadsterIslandDrive.TownRoadsideSpawn.y);
@@ -72,11 +73,12 @@ namespace TeslaRoadster.EditorTools
             AssetDatabase.SaveAssets();
         }
 
-        internal static void Build(Transform city, Transform west, Transform airport)
+        internal static void Build(Transform city, Transform west, Transform airport, Transform motorsport = null)
         {
             BuildTown(NewGroup(city));
             BuildWest(NewGroup(west));
             BuildAirport(NewGroup(airport), airport);
+            if (motorsport != null) BuildCircuit(NewGroup(motorsport));
         }
 
         private static Transform NewGroup(Transform parent)
@@ -157,6 +159,7 @@ namespace TeslaRoadster.EditorTools
 
         private static void BuildWest(Transform target)
         {
+            const float roadLevel = WestLevel + .20f;
             const float level = WestLevel + .189f;
             var west = new Layout();
             west.Asphalt.Box(-2664f, -2556f, WestLevel - .75f, level, 88f, 218.8f);
@@ -167,16 +170,60 @@ namespace TeslaRoadster.EditorTools
                 Rows(west, new Vector2(-2581.5f, z), East, 43f, 23.4f, level, accessible: row == 3, surface: false);
             }
             Driveway(west.Asphalt, -2609f, WestFrontageZ - HalfWidth(Surface.District), 218.6f,
-                10.5f, -1, WestLevel, level, sidewalkHeight: .20f);
+                10.5f, -1, roadLevel, level, loweredSidewalkOpening: true);
             Arrow(west.Paint, new Vector2(-2606f, 211f), -North, level + .022f);
             Arrow(west.Paint, new Vector2(-2612f, 211f), North, level + .022f);
+
+            int mallStart = west.Spaces.Count;
+            west.Asphalt.Box(-2835f, -2755f, WestLevel - .75f, level, 278f, 326f);
+            for (int row = 0; row < 2; row++)
+            {
+                float z = 290f + row * 24f;
+                Rows(west, new Vector2(-2818f, z), East, 32f, 21f, level, accessible: row == 0, surface: false);
+                Rows(west, new Vector2(-2772f, z), -East, 32f, 21f, level, surface: false);
+            }
+            Driveway(west.Asphalt, -2795f, WestFrontageZ + HalfWidth(Surface.District), 278.2f,
+                10.5f, +1, roadLevel, level, loweredSidewalkOpening: true);
+            Arrow(west.Paint, new Vector2(-2792f, 284f), North, level + .022f);
+            Arrow(west.Paint, new Vector2(-2798f, 284f), -North, level + .022f);
 
             Venue(west, WestStadium.x, 107f, 54f, 219.55f, 22f, 1.9f);
             Venue(west, -3076f, 54.2f, 108.4f, 182.8f, 13f, 1.65f);
             Venue(west, -2722f, 51.9f, 106f, 179.4f, 13f, 1.8f);
-            ParkVehicles(target, west.Spaces, new[] { 5, 21, 34, 57, 61, 82, 109, 115, 148, 163, 171 });
+            var occupied = new List<int> { 5, 21, 34, 57, 61, 82, 109, 115, 148, 163, 171 };
+            foreach (int offset in new[] { 3, 11, 20, 29, 37, 46 })
+                if (mallStart + offset < west.Spaces.Count) occupied.Add(mallStart + offset);
+            ParkVehicles(target, west.Spaces, occupied.ToArray());
             west.Save(target, "WestParking", "WestParking", "WestParkingPaint");
             Debug.Log($"West sports district: {west.Spaces.Count} marked parking bays.");
+        }
+
+        private static void BuildCircuit(Transform target)
+        {
+            Route resortBlvd = Routes().Find(route => route.Name == "Đại lộ Khu đô thị Trường đua");
+            float roadLevel = resortBlvd != null
+                ? resortBlvd.At(resortBlvd.FindExactStation(Point(-135f, -3940f)), out _).y
+                : Paddock + .20f;
+            float level = roadLevel - .011f;
+            var circuit = new Layout();
+            circuit.Asphalt.Box(-175f, -95f, roadLevel - .95f, level, -4018f, -3968f);
+            for (int row = 0; row < 2; row++)
+            {
+                float z = -3980.5f - row * 25f;
+                Rows(circuit, new Vector2(-158f, z), East, 32f, 21f, level, accessible: row == 0, surface: false);
+                Rows(circuit, new Vector2(-112f, z), -East, 32f, 21f, level, surface: false);
+            }
+            Driveway(circuit.Asphalt, -135f, -3940f - HalfWidth(Surface.District), -3968.2f,
+                10.5f, -1, roadLevel, level, loweredSidewalkOpening: true);
+            Arrow(circuit.Paint, new Vector2(-132f, -3974f), -North, level + .022f);
+            Arrow(circuit.Paint, new Vector2(-138f, -3974f), North, level + .022f);
+
+            var occupied = new List<int>();
+            foreach (int index in new[] { 3, 12, 22, 31, 41, 49 })
+                if (index < circuit.Spaces.Count) occupied.Add(index);
+            ParkVehicles(target, circuit.Spaces, occupied.ToArray());
+            circuit.Save(target, "CircuitResortParking");
+            Debug.Log($"Circuit resort district: {circuit.Spaces.Count} marked parking bays.");
         }
 
         private static void BuildAirport(Transform target, Transform airport)
@@ -267,7 +314,7 @@ namespace TeslaRoadster.EditorTools
             var car = new GameObject("Xe đỗ " + index);
             car.transform.SetParent(parent, false);
             car.transform.SetPositionAndRotation(position, Quaternion.identity);
-            PrefabUtility.InstantiatePrefab(model, car.transform);
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(model, car.transform);
             var renderers = car.GetComponentsInChildren<Renderer>();
             if (renderers.Length == 0) throw new InvalidOperationException("Missing parked vehicle renderers: " + model.name);
             Bounds bounds = renderers[0].bounds;
@@ -276,11 +323,13 @@ namespace TeslaRoadster.EditorTools
                 throw new InvalidOperationException("A parked vehicle did not import upright: " + model.name);
             Vector3 lift = Vector3.up * (position.y - bounds.min.y);
             car.transform.position += lift;
-            var box = car.AddComponent<BoxCollider>();
-            box.center = car.transform.InverseTransformPoint(bounds.center + lift);
-            box.size = bounds.size * .92f;
+            var box = instance.AddComponent<BoxCollider>();
+            box.center = instance.transform.InverseTransformPoint(bounds.center + lift);
+            Vector3 localSize = instance.transform.InverseTransformVector(bounds.size * .92f);
+            box.size = new Vector3(Mathf.Abs(localSize.x), Mathf.Abs(localSize.y), Mathf.Abs(localSize.z));
             car.transform.rotation = Quaternion.LookRotation(heading, Vector3.up);
             car.isStatic = true;
+            instance.isStatic = true;
         }
 
         private static bool IsPublicCourt(int block, int side) => (block != 1 || side > 0) &&
@@ -352,14 +401,26 @@ namespace TeslaRoadster.EditorTools
         }
 
         private static void Driveway(Geometry surface, float x, float curb, float end, float width, int side,
-            float roadLevel, float parkingLevel, float sidewalkHeight = .18f)
+            float roadLevel, float parkingLevel, float sidewalkHeight = .18f, bool loweredSidewalkOpening = false)
         {
-            float sidewalk = roadLevel + sidewalkHeight;
-            // Start beyond the road's edge stripe and rise into the existing sidewalk.
-            Ramp(curb - side * .10f, curb + side * .46f, roadLevel + .019f, sidewalk);
-            Ramp(curb + side * .46f, curb + side * SidewalkWidth, sidewalk, sidewalk);
-            Ramp(curb + side * SidewalkWidth, curb + side * (SidewalkWidth + 2.15f), sidewalk, parkingLevel);
-            Ramp(curb + side * (SidewalkWidth + 2.15f), end, parkingLevel, parkingLevel);
+            if (loweredSidewalkOpening)
+            {
+                float startZ = curb + side * .08f;
+                float outerZ = curb + side * SidewalkWidth;
+                float t = Mathf.Clamp01((outerZ - startZ) / (end - startZ));
+                float midY = Mathf.Lerp(roadLevel + .016f, parkingLevel, t);
+                Ramp(startZ, outerZ, roadLevel + .016f, midY);
+                Ramp(outerZ, end, midY, parkingLevel);
+            }
+            else
+            {
+                float sidewalk = roadLevel + sidewalkHeight;
+                // Start beyond the road's edge stripe and rise into the existing sidewalk.
+                Ramp(curb - side * .10f, curb + side * .46f, roadLevel + .019f, sidewalk);
+                Ramp(curb + side * .46f, curb + side * SidewalkWidth, sidewalk, sidewalk);
+                Ramp(curb + side * SidewalkWidth, curb + side * (SidewalkWidth + 2.15f), sidewalk, parkingLevel);
+                Ramp(curb + side * (SidewalkWidth + 2.15f), end, parkingLevel, parkingLevel);
+            }
 
             void Ramp(float z0, float z1, float y0, float y1)
             {

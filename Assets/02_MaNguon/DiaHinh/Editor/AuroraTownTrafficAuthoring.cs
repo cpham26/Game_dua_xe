@@ -187,12 +187,13 @@ namespace TeslaRoadster.EditorTools
             for (int lane = 0; lane < BoulevardLanesPerDirection; lane++)
                 lanes.Add(BuildAirportBoulevardLoop($"Đại lộ Sân bay Aurora · Làn {lane + 1}", airportAccess, lane, population: 9));
 
-            // 6. West District 8-Lane Network (56 vehicles connecting Trunk 304 and West Coastal Ring 306).
+            // 6. West District 8-Lane Network (closed North & South loops + West Blvd express)
             BuildWestDistrictLoops(lanes, routes);
 
-            // 7. Circuit Access 8-Lane Boulevard (18 vehicles from Trunk 307 turning before paddock gate).
+            // 7. Circuit Access & Circuit Resort Loop 8-Lane Boulevards
             for (int lane = 0; lane < BoulevardLanesPerDirection; lane++)
                 lanes.Add(BuildCircuitAccessLoop($"Đường vào trường đua · Làn {lane + 1}", access, lane, population: lane % 2 == 0 ? 5 : 4));
+            BuildCircuitResortLoops(lanes, routes);
 
             // 8. Pedestrian sidewalk, crosswalk, park, quay, coastal, West District & Airport loops.
             BuildPedestrianLoops(lanes, routes);
@@ -754,110 +755,144 @@ namespace TeslaRoadster.EditorTools
                 ?? throw new InvalidOperationException("Missing Đường vào khu thể thao route.");
             Route stadiumFrontage = routes.Find(r => r.Name == "Đường trước sân vận động")
                 ?? throw new InvalidOperationException("Missing Đường trước sân vận động route.");
+            Route stadiumEastAccess = routes.Find(r => r.Name == "Đường Đông khu thể thao")
+                ?? throw new InvalidOperationException("Missing Đường Đông khu thể thao route.");
             Route homesAccess = routes.Find(r => r.Name == "Lối vào khu dân cư Tây Vịnh")
                 ?? throw new InvalidOperationException("Missing Lối vào khu dân cư Tây Vịnh route.");
             Route homesStreet = routes.Find(r => r.Name == "Phố nhà vườn Tây Vịnh")
                 ?? throw new InvalidOperationException("Missing Phố nhà vườn Tây Vịnh route.");
+            Route homesWestAccess = routes.Find(r => r.Name == "Đường Tây khu dân cư")
+                ?? throw new InvalidOperationException("Missing Đường Tây khu dân cư route.");
 
+            float sHomesWestOnBlvd = blvd.FindExactStation(Point(-3320f, 0f));
             float sStadiumOnBlvd = blvd.FindExactStation(Point(-3150f, 0f));
             float sHomesOnBlvd = blvd.FindExactStation(Point(-2660f, 0f));
-            float sFrontageOnAccess = stadiumAccess.FindExactStation(Point(-3150f, WestFrontageZ));
-            float sHomesOnAccess = homesAccess.FindExactStation(Point(-2660f, WestHomesZ));
+            float sStadiumEastOnBlvd = blvd.FindExactStation(Point(-2440f, 0f));
 
-            // 1. West Boulevard Express (306 <-> 304) across all 4 lanes per direction (28 vehicles)
+            // 1. West Boulevard Express (306 <-> 304) across all 4 lanes per direction
             for (int lane = 0; lane < BoulevardLanesPerDirection; lane++)
             {
                 var b = new LaneBuilder();
                 float lat = BoulevardLaneCenter(lane);
 
-                b.AddRouteSpan(blvd, 28f, sStadiumOnBlvd - 24f, lat, 24f);
+                b.AddRouteSpan(blvd, 28f, sHomesWestOnBlvd - 24f, lat, 24f);
+                AddStraightTurnGate(b, blvd, sHomesWestOnBlvd, lat, 315, forward: true);
+                b.AddRouteSpan(blvd, sHomesWestOnBlvd + 24f, sStadiumOnBlvd - 24f, lat, 24f);
                 AddStraightTurnGate(b, blvd, sStadiumOnBlvd, lat, 308, forward: true);
                 b.AddRouteSpan(blvd, sStadiumOnBlvd + 24f, sHomesOnBlvd - 24f, lat, 24f);
                 AddStraightTurnGate(b, blvd, sHomesOnBlvd, lat, 309, forward: true);
-                b.AddRouteSpan(blvd, sHomesOnBlvd + 24f, blvd.Distance - 28f, lat, 24f);
+                b.AddRouteSpan(blvd, sHomesOnBlvd + 24f, sStadiumEastOnBlvd - 24f, lat, 24f);
+                AddStraightTurnGate(b, blvd, sStadiumEastOnBlvd, lat, 313, forward: true);
+                b.AddRouteSpan(blvd, sStadiumEastOnBlvd + 24f, blvd.Distance - 28f, lat, 24f);
 
-                // U-turn inside Trunk 304 junction mouth
                 AddEndpointUTurnGate(b, blvd, 26f, 13.8f, 3.5f, lat, 304, atEnd: true);
 
-                b.AddRouteSpan(blvd, blvd.Distance - 28f, sHomesOnBlvd + 24f, -lat, 24f);
+                b.AddRouteSpan(blvd, blvd.Distance - 28f, sStadiumEastOnBlvd + 24f, -lat, 24f);
+                AddStraightTurnGate(b, blvd, sStadiumEastOnBlvd, -lat, 313, forward: false);
+                b.AddRouteSpan(blvd, sStadiumEastOnBlvd - 24f, sHomesOnBlvd + 24f, -lat, 24f);
                 AddStraightTurnGate(b, blvd, sHomesOnBlvd, -lat, 309, forward: false);
                 b.AddRouteSpan(blvd, sHomesOnBlvd - 24f, sStadiumOnBlvd + 24f, -lat, 24f);
                 AddStraightTurnGate(b, blvd, sStadiumOnBlvd, -lat, 308, forward: false);
-                b.AddRouteSpan(blvd, sStadiumOnBlvd - 24f, 28f, -lat, 24f);
+                b.AddRouteSpan(blvd, sStadiumOnBlvd - 24f, sHomesWestOnBlvd + 24f, -lat, 24f);
+                AddStraightTurnGate(b, blvd, sHomesWestOnBlvd, -lat, 315, forward: false);
+                b.AddRouteSpan(blvd, sHomesWestOnBlvd - 24f, 28f, -lat, 24f);
 
-                // U-turn inside West Coastal Ring 306 junction mouth
                 AddEndpointUTurnGate(b, blvd, 26f, 13.8f, 3.5f, lat, 306, atEnd: false);
 
                 lanes.Add(b.Build($"Tây Vịnh · Trục Đông–Tây · Làn {lane + 1}",
-                    walking: false, highway: true, speed: 16.0f + lane * 0.4f, population: 7));
+                    walking: false, highway: true, speed: 16.0f + lane * 0.4f, population: 6));
             }
 
-            // 2. Sports & Stadium Loop (306 -> 308 -> 310 -> Stadium U-turn -> 310 -> 308 -> 306, 14 vehicles)
+            // 2. Sports & Stadium Closed Loop across all 4 lanes per direction (clockwise + counter-clockwise, zero dead-ends)
             for (int lane = 0; lane < BoulevardLanesPerDirection; lane++)
             {
-                var b = new LaneBuilder();
                 float lat = BoulevardLaneCenter(lane);
-                float stadiumTurnStart = stadiumFrontage.Distance - 23.5f;
-                float stadiumTurnApex = stadiumFrontage.Distance - 7.5f - lane * 0.9f;
+                float speed = 12.6f + lane * 0.35f;
+                int pop = lane % 2 == 0 ? 4 : 3;
 
-                b.AddRouteSpan(blvd, 28f, sStadiumOnBlvd - 34f, lat, 22f);
-                AddJunctionTurnGate(b, blvd, sStadiumOnBlvd, +1, lat, 32f, 14.2f,
-                    stadiumAccess, 0f, +1, lat, 32f, 14.2f, 308, bezierSteps: 5);
-                b.AddRouteSpan(stadiumAccess, 34f, sFrontageOnAccess - 24f, lat, 20f);
-                AddJunctionTurnGate(b, stadiumAccess, sFrontageOnAccess, +1, lat, 22f, 22f,
+                // Clockwise (all right turns): blvd (W) -> 308 -> stadiumAccess -> 310 -> stadiumFrontage -> 312 -> stadiumEastAccess -> 313 -> blvd (W)
+                var cw = new LaneBuilder();
+                AddJunctionTurnGate(cw, blvd, sStadiumOnBlvd, -1, -lat, 22f, 22f,
+                    stadiumAccess, 0f, +1, lat, 22f, 22f, 308, bezierSteps: 5);
+                cw.AddRouteSpan(stadiumAccess, 24f, stadiumAccess.Distance - 24f, lat, 20f);
+                AddJunctionTurnGate(cw, stadiumAccess, stadiumAccess.Distance, +1, lat, 22f, 22f,
                     stadiumFrontage, 0f, +1, lat, 22f, 22f, 310, bezierSteps: 5);
-                b.AddRouteSpan(stadiumFrontage, 24f, stadiumTurnStart, lat, 22f);
+                cw.AddRouteSpan(stadiumFrontage, 24f, stadiumFrontage.Distance - 24f, lat, 22f);
+                AddJunctionTurnGate(cw, stadiumFrontage, stadiumFrontage.Distance, +1, lat, 22f, 22f,
+                    stadiumEastAccess, 0f, +1, lat, 22f, 22f, 312, bezierSteps: 5);
+                cw.AddRouteSpan(stadiumEastAccess, 24f, stadiumEastAccess.Distance - 24f, lat, 20f);
+                AddJunctionTurnGate(cw, stadiumEastAccess, stadiumEastAccess.Distance, +1, lat, 22f, 22f,
+                    blvd, sStadiumEastOnBlvd, -1, -lat, 22f, 22f, 313, bezierSteps: 5);
+                cw.AddRouteSpan(blvd, sStadiumEastOnBlvd - 24f, sHomesOnBlvd + 24f, -lat, 22f);
+                AddStraightTurnGate(cw, blvd, sHomesOnBlvd, -lat, 309, forward: false);
+                cw.AddRouteSpan(blvd, sHomesOnBlvd - 24f, sStadiumOnBlvd + 24f, -lat, 22f);
+                lanes.Add(cw.Build($"Tây Vịnh · Khu Thể thao (Thuận) · Làn {lane + 1}",
+                    walking: false, highway: true, speed: speed, population: pop));
 
-                // Open turnaround before end of stadiumFrontage (median stops 25f before end)
-                AddFreeUTurn(b, stadiumFrontage, stadiumTurnStart, stadiumTurnApex, lat);
-
-                b.AddRouteSpan(stadiumFrontage, stadiumTurnStart - 4f, 34f, -lat, 22f);
-                AddJunctionTurnGate(b, stadiumFrontage, 0f, -1, -lat, 32f, 14.2f,
-                    stadiumAccess, sFrontageOnAccess, -1, -lat, 32f, 14.2f, 310, bezierSteps: 5);
-                b.AddRouteSpan(stadiumAccess, sFrontageOnAccess - 34f, 24f, -lat, 20f);
-                AddJunctionTurnGate(b, stadiumAccess, 0f, -1, -lat, 22f, 22f,
-                    blvd, sStadiumOnBlvd, -1, -lat, 22f, 22f, 308, bezierSteps: 5);
-                b.AddRouteSpan(blvd, sStadiumOnBlvd - 24f, 28f, -lat, 22f);
-                AddEndpointUTurnGate(b, blvd, 26f, 13.8f, 3.5f, lat, 306, atEnd: false);
-
-                lanes.Add(b.Build($"Tây Vịnh · Khu Thể thao · Làn {lane + 1}",
-                    walking: false, highway: true, speed: 12.2f + lane * 0.35f, population: lane % 2 == 0 ? 4 : 3));
+                // Counter-clockwise (all left turns): blvd (E) -> 313 -> stadiumEastAccess (N) -> 312 -> stadiumFrontage (W) -> 310 -> stadiumAccess (S) -> 308 -> blvd (E)
+                var ccw = new LaneBuilder();
+                AddJunctionTurnGate(ccw, blvd, sStadiumEastOnBlvd, +1, lat, 32f, 14.2f,
+                    stadiumEastAccess, stadiumEastAccess.Distance, -1, -lat, 32f, 14.2f, 313, bezierSteps: 5);
+                ccw.AddRouteSpan(stadiumEastAccess, stadiumEastAccess.Distance - 34f, 34f, -lat, 20f);
+                AddJunctionTurnGate(ccw, stadiumEastAccess, 0f, -1, -lat, 32f, 14.2f,
+                    stadiumFrontage, stadiumFrontage.Distance, -1, -lat, 32f, 14.2f, 312, bezierSteps: 5);
+                ccw.AddRouteSpan(stadiumFrontage, stadiumFrontage.Distance - 34f, 34f, -lat, 22f);
+                AddJunctionTurnGate(ccw, stadiumFrontage, 0f, -1, -lat, 32f, 14.2f,
+                    stadiumAccess, stadiumAccess.Distance, -1, -lat, 32f, 14.2f, 310, bezierSteps: 5);
+                ccw.AddRouteSpan(stadiumAccess, stadiumAccess.Distance - 34f, 34f, -lat, 20f);
+                AddJunctionTurnGate(ccw, stadiumAccess, 0f, -1, -lat, 32f, 14.2f,
+                    blvd, sStadiumOnBlvd, +1, lat, 32f, 14.2f, 308, bezierSteps: 5);
+                ccw.AddRouteSpan(blvd, sStadiumOnBlvd + 34f, sHomesOnBlvd - 24f, lat, 22f);
+                AddStraightTurnGate(ccw, blvd, sHomesOnBlvd, lat, 309, forward: true);
+                ccw.AddRouteSpan(blvd, sHomesOnBlvd + 24f, sStadiumEastOnBlvd - 34f, lat, 22f);
+                lanes.Add(ccw.Build($"Tây Vịnh · Khu Thể thao (Ngược) · Làn {lane + 1}",
+                    walking: false, highway: true, speed: speed, population: pop));
             }
 
-            // 3. Garden Homes Loop (306 -> 309 -> 311 -> Garden Homes U-turn -> 311 -> 309 -> 306, 14 vehicles)
+            // 3. Garden Homes Closed Loop across all 4 lanes per direction (clockwise + counter-clockwise, zero dead-ends)
             for (int lane = 0; lane < BoulevardLanesPerDirection; lane++)
             {
-                var b = new LaneBuilder();
                 float lat = BoulevardLaneCenter(lane);
-                float homesTurnStart = homesStreet.Distance - 23.5f;
-                float homesTurnApex = homesStreet.Distance - 7.5f - lane * 0.9f;
+                float speed = 12.2f + lane * 0.35f;
+                int pop = lane % 2 == 0 ? 4 : 3;
 
-                b.AddRouteSpan(blvd, 28f, sStadiumOnBlvd - 24f, lat, 22f);
-                AddStraightTurnGate(b, blvd, sStadiumOnBlvd, lat, 308, forward: true);
-                b.AddRouteSpan(blvd, sStadiumOnBlvd + 24f, sHomesOnBlvd - 24f, lat, 22f);
-                AddJunctionTurnGate(b, blvd, sHomesOnBlvd, +1, lat, 22f, 22f,
+                // Clockwise (all right turns): blvd (E) -> 309 -> homesAccess -> 311 -> homesStreet -> 314 -> homesWestAccess -> 315 -> blvd (E)
+                var cw = new LaneBuilder();
+                AddJunctionTurnGate(cw, blvd, sHomesOnBlvd, +1, lat, 22f, 22f,
                     homesAccess, 0f, +1, lat, 22f, 22f, 309, bezierSteps: 5);
-                b.AddRouteSpan(homesAccess, 24f, sHomesOnAccess - 24f, lat, 20f);
-                AddJunctionTurnGate(b, homesAccess, sHomesOnAccess, +1, lat, 22f, 22f,
+                cw.AddRouteSpan(homesAccess, 24f, homesAccess.Distance - 24f, lat, 18f);
+                AddJunctionTurnGate(cw, homesAccess, homesAccess.Distance, +1, lat, 22f, 22f,
                     homesStreet, 0f, +1, lat, 22f, 22f, 311, bezierSteps: 5);
-                b.AddRouteSpan(homesStreet, 24f, homesTurnStart, lat, 22f);
+                cw.AddRouteSpan(homesStreet, 24f, homesStreet.Distance - 24f, lat, 22f);
+                AddJunctionTurnGate(cw, homesStreet, homesStreet.Distance, +1, lat, 22f, 22f,
+                    homesWestAccess, 0f, +1, lat, 22f, 22f, 314, bezierSteps: 5);
+                cw.AddRouteSpan(homesWestAccess, 24f, homesWestAccess.Distance - 24f, lat, 18f);
+                AddJunctionTurnGate(cw, homesWestAccess, homesWestAccess.Distance, +1, lat, 22f, 22f,
+                    blvd, sHomesWestOnBlvd, +1, lat, 22f, 22f, 315, bezierSteps: 5);
+                cw.AddRouteSpan(blvd, sHomesWestOnBlvd + 24f, sStadiumOnBlvd - 24f, lat, 22f);
+                AddStraightTurnGate(cw, blvd, sStadiumOnBlvd, lat, 308, forward: true);
+                cw.AddRouteSpan(blvd, sStadiumOnBlvd + 24f, sHomesOnBlvd - 24f, lat, 22f);
+                lanes.Add(cw.Build($"Tây Vịnh · Phố Nhà vườn (Thuận) · Làn {lane + 1}",
+                    walking: false, highway: true, speed: speed, population: pop));
 
-                // Open turnaround before end of homesStreet (median stops 25f before end)
-                AddFreeUTurn(b, homesStreet, homesTurnStart, homesTurnApex, lat);
-
-                b.AddRouteSpan(homesStreet, homesTurnStart - 4f, 34f, -lat, 22f);
-                AddJunctionTurnGate(b, homesStreet, 0f, -1, -lat, 32f, 14.2f,
-                    homesAccess, sHomesOnAccess, -1, -lat, 32f, 14.2f, 311, bezierSteps: 5);
-                b.AddRouteSpan(homesAccess, sHomesOnAccess - 34f, 34f, -lat, 20f);
-                AddJunctionTurnGate(b, homesAccess, 0f, -1, -lat, 32f, 14.2f,
+                // Counter-clockwise (all left turns): blvd (W) -> 315 -> homesWestAccess (S) -> 314 -> homesStreet (E) -> 311 -> homesAccess (N) -> 309 -> blvd (W)
+                var ccw = new LaneBuilder();
+                AddJunctionTurnGate(ccw, blvd, sHomesWestOnBlvd, -1, -lat, 32f, 14.2f,
+                    homesWestAccess, homesWestAccess.Distance, -1, -lat, 32f, 14.2f, 315, bezierSteps: 5);
+                ccw.AddRouteSpan(homesWestAccess, homesWestAccess.Distance - 34f, 34f, -lat, 18f);
+                AddJunctionTurnGate(ccw, homesWestAccess, 0f, -1, -lat, 32f, 14.2f,
+                    homesStreet, homesStreet.Distance, -1, -lat, 32f, 14.2f, 314, bezierSteps: 5);
+                ccw.AddRouteSpan(homesStreet, homesStreet.Distance - 34f, 34f, -lat, 22f);
+                AddJunctionTurnGate(ccw, homesStreet, 0f, -1, -lat, 32f, 14.2f,
+                    homesAccess, homesAccess.Distance, -1, -lat, 32f, 14.2f, 311, bezierSteps: 5);
+                ccw.AddRouteSpan(homesAccess, homesAccess.Distance - 34f, 34f, -lat, 18f);
+                AddJunctionTurnGate(ccw, homesAccess, 0f, -1, -lat, 32f, 14.2f,
                     blvd, sHomesOnBlvd, -1, -lat, 32f, 14.2f, 309, bezierSteps: 5);
-                b.AddRouteSpan(blvd, sHomesOnBlvd - 34f, sStadiumOnBlvd + 24f, -lat, 22f);
-                AddStraightTurnGate(b, blvd, sStadiumOnBlvd, -lat, 308, forward: false);
-                b.AddRouteSpan(blvd, sStadiumOnBlvd - 24f, 28f, -lat, 22f);
-                AddEndpointUTurnGate(b, blvd, 26f, 13.8f, 3.5f, lat, 306, atEnd: false);
-
-                lanes.Add(b.Build($"Tây Vịnh · Phố Nhà vườn · Làn {lane + 1}",
-                    walking: false, highway: true, speed: 12.0f + lane * 0.35f, population: lane % 2 == 0 ? 4 : 3));
+                ccw.AddRouteSpan(blvd, sHomesOnBlvd - 34f, sStadiumOnBlvd + 24f, -lat, 22f);
+                AddStraightTurnGate(ccw, blvd, sStadiumOnBlvd, -lat, 308, forward: false);
+                ccw.AddRouteSpan(blvd, sStadiumOnBlvd - 24f, sHomesWestOnBlvd + 34f, -lat, 22f);
+                lanes.Add(ccw.Build($"Tây Vịnh · Phố Nhà vườn (Ngược) · Làn {lane + 1}",
+                    walking: false, highway: true, speed: speed, population: pop));
             }
         }
 
@@ -951,16 +986,84 @@ namespace TeslaRoadster.EditorTools
         {
             var b = new LaneBuilder();
             float lat = BoulevardLaneCenter(lane);
+            float sWest = access.FindExactStation(Point(-505f, -4150f));
+            float sEast = access.FindExactStation(Point(235f, -4115f));
             // Turn around before the circuit paddock gate (median ends 68f before access.Distance)
             float uTurnStart = access.Distance - 66f;
             float uTurnApex = access.Distance - 49f - lane * 0.9f;
 
-            b.AddRouteSpan(access, 28f, uTurnStart, lat, 22f);
+            b.AddRouteSpan(access, 28f, sWest - 24f, lat, 22f);
+            AddStraightTurnGate(b, access, sWest, lat, 316, forward: true);
+            b.AddRouteSpan(access, sWest + 24f, sEast - 24f, lat, 22f);
+            AddStraightTurnGate(b, access, sEast, lat, 319, forward: true);
+            b.AddRouteSpan(access, sEast + 24f, uTurnStart, lat, 22f);
+
             AddFreeUTurn(b, access, uTurnStart, uTurnApex, lat);
-            b.AddRouteSpan(access, uTurnStart - 4f, 28f, -lat, 22f);
+
+            b.AddRouteSpan(access, uTurnStart - 4f, sEast + 24f, -lat, 22f);
+            AddStraightTurnGate(b, access, sEast, -lat, 319, forward: false);
+            b.AddRouteSpan(access, sEast - 24f, sWest + 24f, -lat, 22f);
+            AddStraightTurnGate(b, access, sWest, -lat, 316, forward: false);
+            b.AddRouteSpan(access, sWest - 24f, 28f, -lat, 22f);
             AddEndpointUTurnGate(b, access, 26f, 13.8f, 3.5f, lat, 307, atEnd: false);
 
             return b.Build(label, walking: false, highway: true, speed: 14.8f + lane * 0.4f, population: population);
+        }
+
+        private static void BuildCircuitResortLoops(List<AuroraStreetTraffic.Lane> lanes, List<Route> routes)
+        {
+            Route access = routes.Find(r => r.Name == "02 · Đường vào trường đua")
+                ?? throw new InvalidOperationException("Missing 02 · Đường vào trường đua route.");
+            Route resortWest = routes.Find(r => r.Name == "Đường Tây Khu đô thị Trường đua")
+                ?? throw new InvalidOperationException("Missing Đường Tây Khu đô thị Trường đua route.");
+            Route resortNorth = routes.Find(r => r.Name == "Đại lộ Khu đô thị Trường đua")
+                ?? throw new InvalidOperationException("Missing Đại lộ Khu đô thị Trường đua route.");
+            Route resortEast = routes.Find(r => r.Name == "Đường Đông Khu đô thị Trường đua")
+                ?? throw new InvalidOperationException("Missing Đường Đông Khu đô thị Trường đua route.");
+
+            float sWestOnAccess = access.FindExactStation(Point(-505f, -4150f));
+            float sEastOnAccess = access.FindExactStation(Point(235f, -4115f));
+
+            for (int lane = 0; lane < BoulevardLanesPerDirection; lane++)
+            {
+                float lat = BoulevardLaneCenter(lane);
+                float speed = 13.0f + lane * 0.35f;
+                int pop = lane % 2 == 0 ? 4 : 3;
+
+                // Clockwise (all right turns): access (W) -> 316 -> resortWest (N) -> 317 -> resortNorth (E) -> 318 -> resortEast (S) -> 319 -> access (W)
+                var cw = new LaneBuilder();
+                AddJunctionTurnGate(cw, access, sWestOnAccess, -1, -lat, 22f, 22f,
+                    resortWest, 0f, +1, lat, 22f, 22f, 316, bezierSteps: 5);
+                cw.AddRouteSpan(resortWest, 24f, resortWest.Distance - 24f, lat, 18f);
+                AddJunctionTurnGate(cw, resortWest, resortWest.Distance, +1, lat, 22f, 22f,
+                    resortNorth, 0f, +1, lat, 22f, 22f, 317, bezierSteps: 5);
+                cw.AddRouteSpan(resortNorth, 24f, resortNorth.Distance - 24f, lat, 22f);
+                AddJunctionTurnGate(cw, resortNorth, resortNorth.Distance, +1, lat, 22f, 22f,
+                    resortEast, 0f, +1, lat, 22f, 22f, 318, bezierSteps: 5);
+                cw.AddRouteSpan(resortEast, 24f, resortEast.Distance - 24f, lat, 18f);
+                AddJunctionTurnGate(cw, resortEast, resortEast.Distance, +1, lat, 22f, 22f,
+                    access, sEastOnAccess, -1, -lat, 22f, 22f, 319, bezierSteps: 5);
+                cw.AddRouteSpan(access, sEastOnAccess - 24f, sWestOnAccess + 24f, -lat, 22f);
+                lanes.Add(cw.Build($"Khu đô thị Trường đua (Thuận) · Làn {lane + 1}",
+                    walking: false, highway: true, speed: speed, population: pop));
+
+                // Counter-clockwise (all left turns): access (E) -> 319 -> resortEast (N) -> 318 -> resortNorth (W) -> 317 -> resortWest (S) -> 316 -> access (E)
+                var ccw = new LaneBuilder();
+                AddJunctionTurnGate(ccw, access, sEastOnAccess, +1, lat, 32f, 14.2f,
+                    resortEast, resortEast.Distance, -1, -lat, 32f, 14.2f, 319, bezierSteps: 5);
+                ccw.AddRouteSpan(resortEast, resortEast.Distance - 34f, 34f, -lat, 18f);
+                AddJunctionTurnGate(ccw, resortEast, 0f, -1, -lat, 32f, 14.2f,
+                    resortNorth, resortNorth.Distance, -1, -lat, 32f, 14.2f, 318, bezierSteps: 5);
+                ccw.AddRouteSpan(resortNorth, resortNorth.Distance - 34f, 34f, -lat, 22f);
+                AddJunctionTurnGate(ccw, resortNorth, 0f, -1, -lat, 32f, 14.2f,
+                    resortWest, resortWest.Distance, -1, -lat, 32f, 14.2f, 317, bezierSteps: 5);
+                ccw.AddRouteSpan(resortWest, resortWest.Distance - 34f, 34f, -lat, 18f);
+                AddJunctionTurnGate(ccw, resortWest, 0f, -1, -lat, 32f, 14.2f,
+                    access, sWestOnAccess, +1, lat, 32f, 14.2f, 316, bezierSteps: 5);
+                ccw.AddRouteSpan(access, sWestOnAccess + 34f, sEastOnAccess - 34f, lat, 22f);
+                lanes.Add(ccw.Build($"Khu đô thị Trường đua (Ngược) · Làn {lane + 1}",
+                    walking: false, highway: true, speed: speed, population: pop));
+            }
         }
 
         private static void BuildPedestrianLoops(List<AuroraStreetTraffic.Lane> lanes, Route harbour) =>
@@ -972,6 +1075,12 @@ namespace TeslaRoadster.EditorTools
             Route ring = routes.Find(r => r != null && r.Kind == Surface.CoastalRing);
             Route airportAccess = routes.Find(r => r != null && r.Name == AirportRoadName);
             Route westHomes = routes.Find(r => r != null && r.Name == "Phố nhà vườn Tây Vịnh");
+            Route stadiumFrontage = routes.Find(r => r != null && r.Name == "Đường trước sân vận động");
+            Route stadiumAccess = routes.Find(r => r != null && r.Name == "Đường vào khu thể thao");
+            Route stadiumEastAccess = routes.Find(r => r != null && r.Name == "Đường Đông khu thể thao");
+            Route resortNorth = routes.Find(r => r != null && r.Name == "Đại lộ Khu đô thị Trường đua");
+            Route resortWest = routes.Find(r => r != null && r.Name == "Đường Tây Khu đô thị Trường đua");
+            Route resortEast = routes.Find(r => r != null && r.Name == "Đường Đông Khu đô thị Trường đua");
 
             // 1. Central & Core Town sidewalk loops (0 opposing shared centerline segments, signal-pole & Bus_Shelter detours)
             lanes.Add(BuildSidewalkBlockLoop("Đi bộ · Công viên Trung tâm", 1, 1, clockwise: true, population: 7));
@@ -1018,13 +1127,45 @@ namespace TeslaRoadster.EditorTools
                     sHarbour + 90f, sHarbour + 990f, side: 1f, population: 12));
             }
 
-            // 6. West District Stadium Promenade & Garden Homes PublicSidewalk
+            // 6. West District Stadium Promenade, Commercial & Garden Homes PublicSidewalk loops
             lanes.Add(BuildWestStadiumPromenadeLoop());
+            if (stadiumFrontage != null)
+            {
+                lanes.Add(BuildPublicSidewalkLoop("Đi bộ · Khu Thương mại Bắc Tây Vịnh", stadiumFrontage,
+                    48f, stadiumFrontage.Distance - 48f, side: -1f, population: 10));
+                lanes.Add(BuildPublicSidewalkLoop("Đi bộ · Vỉa hè Nam Sân vận động", stadiumFrontage,
+                    48f, stadiumFrontage.Distance - 48f, side: 1f, population: 8));
+            }
+            if (stadiumAccess != null)
+                lanes.Add(BuildPublicSidewalkLoop("Đi bộ · Đường vào Khu Thể thao", stadiumAccess,
+                    48f, stadiumAccess.Distance - 48f, side: -1f, population: 6));
+            if (stadiumEastAccess != null)
+                lanes.Add(BuildPublicSidewalkLoop("Đi bộ · Đường Đông Khu Thể thao", stadiumEastAccess,
+                    48f, stadiumEastAccess.Distance - 48f, side: -1f, population: 6));
             if (westHomes != null)
-                lanes.Add(BuildPublicSidewalkLoop("Đi bộ · Phố Nhà vườn Tây Vịnh", westHomes,
+            {
+                lanes.Add(BuildPublicSidewalkLoop("Đi bộ · Phố Nhà vườn Tây Vịnh (Nam)", westHomes,
                     48f, westHomes.Distance - 48f, side: -1f, population: 10));
+                lanes.Add(BuildPublicSidewalkLoop("Đi bộ · Phố Nhà vườn Tây Vịnh (Bắc)", westHomes,
+                    48f, westHomes.Distance - 48f, side: 1f, population: 10));
+            }
 
-            // 7. Airport Boulevard PublicSidewalk
+            // 7. Circuit Resort Boulevard PublicSidewalk loops
+            if (resortNorth != null)
+            {
+                lanes.Add(BuildPublicSidewalkLoop("Đi bộ · Đại lộ Khu đô thị Trường đua (Bắc)", resortNorth,
+                    48f, resortNorth.Distance - 48f, side: -1f, population: 10));
+                lanes.Add(BuildPublicSidewalkLoop("Đi bộ · Đại lộ Khu đô thị Trường đua (Nam)", resortNorth,
+                    48f, resortNorth.Distance - 48f, side: 1f, population: 10));
+            }
+            if (resortWest != null)
+                lanes.Add(BuildPublicSidewalkLoop("Đi bộ · Đường Tây Khu đô thị Trường đua", resortWest,
+                    48f, resortWest.Distance - 48f, side: -1f, population: 6));
+            if (resortEast != null)
+                lanes.Add(BuildPublicSidewalkLoop("Đi bộ · Đường Đông Khu đô thị Trường đua", resortEast,
+                    48f, resortEast.Distance - 48f, side: -1f, population: 6));
+
+            // 8. Airport Boulevard PublicSidewalk
             if (airportAccess != null)
                 lanes.Add(BuildPublicSidewalkLoop("Đi bộ · Đại lộ Sân bay Aurora", airportAccess,
                     90f, airportAccess.Distance - 60f, side: -1f, population: 12));

@@ -74,11 +74,11 @@ namespace TeslaRoadster.EditorTools
 
             bool IsInDevelopedExclusion(Vector2 p)
             {
-                // Existing town, circuit, civic district, and quay programs own these footprints.
-                if (p.x >= -520f && p.x <= 2000f && p.y >= -6120f && p.y <= -4040f) return true;
+                // Existing town, circuit + resort loop, expanded west district, and quay programs own these footprints.
+                if (p.x >= -620f && p.x <= 2040f && p.y >= -6140f && p.y <= -3840f) return true;
                 if (p.x >= 1220f && p.x <= 3530f && p.y >= -1060f && p.y <= 700f) return true;
                 if (p.x >= 3530f && p.x <= 4660f && p.y >= -285f && p.y <= -155f) return true;
-                if (p.x >= -3530f && p.x <= -2490f && p.y >= -480f && p.y <= 490f) return true;
+                if (p.x >= -3560f && p.x <= -2300f && p.y >= -480f && p.y <= 490f) return true;
                 return WestDistrictWeight(p) > .015f;
             }
 

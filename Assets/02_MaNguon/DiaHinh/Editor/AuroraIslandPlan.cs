@@ -184,7 +184,7 @@ namespace TeslaRoadster.EditorTools
             float result = shore < 0f ? Mathf.Max(-33f, .28f + shore * 435f)
                 : .28f + (15f + mountains + 15f * noise) * land;
             float city = RectangleWeight(p, 1240f, 3710f, -1060f, 700f, 410f);
-            float circuit = RectangleWeight(p, -480f, 1960f, -6080f, -4080f, 360f);
+            float circuit = RectangleWeight(p, -510f, 1980f, -6100f, -3800f, 330f);
             result = Mathf.Lerp(result, Town - .20f, city);
             result = Mathf.Lerp(result, Paddock - .21f, circuit);
             result = Mathf.Lerp(result, WestLevel - .20f, WestDistrictWeight(p));
@@ -203,7 +203,7 @@ namespace TeslaRoadster.EditorTools
         }
 
         internal static float WestDistrictWeight(Vector2 p) =>
-            RectangleWeight(p, -3430f, -2490f, -315f, 320f, 165f);
+            RectangleWeight(p, -3520f, -2310f, -380f, 430f, 175f);
 
         internal static float RectangleWeight(Vector2 p, float west, float east, float south, float north, float blend)
         {
@@ -242,6 +242,8 @@ namespace TeslaRoadster.EditorTools
                 new List<(float, Route, float)>();
             internal readonly List<RingCrossing> RingCrossings = new List<RingCrossing>();
             internal readonly List<(float start, float end)> MedianCuts = new List<(float, float)>();
+            internal readonly List<(int side, float station, float halfWidth)> DrivewayOpenings =
+                new List<(int, float, float)>();
             private readonly float[] naturalLevels;
             private float? startLevel, endLevel;
             internal float Distance => Stations[Stations.Length - 1];
@@ -385,6 +387,14 @@ namespace TeslaRoadster.EditorTools
                     }
                 }
                 return bestS;
+            }
+
+            internal void AddDrivewayOpening(Vector2 worldTarget, float halfWidth)
+            {
+                float station = FindExactStation(worldTarget);
+                Vector3 c = At(station, out Vector3 r);
+                int side = (worldTarget.x - c.x) * r.x + (worldTarget.y - c.z) * r.z >= 0f ? 1 : -1;
+                DrivewayOpenings.Add((side, station, halfWidth));
             }
 
             internal float WrapStation(float distance)
@@ -534,6 +544,29 @@ namespace TeslaRoadster.EditorTools
             airportAccess.MatchEndpoint(true, AirportLevel - .015f);
             JoinRing(ring, airportAccess, AirportRingJunction);
             roads.Add(airportAccess);
+
+            float accessWestStation = access.FindExactStation(Point(-505f, -4150f));
+            float accessWestMin = trunkAccessLevel + .026f - .082f * Mathf.Max(0f, accessWestStation - 40f);
+            float accessWestLevel = Mathf.Max(access.At(accessWestStation, out _).y, accessWestMin);
+            access.LevelJunction(accessWestStation, accessWestLevel, 20f);
+            float accessEastStation = access.FindExactStation(Point(235f, -4115f));
+            float accessEastLevel = access.At(accessEastStation, out _).y;
+            access.LevelJunction(accessEastStation, accessEastLevel, 20f);
+            var circuitWestAccess = new Route("Đường Tây Khu đô thị Trường đua", Surface.District,
+                new[] { Point(-505f, -4150f), Point(-505f, -3940f) });
+            var circuitNorthBlvd = new Route("Đại lộ Khu đô thị Trường đua", Surface.District,
+                new[] { Point(-505f, -3940f), Point(235f, -3940f) });
+            var circuitEastAccess = new Route("Đường Đông Khu đô thị Trường đua", Surface.District,
+                new[] { Point(235f, -3940f), Point(235f, -4115f) });
+            Attach(access, circuitWestAccess, Point(-505f, -4150f), exact: true);
+            Attach(circuitWestAccess, circuitNorthBlvd, Point(-505f, -3940f), exact: true);
+            Attach(circuitNorthBlvd, circuitEastAccess, Point(235f, -3940f), exact: true);
+            Attach(access, circuitEastAccess, Point(235f, -4115f), atEnd: true, exact: true);
+            circuitWestAccess.LevelJunction(0f, accessWestLevel + .026f, 20f);
+            circuitEastAccess.LevelJunction(circuitEastAccess.Distance, accessEastLevel + .026f, 20f);
+            circuitNorthBlvd.AddDrivewayOpening(Point(-135f, -3972f), 5.6f);
+            roads.AddRange(new[] { circuitWestAccess, circuitNorthBlvd, circuitEastAccess });
+
             if (levelPassJunctions) LevelPassJunctions(trunk, dirt);
             AssignMedianCuts(roads);
             return roads;
@@ -799,8 +832,9 @@ namespace TeslaRoadster.EditorTools
             Vector2 trunkJunction = Point(240f, -210f);
             var boulevard = new Route("Đường ngang Tây Vịnh", Surface.Highway, new[]
             {
-                ringJunction, Point(-3830f, 0f), Point(-3420f, 0f), Point(-3150f, 0f), Point(-2660f, 0f),
-                Point(-2300f, 0f), Point(-1840f, -12f), Point(-1380f, -62f), Point(-800f, -150f),
+                ringJunction, Point(-3830f, 0f), Point(-3420f, 0f), Point(-3320f, 0f),
+                Point(-3150f, 0f), Point(-2660f, 0f), Point(-2440f, 0f), Point(-2300f, 0f),
+                Point(-1840f, -12f), Point(-1380f, -62f), Point(-800f, -150f),
                 Point(-410f, -204f), trunkJunction,
             });
             float ringHeight = ring.At(ring.FindStation(ringJunction), out _).y;
@@ -809,18 +843,35 @@ namespace TeslaRoadster.EditorTools
             JoinRing(ring, boulevard, ringJunction);
 
             var stadiumAccess = new Route("Đường vào khu thể thao", Surface.District,
-                new[] { Point(-3150f, 0f), Point(-3150f, 302f) }, level: WestLevel + .20f);
+                new[] { Point(-3150f, 0f), Point(-3150f, WestFrontageZ) }, level: WestLevel + .20f);
             var stadiumFrontage = new Route("Đường trước sân vận động", Surface.District,
-                new[] { Point(-3150f, WestFrontageZ), Point(-2540f, WestFrontageZ) }, level: WestLevel + .20f);
-            var neighborhoodAccess = new Route("Lối vào khu dân cư Tây Vịnh", Surface.District,
-                new[] { Point(-2660f, 0f), Point(-2660f, -235f) }, level: WestLevel + .20f);
-            var neighborhoodStreet = new Route("Phố nhà vườn Tây Vịnh", Surface.District,
-                new[] { Point(-2660f, WestHomesZ), Point(-3320f, WestHomesZ) }, level: WestLevel + .20f);
+                new[] { Point(-3150f, WestFrontageZ), Point(-2440f, WestFrontageZ) }, level: WestLevel + .20f);
+            var stadiumEastAccess = new Route("Đường Đông khu thể thao", Surface.District,
+                new[] { Point(-2440f, WestFrontageZ), Point(-2440f, 0f) }, level: WestLevel + .20f);
             Attach(boulevard, stadiumAccess, Point(-3150f, 0f));
             Attach(stadiumAccess, stadiumFrontage, Point(-3150f, WestFrontageZ), exact: true);
+            Attach(stadiumFrontage, stadiumEastAccess, Point(-2440f, WestFrontageZ), exact: true);
+            Attach(boulevard, stadiumEastAccess, Point(-2440f, 0f), atEnd: true);
+
+            var neighborhoodAccess = new Route("Lối vào khu dân cư Tây Vịnh", Surface.District,
+                new[] { Point(-2660f, 0f), Point(-2660f, WestHomesZ) }, level: WestLevel + .20f);
+            var neighborhoodStreet = new Route("Phố nhà vườn Tây Vịnh", Surface.District,
+                new[] { Point(-2660f, WestHomesZ), Point(-3320f, WestHomesZ) }, level: WestLevel + .20f);
+            var neighborhoodWestAccess = new Route("Đường Tây khu dân cư", Surface.District,
+                new[] { Point(-3320f, WestHomesZ), Point(-3320f, 0f) }, level: WestLevel + .20f);
             Attach(boulevard, neighborhoodAccess, Point(-2660f, 0f));
             Attach(neighborhoodAccess, neighborhoodStreet, Point(-2660f, WestHomesZ), exact: true);
-            roads.AddRange(new[] { boulevard, stadiumAccess, stadiumFrontage, neighborhoodAccess, neighborhoodStreet });
+            Attach(neighborhoodStreet, neighborhoodWestAccess, Point(-3320f, WestHomesZ), exact: true);
+            Attach(boulevard, neighborhoodWestAccess, Point(-3320f, 0f), atEnd: true);
+
+            stadiumFrontage.AddDrivewayOpening(Point(-2609f, 218f), 5.6f);
+            stadiumFrontage.AddDrivewayOpening(Point(-2795f, 282f), 5.6f);
+
+            roads.AddRange(new[]
+            {
+                boulevard, stadiumAccess, stadiumFrontage, stadiumEastAccess,
+                neighborhoodAccess, neighborhoodStreet, neighborhoodWestAccess,
+            });
         }
 
         private static void Attach(Route primary, Route branch, Vector2 point, bool atEnd = false, bool exact = false)

@@ -590,7 +590,6 @@ namespace TeslaRoadster.EditorTools
             {
                 allRoutes.Add(route);
                 BuildMedian(route);
-                BuildRoadsideWalk(route);
                 if (route.Kind == Surface.Highway && route.Positions.Length > 1)
                 {
                     Vector3 end = route.Positions[route.Positions.Length - 1];
@@ -725,52 +724,68 @@ namespace TeslaRoadster.EditorTools
                 }
             }
 
-            private void BuildRoadsideWalk(Route route)
+            private void EmitSidewalkSpans(Route route, int side, List<ActiveSpan> spans)
             {
                 if (route.Walkway || route.Kind == Surface.Dirt || route.Kind == Surface.Pit || route.Kind == Surface.Track) return;
                 float inner = route.Half;
                 float outer = inner + SidewalkWidth;
-                float start = route.Closed ? 0f : 12f;
-                float finish = route.Closed || route.Name == AirportRoadName ? route.Distance : route.Distance - 12f;
-                foreach (float side in new[] { -1f, 1f })
+                float left = side < 0 ? -outer : inner;
+                float right = side < 0 ? -inner : outer;
+                const float walkY = .13f;
+                const float flushY = .006f;
+                const float rampLen = 1.15f;
+
+                var openings = new List<(float station, float halfWidth)>();
+                foreach (var opening in route.DrivewayOpenings)
+                    if (opening.side == side) openings.Add((opening.station, opening.halfWidth));
+                openings.Sort((a, b) => a.station.CompareTo(b.station));
+
+                foreach (ActiveSpan sp in spans)
                 {
-                    var cuts = new List<StationCut>();
-                    foreach (float junction in route.Junctions)
+                    if (sp.End - sp.Start < 1f) continue;
+                    bool rampIn = !sp.StartConnected && (!route.Closed || sp.Start > .01f);
+                    bool rampOut = !sp.EndConnected && (!route.Closed || sp.End < route.Distance - .01f);
+                    float flatStart = sp.Start + (rampIn ? 2f : 0f);
+                    float flatEnd = sp.End - (rampOut ? 2f : 0f);
+                    if (flatEnd - flatStart < .05f) continue;
+
+                    if (rampIn) PublicSidewalk.Ramp(route, sp.Start, flatStart, left, right, .012f, walkY);
+
+                    float cursor = flatStart;
+                    foreach (var opening in openings)
                     {
-                        float cutBefore = 42f;
-                        float cutAfter = 42f;
-                        if (route.Closed && side < 0f)
-                        {
-                            Vector3 jp = route.AtWrapped(junction, out _);
-                            if (Mathf.Abs(jp.x - (-1420f)) < 5f && Mathf.Abs(jp.z - 6330f) < 5f)
-                                cutAfter = 55f;
-                        }
-                        else if (!route.Closed && side < 0f && junction > 1000f)
-                        {
-                            Vector3 jp = route.At(junction, out _);
-                            if (Mathf.Abs(jp.x - (-1420f)) < 5f && Mathf.Abs(jp.z - 6330f) < 5f)
-                                cutBefore = 47.5f;
-                        }
-                        cuts.Add(new StationCut(junction - cutBefore, junction + cutAfter, false, false));
+                        float at = opening.station;
+                        float half = opening.halfWidth;
+                        if (at + half + rampLen <= cursor + .02f || at - half - rampLen >= flatEnd - .02f) continue;
+
+                        float rInStart = Mathf.Max(cursor, at - half - rampLen);
+                        float openStart = Mathf.Max(rInStart, at - half);
+                        float openEnd = Mathf.Min(flatEnd, at + half);
+                        float rOutEnd = Mathf.Min(flatEnd, at + half + rampLen);
+
+                        EmitFlatSidewalk(cursor, rInStart);
+                        if (openStart - rInStart > .02f)
+                            PublicSidewalk.Ramp(route, rInStart, openStart, left, right, walkY, flushY);
+                        if (openEnd - openStart > .02f)
+                            PublicSidewalk.Strip(route, openStart, openEnd, left, right, flushY, 5f);
+                        if (rOutEnd - openEnd > .02f)
+                            PublicSidewalk.Ramp(route, openEnd, rOutEnd, left, right, flushY, walkY);
+                        cursor = Mathf.Max(cursor, rOutEnd);
                     }
-                    foreach (ActiveSpan span in ComputeActiveSpans(route, start, finish, cuts, mergeClosedSeam: false))
+                    EmitFlatSidewalk(cursor, flatEnd);
+
+                    if (rampOut) PublicSidewalk.Ramp(route, flatEnd, sp.End, left, right, walkY, .012f);
+                }
+
+                void EmitFlatSidewalk(float s0, float s1)
+                {
+                    if (s1 - s0 < .02f) return;
+                    PublicSidewalk.Strip(route, s0, s1, left, right, walkY, 5f);
+                    for (float s = s0; s < s1; s += 5f)
                     {
-                        if (span.End - span.Start < 5f) continue;
-                        float left = side < 0 ? -outer : inner;
-                        float right = side < 0 ? -inner : outer;
-                        bool rampIn = !route.Closed || span.Start > .01f;
-                        bool rampOut = !route.Closed || span.End < route.Distance - .01f;
-                        float flatStart = span.Start + (rampIn ? 2f : 0f);
-                        float flatEnd = span.End - (rampOut ? 2f : 0f);
-                        if (rampIn) PublicSidewalk.Ramp(route, span.Start, flatStart, left, right, .012f, .13f);
-                        PublicSidewalk.Strip(route, flatStart, flatEnd, left, right, .13f, 5f);
-                        if (rampOut) PublicSidewalk.Ramp(route, flatEnd, span.End, left, right, .13f, .012f);
-                        for (float s = flatStart; s < flatEnd; s += 5f)
-                        {
-                            float end = Mathf.Min(s + 5f, flatEnd);
-                            PublicSidewalk.Curb(route, side * inner, s, end, -.5f, .13f);
-                            PublicSidewalk.OuterCurb(route, side * outer, s, end, -.5f, .13f);
-                        }
+                        float end = Mathf.Min(s + 5f, s1);
+                        PublicSidewalk.Curb(route, side * inner, s, end, -.5f, walkY);
+                        PublicSidewalk.OuterCurb(route, side * outer, s, end, -.5f, walkY);
                     }
                 }
             }
@@ -949,12 +964,14 @@ namespace TeslaRoadster.EditorTools
                         int side1 = -corner.Arm1.StationDir;
                         float s1a = corner.Arm1.Station;
                         float s1b = corner.Arm1.Station + corner.Arm1.StationDir * corner.T1;
-                        AddSideCut(corner.Arm1.Route, side1, s1a, s1b, false, false);
+                        AddSideCut(corner.Arm1.Route, side1, s1a, s1b,
+                            corner.Arm1.StationDir < 0, corner.Arm1.StationDir > 0);
 
                         int side2 = corner.Arm2.StationDir;
                         float s2a = corner.Arm2.Station;
                         float s2b = corner.Arm2.Station + corner.Arm2.StationDir * corner.T2;
-                        AddSideCut(corner.Arm2.Route, side2, s2a, s2b, false, false);
+                        AddSideCut(corner.Arm2.Route, side2, s2a, s2b,
+                            corner.Arm2.StationDir < 0, corner.Arm2.StationDir > 0);
                     }
 
                     foreach (JunctionArm arm in node.Arms)
@@ -965,7 +982,7 @@ namespace TeslaRoadster.EditorTools
                     }
                 }
 
-                // 1. Emit per-side gravel shoulders (outside PublicSidewalk), white edge lines, and 8-lane white lane dividers (ZERO steel guardrails)
+                // 1. Emit per-side sidewalks, gravel shoulders (outside PublicSidewalk), white edge lines, and 8-lane white lane dividers (ZERO steel guardrails)
                 foreach (Route route in allRoutes)
                 {
                     if (route.Kind != Surface.Highway && route.Kind != Surface.CoastalRing && route.Kind != Surface.District) continue;
@@ -973,11 +990,16 @@ namespace TeslaRoadster.EditorTools
                         out float _, out float _,
                         out float gravelStartClear, out float gravelEndClear,
                         out float edgeStartClear, out float edgeEndClear,
-                        out float markStartClear, out float markEndClear);
+                        out float markStartClear, out float markEndClear,
+                        out float walkStartClear, out float walkEndClear);
 
                     foreach (int side in new[] { -1, 1 })
                     {
                         sideCuts.TryGetValue(new RouteSideKey(route, side), out List<StationCut> cuts);
+
+                        // Continuous straight PublicSidewalk spans (flush into corner arcs, split at driveway openings)
+                        List<ActiveSpan> walkSpans = ComputeActiveSpans(route, walkStartClear, route.Distance - walkEndClear, cuts, mergeClosedSeam: false);
+                        EmitSidewalkSpans(route, side, walkSpans);
 
                         // Gravel shoulders tucked cleanly outside PublicSidewalk outer edge
                         List<ActiveSpan> gravelSpans = ComputeActiveSpans(route, gravelStartClear, route.Distance - gravelEndClear, cuts, mergeClosedSeam: false);
@@ -1017,20 +1039,22 @@ namespace TeslaRoadster.EditorTools
                 out float railStart, out float railEnd,
                 out float gravelStart, out float gravelEnd,
                 out float edgeStart, out float edgeEnd,
-                out float markStart, out float markEnd)
+                out float markStart, out float markEnd,
+                out float walkStart, out float walkEnd)
             {
                 if (route.Closed)
                 {
-                    railStart = railEnd = gravelStart = gravelEnd = edgeStart = edgeEnd = markStart = markEnd = 0f;
+                    railStart = railEnd = gravelStart = gravelEnd = edgeStart = edgeEnd = markStart = markEnd = walkStart = walkEnd = 0f;
                     return;
                 }
-                railStart = railEnd = gravelStart = gravelEnd = edgeStart = edgeEnd = markStart = markEnd = 0f;
+                railStart = railEnd = gravelStart = gravelEnd = edgeStart = edgeEnd = markStart = markEnd = walkStart = walkEnd = 0f;
                 if (route == circuitAccess)
                 {
                     railEnd = 56f;
                     gravelEnd = 42f;
                     edgeEnd = 39f;
                     markEnd = 68f;
+                    walkEnd = 42f;
                 }
                 else if (IsTownWestApproach(route))
                 {
@@ -1038,6 +1062,7 @@ namespace TeslaRoadster.EditorTools
                     gravelEnd = 12f;
                     edgeEnd = 5.4f;
                     markEnd = 6.0f;
+                    walkEnd = 5.4f;
                 }
                 else if (IsHarbourApproach(route))
                 {
@@ -1045,16 +1070,19 @@ namespace TeslaRoadster.EditorTools
                     gravelStart = 12f;
                     edgeStart = 5.5f;
                     markStart = 6.0f;
+                    walkStart = 5.5f;
                     railEnd = 22f;
                     gravelEnd = 12f;
                     edgeEnd = 2.0f;
                     markEnd = 3.0f;
+                    walkEnd = 12f;
                 }
                 else if (route.Name == AirportRoadName)
                 {
                     gravelEnd = AirportRailEndClearance;
                     edgeEnd = 1.5f;
                     markEnd = 25f;
+                    walkEnd = 24f;
                 }
                 else if (route.Kind == Surface.District)
                 {
@@ -1152,6 +1180,7 @@ namespace TeslaRoadster.EditorTools
 
                     node.Arms.Sort((a, b) => a.Angle.CompareTo(b.Angle));
 
+                    bool hasDirt = node.Arms.Exists(a => a.Route.Kind == Surface.Dirt);
                     int armCount = node.Arms.Count;
                     for (int i = 0; i < armCount; i++)
                     {
@@ -1164,7 +1193,9 @@ namespace TeslaRoadster.EditorTools
                         float sinT = Mathf.Max(0.20f, Mathf.Sin(theta));
                         float cosT = Mathf.Cos(theta);
                         float tanHalf = Mathf.Max(0.15f, Mathf.Tan(theta * 0.5f));
-                        float rAsph = Mathf.Clamp(6.2f * tanHalf, 3.6f, 8.0f);
+                        float rAsph = hasDirt
+                            ? Mathf.Clamp(6.2f * tanHalf, 3.6f, 8.0f)
+                            : Mathf.Clamp(7.2f * tanHalf, 6.0f, 9.5f);
                         float w1 = a1.Route.Half;
                         float w2 = a2.Route.Half;
                         float t1Corner = (w2 + w1 * cosT) / sinT;
@@ -1192,7 +1223,6 @@ namespace TeslaRoadster.EditorTools
                         });
                     }
 
-                    bool hasDirt = node.Arms.Exists(a => a.Route.Kind == Surface.Dirt);
                     // Determine allowed driver movements, exact mouth clearance, crosswalk & stop-bar station per arm
                     for (int i = 0; i < armCount; i++)
                     {
@@ -1511,12 +1541,12 @@ namespace TeslaRoadster.EditorTools
                     for (int i = 0; i < segs; i++)
                         EmitUpwardTriangle(Asphalt, pInner, asphArc[i + 1], asphArc[i]);
 
-                    // 2. Curved Gravel Shoulder Fillet hugging outside of the curved Asphalt fillet
-                    Vector3 gravInner0 = c1 + r1 * (side1 * (w1 - HighwayGravelTuck));
-                    Vector3 gravInner1 = c2 + r2 * (side2 * (w2 - HighwayGravelTuck));
+                    // 2. Curved Gravel Shoulder Fillet hugging outside of the curved PublicSidewalk arc
+                    Vector3 gravInner0 = c1 + r1 * (side1 * (w1 + SidewalkWidth - HighwayGravelTuck));
+                    Vector3 gravInner1 = c2 + r2 * (side2 * (w2 + SidewalkWidth - HighwayGravelTuck));
                     Vector3[] gravInnerArc = SampleArcBezier(gravInner0, dirStart, gravInner1, dirEnd, phi, segs);
-                    Vector3 grav0 = c1 + r1 * (side1 * (w1 + HighwayGravelExtra));
-                    Vector3 grav1 = c2 + r2 * (side2 * (w2 + HighwayGravelExtra));
+                    Vector3 grav0 = c1 + r1 * (side1 * (w1 + SidewalkWidth + HighwayGravelExtra));
+                    Vector3 grav1 = c2 + r2 * (side2 * (w2 + SidewalkWidth + HighwayGravelExtra));
                     Vector3[] gravArc = SampleArcBezier(grav0, dirStart, grav1, dirEnd, phi, segs);
                     Vector3 gLift = Vector3.up * (-.065f);
                     for (int i = 0; i < segs; i++)
@@ -1534,6 +1564,27 @@ namespace TeslaRoadster.EditorTools
                     for (int i = 0; i < segs; i++)
                         EmitUpwardQuad(White, whiteIn[i] + wLift, whiteIn[i + 1] + wLift,
                             whiteOut[i + 1] + wLift, whiteOut[i] + wLift);
+
+                    // 4. Curved PublicSidewalk Corner Arc + Inner/Outer Curbs (strictly outside whiteOut)
+                    Vector3 swIn0 = c1 + r1 * (side1 * w1);
+                    Vector3 swIn1 = c2 + r2 * (side2 * w2);
+                    Vector3 swOut0 = c1 + r1 * (side1 * (w1 + SidewalkWidth));
+                    Vector3 swOut1 = c2 + r2 * (side2 * (w2 + SidewalkWidth));
+                    Vector3[] swInArc = SampleArcBezier(swIn0, dirStart, swIn1, dirEnd, phi, segs);
+                    Vector3[] swOutArc = SampleArcBezier(swOut0, dirStart, swOut1, dirEnd, phi, segs);
+                    Vector3 swFoot = Vector3.up * (-.50f);
+                    Vector3 swTop = Vector3.up * .13f;
+                    for (int i = 0; i < segs; i++)
+                    {
+                        EmitUpwardQuad(PublicSidewalk, swInArc[i] + swTop, swInArc[i + 1] + swTop,
+                            swOutArc[i + 1] + swTop, swOutArc[i] + swTop);
+                        float inLen = Vector3.Distance(swInArc[i], swInArc[i + 1]);
+                        PublicSidewalk.WallQuad(swInArc[i] + swFoot, swInArc[i + 1] + swFoot,
+                            swInArc[i + 1] + swTop, swInArc[i] + swTop, 0f, inLen / 4f);
+                        float outLen = Vector3.Distance(swOutArc[i], swOutArc[i + 1]);
+                        PublicSidewalk.WallQuad(swOutArc[i + 1] + swFoot, swOutArc[i] + swFoot,
+                            swOutArc[i] + swTop, swOutArc[i + 1] + swTop, 0f, outLen / 4f);
+                    }
                 }
             }
 
@@ -2035,7 +2086,8 @@ namespace TeslaRoadster.EditorTools
 
                 float sGrandWest = track.FindExactStation(Point(GrandstandFenceWestX, -4370f));
                 float sGrandEast = track.FindExactStation(Point(GrandstandFenceEastX, -4370f));
-                int bays = Mathf.FloorToInt(track.Distance / bay);
+                int bays = Mathf.Max(4, Mathf.RoundToInt(track.Distance / bay));
+                float step = track.Distance / bays;
 
                 foreach (float wallSide in new[] { -1f, 1f })
                 {
@@ -2043,10 +2095,15 @@ namespace TeslaRoadster.EditorTools
                     var active = new bool[bays];
                     for (int i = 0; i < bays; i++)
                     {
-                        float sMid = (i + .5f) * bay;
-                        if (wallSide < 0f && IsInNorthOpening(sMid, sAccessWest - 1f, sAccessEast + 1f, sPitWest - 1f, sPitEast + 1f))
+                        float sMid = (i + .5f) * step;
+                        if (wallSide < 0f)
+                        {
+                            active[i] = !IsInNorthOpening(sMid, sAccessWest - 1f, sAccessEast + 1f, sPitWest - 1f, sPitEast + 1f);
                             continue;
-                        bool spectator = wallSide > 0f && sMid >= sGrandWest && sMid <= sGrandEast;
+                        }
+                        Vector3 pMid = track.AtWrapped(sMid, out _);
+                        bool southMainStraight = pMid.z > -4430f && pMid.x >= 155f && pMid.x <= 1230f;
+                        bool spectator = southMainStraight || (sMid >= sGrandWest && sMid <= sGrandEast);
                         bool outerCurve = false;
                         if (!spectator)
                         {
@@ -2068,8 +2125,8 @@ namespace TeslaRoadster.EditorTools
                     for (int i = 0; i < bays; i++)
                     {
                         if (!active[i]) continue;
-                        float s0 = i * bay;
-                        float s1 = (i + 1) * bay;
+                        float s0 = i * step;
+                        float s1 = (i + 1) * step;
                         Vector3 p0 = track.AtWrapped(s0, out Vector3 r0) + r0 * wallCenterOffset;
                         Vector3 p1 = track.AtWrapped(s1, out Vector3 r1) + r1 * wallCenterOffset;
 

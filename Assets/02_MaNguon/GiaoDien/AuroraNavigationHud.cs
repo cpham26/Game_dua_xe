@@ -34,7 +34,9 @@ namespace TeslaRoadster.UI
             new Place("Phố ven vịnh", "Town", 2620f, -210f, true),
             new Place("Bến cảng", "Harbour", 4290f, -226f),
             new Place("Trường đua Aurora", "Circuit", 690f, -4370f),
+            new Place("Khu đô thị Trường đua", "Circuit", -135f, -3940f, true),
             new Place("Sân vận động Tây Vịnh", "Stadium", -2910f, 250f, true),
+            new Place("Khu dân cư Tây Vịnh", "Stadium", -2990f, -170f),
             new Place("Sân bay Aurora", "Airport", 1776f, -2530f),
         };
 

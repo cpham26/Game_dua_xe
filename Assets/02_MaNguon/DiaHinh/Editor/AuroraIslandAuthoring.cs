@@ -326,8 +326,8 @@ namespace TeslaRoadster.EditorTools
             BakeRoadMeshes(tracks, roads);
             PlaceMedianTrees(Group("Cây trên dải phân cách"), routes);
             Vector3 quayViewAnchor = PlaceTown(city, terrain, routes[5], report);
-            PlaceCircuit(motorsport, report);
-            Transform westDistrict = PlaceWestDistrict(report);
+            PlaceCircuit(motorsport, terrain, routes, report);
+            Transform westDistrict = PlaceWestDistrict(terrain, routes, report);
             Vector3 dirtCamPos = overlook.ToWorld(-44f, -26f, overlook.Origin.y + 17.5f);
             Vector3 dirtCamTarget = overlook.ToWorld(2f, 14f, overlook.PadY + 2.5f);
             PlaceMountain(forest, terrain, roadbed, routes[0], routes[3], routes, overlook, dirtCamPos, dirtCamTarget, report);
@@ -340,7 +340,7 @@ namespace TeslaRoadster.EditorTools
             AuroraRoadSurfaceBake.UnifyMaterials(roads, airport.transform);
             AuroraRoadSurfaceBake.RaiseVerges(terrain, roads, airport.transform, routes);
             AuroraRoadPaintBake.Fit(roads, terrain, airport.transform);
-            AuroraFacilityParking.Build(city, westDistrict, airport.transform);
+            AuroraFacilityParking.Build(city, westDistrict, airport.transform, motorsport);
             AuroraTownTrafficAuthoring.Build(routes);
             Transform harbour = AuroraHarbourAuthoring.Build(quayViewAnchor, terrain);
             SetLighting();
@@ -1082,8 +1082,9 @@ namespace TeslaRoadster.EditorTools
             SaveCustom(model.PublicSidewalk, "Vỉa hè đường công cộng", "PublicSidewalk", concrete, true);
             SaveCustom(model.MedianCurbs, "Bó vỉa dải phân cách", "MedianCurbs", concrete, true);
             Save(model.MedianLawn, "Thảm cỏ dải phân cách", "MedianLawn", "788354", .03f, "C7D19C", true);
-            SaveCustom(model.Gravel, "Lề sỏi và đất", "Shoulders", BuildShouldersMaterial(), true);
-            SaveCustom(model.DirtVerge, "Lề đất đèo Rừng Thông", "DirtVerge", BuildShouldersMaterial(), true);
+            Material shouldersMat = BuildShouldersMaterial();
+            SaveCustom(model.Gravel, "Lề sỏi và đất", "Shoulders", shouldersMat, true);
+            SaveCustom(model.DirtVerge, "Lề đất đèo Rừng Thông", "DirtVerge", shouldersMat, true);
             SaveCustom(model.DirtBoundary, "Hàng rào gỗ ngoài đường đua đèo", "DirtBoundary", AuroraDirtPassBake.BoundaryMaterial(), true);
             Save(model.White, "Vạch trắng · phân làn, mép và vạch dừng", "WhitePaint", "F7F3E6", .12f, null, false);
             Save(model.Yellow, "Vạch vàng · tim đường hai chiều", "YellowPaint", "F4C444", .12f, null, false);
@@ -2751,36 +2752,235 @@ namespace TeslaRoadster.EditorTools
             report.AppendLine($"Public parks: {AllParkAssets.Length}/{AllParkAssets.Length} amenity types placed ({totalParkItems} park structures & shade trees across 3 signature parks + 20 block courtyards).");
         }
 
-        private static void PlaceCircuit(Transform parent, StringBuilder report)
+        private sealed class DistrictPlacementGuard
+        {
+            private readonly List<Route> routes;
+            private readonly List<Rect2D> reservedRects = new List<Rect2D>();
+            private readonly List<PropAuditItem> placed = new List<PropAuditItem>(512);
+            private readonly Dictionary<Vector2Int, List<int>> grid = new Dictionary<Vector2Int, List<int>>(512);
+            private const float CellSize = 24f;
+
+            internal DistrictPlacementGuard(List<Route> routes)
+            {
+                this.routes = routes;
+            }
+
+            internal void ReserveRect(Rect2D rect) => reservedRects.Add(rect);
+
+            private static (float halfU, float halfV) ExtraExtents(string key)
+            {
+                switch (key)
+                {
+                    case "Street_Lamp": return (.85f, .85f);
+                    case "West_Flagpole": return (.75f, .75f);
+                    case "West_Banner_Totem": return (1.05f, 1.05f);
+                    case "Bench": return (1.35f, .75f);
+                    case "Street_Bin": return (.65f, .65f);
+                    case "Race_Barrier": return (1.20f, .60f);
+                    case "Bollard": return (.45f, .45f);
+                    case "West_Stadium": return (105.5f, 82.0f);
+                    case "West_Sports_Arena": return (54.5f, 38.5f);
+                    case "West_Aquatic_Centre": return (52.5f, 38.0f);
+                    default: return (2.0f, 2.0f);
+                }
+            }
+
+            internal static PropAuditItem BuildItem(string key, Vector3 pos, Vector3 facing, float scale = 1f)
+            {
+                if (IsCapsulePropKey(key))
+                {
+                    float rad = Mathf.Max((key == "Palm" ? .24f : key == "Pine" ? .30f : key == "Park_Shade_Tree" ? .42f : .30f) * scale, 1.50f);
+                    var c = new Vector2(pos.x, pos.z);
+                    return new PropAuditItem
+                    {
+                        Key = key,
+                        Pos = pos,
+                        Center = c,
+                        AxisU = Vector2.right,
+                        AxisV = Vector2.up,
+                        HalfU = rad,
+                        HalfV = rad,
+                        MinX = c.x - rad,
+                        MaxX = c.x + rad,
+                        MinZ = c.y - rad,
+                        MaxZ = c.y + rad,
+                        IsCapsule = true,
+                    };
+                }
+
+                Vector2 f = new Vector2(facing.x, facing.z);
+                if (f.sqrMagnitude < 1e-4f) f = Vector2.up; else f.Normalize();
+                Vector2 u = new Vector2(f.y, -f.x);
+                float offsetF = 0f, halfU, halfV;
+                if (Specs.TryGetValue(key, out BuildingSpec spec))
+                {
+                    offsetF = (spec.FrontPlinth - spec.BackDepth) * .5f * scale;
+                    halfU = spec.Width * .5f * scale;
+                    halfV = (spec.FrontPlinth + spec.BackDepth) * .5f * scale;
+                }
+                else
+                {
+                    var ext = ExtraExtents(key);
+                    halfU = ext.halfU * scale;
+                    halfV = ext.halfV * scale;
+                }
+                Vector2 center = new Vector2(pos.x, pos.z) + f * offsetF;
+                float extX = Mathf.Abs(u.x) * halfU + Mathf.Abs(f.x) * halfV;
+                float extZ = Mathf.Abs(u.y) * halfU + Mathf.Abs(f.y) * halfV;
+                return new PropAuditItem
+                {
+                    Key = key,
+                    Pos = pos,
+                    Center = center,
+                    AxisU = u,
+                    AxisV = f,
+                    HalfU = halfU,
+                    HalfV = halfV,
+                    MinX = center.x - extX,
+                    MaxX = center.x + extX,
+                    MinZ = center.y - extZ,
+                    MaxZ = center.y + extZ,
+                    IsCapsule = false,
+                };
+            }
+
+            internal bool CanPlaceItem(in PropAuditItem cand, float obbGap, Func<Route, float> minRouteDist, float rectMargin = .4f)
+            {
+                for (int i = 0; i < reservedRects.Count; i++)
+                    if (ObbOverlapsRect(cand, reservedRects[i], -rectMargin)) return false;
+
+                if (routes != null && minRouteDist != null)
+                {
+                    float diag = Mathf.Sqrt(cand.HalfU * cand.HalfU + cand.HalfV * cand.HalfV);
+                    for (int r = 0; r < routes.Count; r++)
+                    {
+                        Route route = routes[r];
+                        float minD = minRouteDist(route);
+                        if (minD <= 0f) continue;
+                        float pad = minD + diag;
+                        var b = GetRouteBounds(route);
+                        if (cand.Center.x < b.x0 - pad || cand.Center.x > b.x1 + pad ||
+                            cand.Center.y < b.z0 - pad || cand.Center.y > b.z1 + pad)
+                            continue;
+                        Vector3[] pts = route.Positions;
+                        for (int s = 1; s < pts.Length; s++)
+                        {
+                            float edgeDist = DistanceSegmentToObb2D(
+                                new Vector2(pts[s - 1].x, pts[s - 1].z),
+                                new Vector2(pts[s].x, pts[s].z), cand);
+                            if (edgeDist < minD) return false;
+                        }
+                    }
+                }
+
+                int x0 = Mathf.FloorToInt((cand.MinX - obbGap) / CellSize);
+                int x1 = Mathf.FloorToInt((cand.MaxX + obbGap) / CellSize);
+                int z0 = Mathf.FloorToInt((cand.MinZ - obbGap) / CellSize);
+                int z1 = Mathf.FloorToInt((cand.MaxZ + obbGap) / CellSize);
+                for (int cx = x0; cx <= x1; cx++)
+                for (int cz = z0; cz <= z1; cz++)
+                {
+                    if (!grid.TryGetValue(new Vector2Int(cx, cz), out List<int> bucket)) continue;
+                    for (int k = 0; k < bucket.Count; k++)
+                    {
+                        PropAuditItem other = placed[bucket[k]];
+                        if (cand.MaxX + obbGap <= other.MinX || other.MaxX + obbGap <= cand.MinX ||
+                            cand.MaxZ + obbGap <= other.MinZ || other.MaxZ + obbGap <= cand.MinZ)
+                            continue;
+                        if (ObbOverlaps(cand, other, -obbGap)) return false;
+                    }
+                }
+                return true;
+            }
+
+            internal void RegisterItem(in PropAuditItem item)
+            {
+                int idx = placed.Count;
+                placed.Add(item);
+                int x0 = Mathf.FloorToInt(item.MinX / CellSize), x1 = Mathf.FloorToInt(item.MaxX / CellSize);
+                int z0 = Mathf.FloorToInt(item.MinZ / CellSize), z1 = Mathf.FloorToInt(item.MaxZ / CellSize);
+                for (int cx = x0; cx <= x1; cx++)
+                for (int cz = z0; cz <= z1; cz++)
+                {
+                    var key = new Vector2Int(cx, cz);
+                    if (!grid.TryGetValue(key, out List<int> list))
+                        grid[key] = list = new List<int>(8);
+                    list.Add(idx);
+                }
+            }
+
+            internal void RegisterExisting(string key, Vector3 pos, Vector3 facing, float scale = 1f)
+            {
+                RegisterItem(BuildItem(key, pos, facing, scale));
+            }
+
+            internal bool CanPlaceTree(Vector2 p, float radius, Func<Route, float> minRouteDist)
+            {
+                var cand = new PropAuditItem
+                {
+                    Key = "Park_Shade_Tree",
+                    Pos = new Vector3(p.x, 0f, p.y),
+                    Center = p,
+                    AxisU = Vector2.right,
+                    AxisV = Vector2.up,
+                    HalfU = radius,
+                    HalfV = radius,
+                    MinX = p.x - radius,
+                    MaxX = p.x + radius,
+                    MinZ = p.y - radius,
+                    MaxZ = p.y + radius,
+                    IsCapsule = true,
+                };
+                return CanPlaceItem(cand, .4f, minRouteDist, .6f);
+            }
+
+            internal GameObject TryPlace(string key, Transform parent, Vector3 pos, Vector3 facing,
+                float obbGap, Func<Route, float> minRouteDist, float scale = 1f, float rectMargin = .4f,
+                string customName = null)
+            {
+                PropAuditItem cand = BuildItem(key, pos, facing, scale);
+                if (!CanPlaceItem(cand, obbGap, minRouteDist, rectMargin)) return null;
+                GameObject go = Place(key, parent, pos, facing, scale);
+                if (!string.IsNullOrEmpty(customName)) go.name = customName;
+                RegisterItem(cand);
+                return go;
+            }
+        }
+
+        private static void PlaceCircuit(Transform parent, Terrain terrain, List<Route> routes, StringBuilder report)
         {
             float y = Paddock;
             float padY = y + .040f;
             float skirtY = y - .55f;
+            float concourseSkirtY = y - .85f;
             var apron = new Geometry();
             var lines = new Geometry();
+
+            Route track = routes.Find(r => r.Kind == Surface.Track)
+                ?? throw new InvalidOperationException("Missing circuit track route.");
+            Route access = routes.Find(r => r.Name == "02 · Đường vào trường đua");
+            Route resortWest = routes.Find(r => r.Name == "Đường Tây Khu đô thị Trường đua");
+            Route resortNorth = routes.Find(r => r.Name == "Đại lộ Khu đô thị Trường đua");
+            Route resortEast = routes.Find(r => r.Name == "Đường Đông Khu đô thị Trường đua");
 
             // Continuous North Paddock Service Plaza (butt-joined flush to Pit Lane north edge z = -4344.0 and U-wall x in [510,940], z = -4304.0).
             PlinthBox(apron, 510f, 940f, -4344.0f, -4304.0f, padY, skirtY);
             // Flush sub-apron closing curved Pit Entry/Exit wedges between CircuitRunoff (-4348.5) and North Paddock (-4344.0) strictly below Pit Lane (+0.014f).
             PlinthBox(apron, 510f, 940f, -4348.6f, -4343.95f, y - .014f, skirtY, true, true, false, false);
-            // Continuous South Spectator & Grandstand Plaza (butt-joined seamlessly against South trackside wall outer face z = -4384.68f).
-            PlinthBox(apron, 574f, 796f, -4418.0f, -4384.40f, padY, skirtY);
 
             // Start/Finish Gantry centered over exact Start/Finish at (684, Paddock, -4370) facing -X (MeshCollider preserves open 26.1m x 6.28m tunnel!).
             Place("Race_Start_Gantry", parent, new Vector3(684f, y, -4370f), Vector3.left);
 
-            // 3 Race Grandstands along the South side of Main Straight (front at -4385.5f, 0.82m clear behind south trackside wall).
-            foreach (float gx in new[] { 616f, 684f, 752f })
-                Place("Race_Grandstand", parent, new Vector3(gx, padY, -4393f), Vector3.forward);
-
             // Race Control Tower on North Pit Apron flanked by 4 Pit Garage buildings.
-            Place("Race_Control_Tower", parent, new Vector3(684f, padY, -4324f), Vector3.back);
+            Vector3 towerPos = new Vector3(684f, padY, -4324f);
+            Place("Race_Control_Tower", parent, towerPos, Vector3.back);
             float[] garageXs = { 632f, 652f, 716f, 736f };
             foreach (float px in garageXs)
                 Place("Pit_Garage", parent, new Vector3(px, padY, -4324f), Vector3.back);
 
             // Track Marshal NPC_Khoa in front of Race Control / Pit 3.
-            Place("NPC_Khoa", parent, new Vector3(698f, padY, -4335f), Vector3.back);
+            Vector3 khoaPos = new Vector3(698f, padY, -4335f);
+            Place("NPC_Khoa", parent, khoaPos, Vector3.back);
 
             // Pit-box markings in front of all 4 pit garages + working-lane line along pit apron edge.
             lines.Rect(725f, -4343.4f, 320f, .18f, padY + .022f);
@@ -2791,47 +2991,450 @@ namespace TeslaRoadster.EditorTools
                 lines.Rect(px, -4339.9f, 15.6f, .14f, padY + .022f);
             }
 
-            // Paddock floodlights, spectator benches, bins, and pit-end barriers.
+            // North paddock floodlights and pit-end barriers.
+            var guard = new DistrictPlacementGuard(routes);
+            guard.ReserveRect(new Rect2D(435f, 510f, -4385f, -4290f));
+            guard.ReserveRect(new Rect2D(506f, 944f, -4352f, -4300f));
+            guard.ReserveRect(new Rect2D(672f, 696f, -4385f, -4355f));
+            // Strictly reserve CircuitResortParking (x in [-182..-88], z in [-4024..-3958]) + driveway throat
+            guard.ReserveRect(new Rect2D(-185f, -85f, -4026f, -3956f));
+            guard.ReserveRect(new Rect2D(-145f, -125f, -3966f, -3936f));
+
+            guard.RegisterExisting("Race_Control_Tower", towerPos, Vector3.back);
+            foreach (float px in garageXs)
+                guard.RegisterExisting("Pit_Garage", new Vector3(px, padY, -4324f), Vector3.back);
+            guard.RegisterExisting("NPC_Khoa", khoaPos, Vector3.back);
+
             for (int i = 0; i < 12; i++)
-                Place("Street_Lamp", parent, new Vector3(540f + i * 32f, padY, -4312f), Vector3.back);
-            for (int i = 0; i < 8; i++)
-                Place("Street_Lamp", parent, new Vector3(586f + i * 28f, padY, -4408f), Vector3.forward);
-            foreach (float gapX in new[] { 650f, 718f })
             {
-                Place("Bench", parent, new Vector3(gapX - 2.5f, padY, -4396f), Vector3.forward);
-                Place("Bench", parent, new Vector3(gapX + 2.5f, padY, -4396f), Vector3.forward);
-                Place("Street_Bin", parent, new Vector3(gapX, padY, -4399f), Vector3.forward);
+                Vector3 lp = new Vector3(540f + i * 32f, padY, -4312f);
+                Place("Street_Lamp", parent, lp, Vector3.back);
+                guard.RegisterExisting("Street_Lamp", lp, Vector3.back);
             }
             for (int i = 0; i < 5; i++)
             {
-                Place("Race_Barrier", parent, new Vector3(568f + i * 2.3f, padY, -4336f), Vector3.back);
-                Place("Race_Barrier", parent, new Vector3(868f + i * 2.3f, padY, -4336f), Vector3.back);
+                Vector3 b0 = new Vector3(568f + i * 2.3f, padY, -4336f);
+                Vector3 b1 = new Vector3(868f + i * 2.3f, padY, -4336f);
+                Place("Race_Barrier", parent, b0, Vector3.back);
+                Place("Race_Barrier", parent, b1, Vector3.back);
+                guard.RegisterExisting("Race_Barrier", b0, Vector3.back);
+                guard.RegisterExisting("Race_Barrier", b1, Vector3.back);
             }
 
-            // Paddock perimeter pine & palm landscaping behind the north paddock wall and south spectator plaza.
-            var random = new System.Random(5050);
-            for (int i = 0; i < 24; i++)
+            float CircuitRouteClearance(Route r)
             {
-                float tx = 515f + i * 18.5f;
-                string tree = i % 3 == 0 ? "Palm" : "Pine";
-                Place(tree, parent, new Vector3(tx, y - .20f, -4292f + (i % 3) * 5f),
-                    Quaternion.Euler(0f, (float)random.NextDouble() * 360f, 0f) * Vector3.forward,
-                    scale: .85f + (float)random.NextDouble() * .30f);
+                if (r.Kind == Surface.Track) return 16.0f;
+                if (IsBoulevard(r.Kind)) return r.Half + SidewalkWidth + 3.0f; // 22.55f
+                if (r.Kind == Surface.Pit) return r.Half + 2.5f;
+                return r.Half + 5.0f;
             }
-            for (int i = 0; i < 18; i++)
+
+            // 1. Continuous, seamless paved Spectator Concourse Terraces in apron (PitApron.asset)
+            int steps = Mathf.CeilToInt(track.Distance / 9.5f);
+            float stepDs = track.Distance / steps;
+            const float concourseInner = 14.66f;
+            const float concourseOuter = 35.50f;
+
+            bool IsInNorthComplex(Vector3 p) => p.x >= 435f && p.x <= 965f && p.z > -4410f;
+            bool IsSouthStraight(Vector3 p) => p.x >= 155f && p.x <= 1225f && p.z > -4430f && p.z < -4340f;
+            bool IsInfieldSector(Vector3 p) => IsSouthStraight(p) || (p.z < -4445f && (
+                (p.x >= 880f && p.x <= 1660f) ||
+                (p.x >= -260f && p.x <= 880f && p.z <= -4580f)));
+
+            bool IsPointClearOfOpposingTrackAndAccess(Vector2 pt, float sMid, float minTrackClear)
             {
-                float tx = 565f + i * 14f;
-                string tree = i % 2 == 0 ? "Palm" : "Pine";
-                Place(tree, parent, new Vector3(tx, y - .20f, -4428f - (i % 3) * 5f),
-                    Quaternion.Euler(0f, (float)random.NextDouble() * 360f, 0f) * Vector3.forward,
-                    scale: .85f + (float)random.NextDouble() * .28f);
+                for (int i = 1; i < track.Positions.Length; i++)
+                {
+                    float segS = (track.Stations[i - 1] + track.Stations[i]) * .5f;
+                    float ds = Mathf.Abs(segS - sMid);
+                    ds = Mathf.Min(ds, track.Distance - ds);
+                    if (ds < 58f) continue;
+                    if (DistancePointToSegment2D(pt,
+                        new Vector2(track.Positions[i - 1].x, track.Positions[i - 1].z),
+                        new Vector2(track.Positions[i].x, track.Positions[i].z)) < minTrackClear)
+                        return false;
+                }
+                if (access != null)
+                {
+                    for (int i = 1; i < access.Positions.Length; i++)
+                    {
+                        if (DistancePointToSegment2D(pt,
+                            new Vector2(access.Positions[i - 1].x, access.Positions[i - 1].z),
+                            new Vector2(access.Positions[i].x, access.Positions[i].z)) < access.Half + SidewalkWidth + 1.0f)
+                            return false;
+                    }
+                }
+                return true;
+            }
+
+            var outerActive = new bool[steps];
+            var infieldActive = new bool[steps];
+            for (int sideSign = -1; sideSign <= 1; sideSign += 2)
+            {
+                bool[] flags = sideSign < 0 ? outerActive : infieldActive;
+                for (int i = 0; i < steps; i++)
+                {
+                    float s0 = i * stepDs;
+                    float s1 = (i + 1) * stepDs;
+                    float sMid = (s0 + s1) * .5f;
+                    Vector3 p0 = track.AtWrapped(s0, out Vector3 r0);
+                    Vector3 p1 = track.AtWrapped(s1, out Vector3 r1);
+                    Vector3 pMid = track.AtWrapped(sMid, out Vector3 rMid);
+
+                    if (sideSign < 0 && IsInNorthComplex(pMid)) continue;
+                    if (sideSign > 0 && !IsInfieldSector(pMid)) continue;
+
+                    Vector3 in0 = p0 + r0 * (sideSign * concourseInner);
+                    Vector3 in1 = p1 + r1 * (sideSign * concourseInner);
+                    Vector3 out0 = p0 + r0 * (sideSign * concourseOuter);
+                    Vector3 out1 = p1 + r1 * (sideSign * concourseOuter);
+                    Vector3 fwdDir = (in1 - in0);
+                    Vector3 outStep = (out1 - out0);
+                    if (fwdDir.sqrMagnitude < 1e-4f || Vector3.Dot(outStep.normalized, fwdDir.normalized) < .30f) continue;
+
+                    Vector3 outMid = pMid + rMid * (sideSign * concourseOuter);
+                    if (!IsPointClearOfOpposingTrackAndAccess(new Vector2(outMid.x, outMid.z), sMid, 16.5f)) continue;
+                    flags[i] = true;
+                }
+
+                for (int i = 0; i < steps; i++)
+                {
+                    if (!flags[i]) continue;
+                    float s0 = i * stepDs;
+                    float s1 = (i + 1) * stepDs;
+                    Vector3 p0 = track.AtWrapped(s0, out Vector3 r0);
+                    Vector3 p1 = track.AtWrapped(s1, out Vector3 r1);
+
+                    Vector3 in0 = p0 + r0 * (sideSign * concourseInner); in0.y = padY;
+                    Vector3 in1 = p1 + r1 * (sideSign * concourseInner); in1.y = padY;
+                    Vector3 out0 = p0 + r0 * (sideSign * concourseOuter); out0.y = padY;
+                    Vector3 out1 = p1 + r1 * (sideSign * concourseOuter); out1.y = padY;
+
+                    Vector3 in0B = new Vector3(in0.x, concourseSkirtY, in0.z);
+                    Vector3 in1B = new Vector3(in1.x, concourseSkirtY, in1.z);
+                    Vector3 out0B = new Vector3(out0.x, concourseSkirtY, out0.z);
+                    Vector3 out1B = new Vector3(out1.x, concourseSkirtY, out1.z);
+
+                    if (sideSign < 0)
+                    {
+                        apron.Quad(out0, out1, in1, in0);
+                        apron.WallQuad(out0B, out1B, out1, out0, 0f, stepDs / 4f);
+                        apron.WallQuad(in1B, in0B, in0, in1, stepDs / 4f, 0f);
+                    }
+                    else
+                    {
+                        apron.Quad(in0, in1, out1, out0);
+                        apron.WallQuad(out1B, out0B, out0, out1, stepDs / 4f, 0f);
+                        apron.WallQuad(in0B, in1B, in1, in0, 0f, stepDs / 4f);
+                    }
+
+                    int prevIdx = (i - 1 + steps) % steps;
+                    int nextIdx = (i + 1) % steps;
+                    if (!flags[prevIdx])
+                    {
+                        if (sideSign < 0) apron.WallQuad(in0B, out0B, out0, in0, 0f, 5f);
+                        else apron.WallQuad(out0B, in0B, in0, out0, 0f, 5f);
+                    }
+                    if (!flags[nextIdx])
+                    {
+                        if (sideSign < 0) apron.WallQuad(out1B, in1B, in1, out1, 0f, 5f);
+                        else apron.WallQuad(in1B, out1B, out1, in1, 0f, 5f);
+                    }
+                }
+            }
+
+            // 2. Wrap-Around Race_Grandstand Bowl & Concourse Furniture
+            Transform grandstandGroup = Group("Khán đài trường đua", parent);
+            Transform concourseFurniture = Group("Đèn, cờ và tiện ích khán đài", parent);
+            var placedGrandstands = new List<(Vector3 center, Vector3 fwd, Vector3 outDir, int side)>();
+            int grandstandsPlaced = 0;
+
+            void TryAddGrandstand(Vector3 pos, Vector3 facing, Vector3 fwd, int sideSign)
+            {
+                pos.y = padY;
+                if (guard.TryPlace("Race_Grandstand", grandstandGroup, pos, facing, 1.75f, CircuitRouteClearance) != null)
+                {
+                    placedGrandstands.Add((pos, fwd, -facing, sideSign));
+                    grandstandsPlaced++;
+                }
+            }
+
+            // 2a. South Main Straight (side = +1, x = 185..1160)
+            for (float gx = 212f; gx <= 1135f; gx += 57.5f)
+                TryAddGrandstand(new Vector3(gx, padY, -4370f - 24.0f), Vector3.forward, Vector3.right, 1);
+
+            // 2b. North Main Straight West Wing (side = -1, x = 165..410) & East Wing (side = -1, x = 980..1240)
+            foreach (float gx in new[] { 195f, 253f, 311f, 369f })
+                TryAddGrandstand(new Vector3(gx, padY, -4370f + 24.0f), Vector3.back, Vector3.right, -1);
+            foreach (float gx in new[] { 1012f, 1070f, 1128f, 1186f })
+                TryAddGrandstand(new Vector3(gx, padY, -4370f + 24.0f), Vector3.back, Vector3.right, -1);
+
+            // 2c. Continuous Outer Wrap-Around Sectors (side = -1: East Turns 1-3, SE Sweeps, Southern Curves, West Back-Straight, Final Turn)
+            for (float s = 0f; s < track.Distance; s += 2.5f)
+            {
+                Vector3 pt = track.AtWrapped(s, out Vector3 right);
+                if (pt.x >= 140f && pt.x <= 1255f && pt.z > -4415f) continue;
+                if (IsInNorthComplex(pt)) continue;
+                int segIdx = Mathf.Clamp(Mathf.FloorToInt(s / stepDs), 0, steps - 1);
+                if (!outerActive[segIdx]) continue;
+                Vector3 fwd = Vector3.Cross(right, Vector3.up).normalized;
+                Vector3 pos = pt - right * 24.0f;
+                int before = grandstandsPlaced;
+                TryAddGrandstand(pos, right, fwd, -1);
+                if (grandstandsPlaced > before) s += 36f;
+            }
+
+            // 2d. Infield Hairpin/Esses Viewing Sectors (side = +1)
+            for (float s = 0f; s < track.Distance; s += 2.5f)
+            {
+                Vector3 pt = track.AtWrapped(s, out Vector3 right);
+                if (pt.z > -4450f) continue;
+                int segIdx = Mathf.Clamp(Mathf.FloorToInt(s / stepDs), 0, steps - 1);
+                if (!infieldActive[segIdx]) continue;
+                Vector3 fwd = Vector3.Cross(right, Vector3.up).normalized;
+                Vector3 pos = pt + right * 24.0f;
+                int before = grandstandsPlaced;
+                TryAddGrandstand(pos, -right, fwd, 1);
+                if (grandstandsPlaced > before) s += 36f;
+            }
+
+            // 2e. Concourse Stadium Floodlights (offset 33.4f), Flagpoles, Banner Totems, Benches, Bins & Perimeter Trees (offset 40.5f)
+            var treeRand = new System.Random(5050);
+            for (int i = 0; i < placedGrandstands.Count; i++)
+            {
+                var gs = placedGrandstands[i];
+                // Stadium floodlights at offset = 33.4f (9.4m behind grandstand center at 24.0f)
+                foreach (float along in new[] { -15f, 15f })
+                {
+                    Vector3 lp = gs.center + gs.outDir * 9.4f + gs.fwd * along;
+                    lp.y = padY;
+                    guard.TryPlace("Street_Lamp", concourseFurniture, lp, -gs.outDir, .9f, CircuitRouteClearance);
+                }
+
+                // Architectural bay West_Flagpole / West_Banner_Totem pairs & Bench + Street_Bin
+                Vector3 polePos = gs.center + gs.outDir * 8.4f - gs.fwd * 23.5f; polePos.y = padY;
+                Vector3 totemPos = gs.center + gs.outDir * 8.4f + gs.fwd * 23.5f; totemPos.y = padY;
+                guard.TryPlace("West_Flagpole", concourseFurniture, polePos, -gs.outDir, .8f, CircuitRouteClearance);
+                guard.TryPlace("West_Banner_Totem", concourseFurniture, totemPos, -gs.outDir, .8f, CircuitRouteClearance);
+
+                Vector3 benchPos = gs.center + gs.outDir * 8.4f; benchPos.y = padY;
+                Vector3 binPos = gs.center + gs.outDir * 8.4f + gs.fwd * 3.2f; binPos.y = padY;
+                guard.TryPlace("Bench", concourseFurniture, benchPos, gs.outDir, .8f, CircuitRouteClearance);
+                guard.TryPlace("Street_Bin", concourseFurniture, binPos, gs.outDir, .7f, CircuitRouteClearance);
+
+                // Perimeter Palm / Pine trees at offset = 40.5f (16.5m behind grandstand center at 24.0f)
+                foreach (float along in new[] { -18f, 0f, 18f })
+                {
+                    Vector3 tp = gs.center + gs.outDir * 16.5f + gs.fwd * along;
+                    Vector2 tp2 = new Vector2(tp.x, tp.z);
+                    if (!guard.CanPlaceTree(tp2, 2.0f, CircuitRouteClearance)) continue;
+                    tp.y = SampleTerrainY(terrain, tp.x, tp.z) - .18f;
+                    string treeKey = (i + (int)Mathf.Abs(along)) % 3 == 0 ? "Palm" : "Pine";
+                    float sc = .85f + (float)treeRand.NextDouble() * .30f;
+                    Vector3 tfwd = Quaternion.Euler(0f, (float)treeRand.NextDouble() * 360f, 0f) * Vector3.forward;
+                    Place(treeKey, concourseFurniture, tp, tfwd, sc);
+                    guard.RegisterExisting(treeKey, tp, tfwd, sc);
+                }
+            }
+
+            // 3. Motorsport Resort & Residential District
+            Transform resort = Group("Khu đô thị và nghỉ dưỡng Trường đua", parent);
+            Transform resortParks = Group("Công viên Khu đô thị Trường đua", resort);
+            Transform resortLamps = Group("Đèn và cây Khu đô thị Trường đua", resort);
+            float resortRoadY = ResortReferenceY(resortNorth, access, y);
+            float resortPlinthY = resortRoadY + PlinthLift;
+            float resortSkirtY = resortRoadY - 1.15f;
+
+            float ResortRouteClearance(Route r)
+            {
+                if (r.Kind == Surface.Track) return 16.0f;
+                if (IsBoulevard(r.Kind)) return r.Half + SidewalkWidth + 3.0f; // 22.55f
+                if (r.Kind == Surface.Pit) return r.Half + 2.5f;
+                return r.Half + 5.0f;
+            }
+
+            int resortLandmarks = 0, resortShops = 0, resortResidences = 0;
+            bool TryPlaceResort(string key, Transform target, float x, float z, Vector3 facing, float yPos, string label = null)
+            {
+                if (guard.TryPlace(key, target, new Vector3(x, yPos, z), facing, 1.6f, ResortRouteClearance, customName: label) == null)
+                    return false;
+                if (ResidenceSet.Contains(key) || key == "Townhouse_Teal" || key == "Townhouse_Peach")
+                    resortResidences++;
+                else if (CommercialShopSet.Contains(key))
+                    resortShops++;
+                else if (Specs.ContainsKey(key) && !key.StartsWith("Park_", StringComparison.Ordinal))
+                    resortLandmarks++;
+                return true;
+            }
+
+            // 3a. Circuit Resort Loop Interior (x in [-476..206], z in [-4086..-3966]; CircuitResortParking strictly clear!)
+            PlinthBox(apron, -476f, -192f, -4086f, -3966f, resortPlinthY, resortSkirtY);
+            PlinthBox(apron, -180f, -90f, -4086f, -4030f, resortPlinthY, resortSkirtY);
+            PlinthBox(apron, -78f, 206f, -4086f, -3966f, resortPlinthY, resortSkirtY);
+
+            // West Commercial Hub facing Đại lộ Khu đô thị Trường đua (z = -3940, North frontage)
+            TryPlaceResort("Aurora_Shopping_Mall", resort, -230f, -3966f - Specs["Aurora_Shopping_Mall"].FrontPlinth, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Bay_Convention_Center", resort, -290f, -3966f - Specs["Bay_Convention_Center"].FrontPlinth, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Office_Headquarters", resort, -345f, -3966f - Specs["Office_Headquarters"].FrontPlinth, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Coastal_Apartment_Tower", resort, -388f, -3966f - Specs["Coastal_Apartment_Tower"].FrontPlinth, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Waterfront_Hotel", resort, -425f, -3966f - Specs["Waterfront_Hotel"].FrontPlinth, Vector3.forward, resortPlinthY);
+
+            // Specialty Shops & Courtyard Buildings inside West Loop Block
+            TryPlaceResort("Shop_EV_Showroom", resort, -456f, -4010f, Vector3.left, resortPlinthY);
+            TryPlaceResort("Shop_Sport_Moto", resort, -456f, -4038f, Vector3.left, resortPlinthY);
+            TryPlaceResort("Shop_Seafood_Bistro", resort, -418f, -4076f, Vector3.back, resortPlinthY);
+            TryPlaceResort("Bay_Cafe", resort, -388f, -4076f, Vector3.back, resortPlinthY);
+            TryPlaceResort("Shop_Electronics", resort, -356f, -4076f, Vector3.back, resortPlinthY);
+            TryPlaceResort("Shop_Convenience", resort, -326f, -4076f, Vector3.back, resortPlinthY);
+            TryPlaceResort("Residence_Corner_Midrise", resort, -286f, -4072f, Vector3.back, resortPlinthY);
+            TryPlaceResort("Residence_Modern_Loft", resort, -248f, -4074f, Vector3.back, resortPlinthY);
+            TryPlaceResort("Residence_Limestone_Villa", resort, -214f, -4074f, Vector3.back, resortPlinthY);
+            TryPlaceResort("Park_Fountain", resortParks, -328f, -4032f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Park_Pergola", resortParks, -356f, -4032f, Vector3.forward, resortPlinthY);
+
+            // Central Resort Pocket Park south of CircuitResortParking ([-180..-90] x [-4086..-4030])
+            TryPlaceResort("Park_Fountain", resortParks, -135f, -4052f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Park_Pergola", resortParks, -158f, -4052f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Park_Pergola", resortParks, -112f, -4052f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Park_Playground", resortParks, -135f, -4074f, Vector3.forward, resortPlinthY);
+            guard.TryPlace("Park_Flowerbed", resortParks, new Vector3(-114f, resortPlinthY, -4074f), Vector3.forward, 1.0f, ResortRouteClearance);
+            guard.TryPlace("Park_Flowerbed", resortParks, new Vector3(-156f, resortPlinthY, -4074f), Vector3.forward, 1.0f, ResortRouteClearance);
+
+            // East Loop Hospitality & Residential Block (x in [-78..206])
+            TryPlaceResort("Waterfront_Hotel", resort, -54f, -3966f - Specs["Waterfront_Hotel"].FrontPlinth, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Coastal_Apartment_Tower", resort, -14f, -3966f - Specs["Coastal_Apartment_Tower"].FrontPlinth, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Shop_Gelato_Tea", resort, 20f, -3966f - Specs["Shop_Gelato_Tea"].FrontPlinth, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Shop_Bakery", resort, 46f, -3966f - Specs["Shop_Bakery"].FrontPlinth, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Residence_Corner_Midrise", resort, 82f, -3966f - Specs["Residence_Corner_Midrise"].FrontPlinth, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Waterfront_Hotel", resort, 126f, -3966f - Specs["Waterfront_Hotel"].FrontPlinth, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Coastal_Apartment_Tower", resort, 174f, -3966f - Specs["Coastal_Apartment_Tower"].FrontPlinth, Vector3.forward, resortPlinthY);
+
+            string[] resortResPool =
+            {
+                "Residence_Corner_Midrise", "Residence_Modern_Loft", "Residence_Limestone_Villa",
+                "Residence_Terracotta_Row", "Townhouse_Teal", "Townhouse_Peach"
+            };
+            for (int idx = 0; idx < 10; idx++)
+            {
+                float rx = -58f + idx * 27f;
+                string rKey = resortResPool[idx % resortResPool.Length];
+                TryPlaceResort(rKey, resort, rx, -4076f, Vector3.back, resortPlinthY, $"Biệt thự Đông Trường đua {idx + 1:D2}");
+            }
+            TryPlaceResort("Park_Fountain", resortParks, 56f, -4026f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Park_Playground", resortParks, 96f, -4026f, Vector3.forward, resortPlinthY);
+
+            // 3b. North of Đại lộ Khu đô thị Trường đua (z in [-3914..-3862], x in [-480..210])
+            PlinthBox(apron, -480f, 210f, -3914f, -3862f, resortPlinthY, resortSkirtY);
+            TryPlaceResort("Office_Headquarters", resort, -410f, -3898f, Vector3.back, resortPlinthY);
+            TryPlaceResort("Coastal_Apartment_Tower", resort, -358f, -3898f, Vector3.back, resortPlinthY);
+            TryPlaceResort("Waterfront_Hotel", resort, -314f, -3902f, Vector3.back, resortPlinthY);
+            TryPlaceResort("Shop_Electronics", resort, -274f, -3902f, Vector3.back, resortPlinthY);
+            TryPlaceResort("Shop_Convenience", resort, -238f, -3902f, Vector3.back, resortPlinthY);
+            TryPlaceResort("Shop_Bakery", resort, -206f, -3902f, Vector3.back, resortPlinthY);
+            for (int idx = 0; idx < 12; idx++)
+            {
+                float rx = -168f + idx * 31f;
+                string rKey = resortResPool[(idx + 1) % resortResPool.Length];
+                TryPlaceResort(rKey, resort, rx, -3898f, Vector3.back, resortPlinthY, $"Nhà phố Bắc Trường đua {idx + 1:D2}");
+            }
+
+            // 3c. East Flank of Đường Đông Khu đô thị Trường đua (x in [262..348], z in [-4090..-3945])
+            PlinthBox(apron, 262f, 348f, -4090f, -3945f, resortPlinthY, resortSkirtY);
+            TryPlaceResort("Waterfront_Hotel", resort, 276f, -3968f, Vector3.left, resortPlinthY);
+            TryPlaceResort("Coastal_Apartment_Tower", resort, 278f, -4004f, Vector3.left, resortPlinthY);
+            TryPlaceResort("Residence_Corner_Midrise", resort, 278f, -4042f, Vector3.left, resortPlinthY);
+            TryPlaceResort("Residence_Modern_Loft", resort, 278f, -4074f, Vector3.left, resortPlinthY);
+
+            // 3d. North of Paddock (x in [295..1020], z in [-4285..-4135])
+            // West-of-access pocket (x in [295..398], z in [-4275..-4220], strictly SW of 02 · Đường vào trường đua)
+            PlinthBox(apron, 295f, 398f, -4275f, -4220f, resortPlinthY, resortSkirtY);
+            TryPlaceResort("Shop_Sport_Moto", resort, 322f, -4256f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Bay_Cafe", resort, 354f, -4256f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Residence_Limestone_Villa", resort, 380f, -4258f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Park_Pergola", resortParks, 336f, -4230f, Vector3.forward, resortPlinthY);
+
+            // Main North-of-Paddock Quarter (x in [525..1015], z in [-4275..-4140])
+            PlinthBox(apron, 525f, 1015f, -4275f, -4140f, resortPlinthY, resortSkirtY);
+            TryPlaceResort("Office_Headquarters", resort, 558f, -4165f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Waterfront_Hotel", resort, 608f, -4162f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Coastal_Apartment_Tower", resort, 654f, -4164f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Shop_EV_Showroom", resort, 698f, -4162f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Shop_Sport_Moto", resort, 736f, -4162f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Shop_Seafood_Bistro", resort, 772f, -4162f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Bay_Cafe", resort, 804f, -4162f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Shop_Gelato_Tea", resort, 834f, -4162f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Shop_Bakery", resort, 864f, -4162f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Shop_Convenience", resort, 896f, -4162f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Residence_Corner_Midrise", resort, 944f, -4164f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Residence_Modern_Loft", resort, 988f, -4164f, Vector3.forward, resortPlinthY);
+
+            // Central Paddock Resort Park (z = -4212)
+            TryPlaceResort("Park_Fountain", resortParks, 760f, -4212f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Park_Playground", resortParks, 720f, -4212f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Park_Pergola", resortParks, 800f, -4212f, Vector3.forward, resortPlinthY);
+            TryPlaceResort("Park_Fountain", resortParks, 600f, -4212f, Vector3.forward, resortPlinthY);
+
+            // South row of North-of-Paddock Quarter (z = -4256)
+            for (int idx = 0; idx < 15; idx++)
+            {
+                float rx = 550f + idx * 31f;
+                string rKey = resortResPool[(idx + 2) % resortResPool.Length];
+                TryPlaceResort(rKey, resort, rx, -4256f, Vector3.forward, resortPlinthY, $"Biệt thự Paddock {idx + 1:D2}");
+            }
+
+            // 3e. South of 02 · Đường vào trường đua (x in [-460..180], z in [-4255..-4175])
+            PlinthBox(apron, -460f, 180f, -4255f, -4175f, resortPlinthY, resortSkirtY);
+            for (int idx = 0; idx < 18; idx++)
+            {
+                float rx = -440f + idx * 34f;
+                string rKey = resortResPool[idx % resortResPool.Length];
+                TryPlaceResort(rKey, resort, rx, -4190f, Vector3.forward, resortPlinthY, $"Nhà đại lộ Trường đua B{idx + 1:D2}");
+                if (idx % 5 == 2)
+                {
+                    string pk = idx == 2 ? "Park_Fountain" : idx == 7 ? "Park_Playground" : "Park_Pergola";
+                    TryPlaceResort(pk, resortParks, rx, -4235f, Vector3.forward, resortPlinthY);
+                }
+                else
+                {
+                    string rKey2 = resortResPool[(idx + 3) % resortResPool.Length];
+                    TryPlaceResort(rKey2, resort, rx, -4240f, Vector3.back, resortPlinthY, $"Nhà đại lộ Trường đua N{idx + 1:D2}");
+                }
+            }
+
+            // Resort Street Lamps & Shade Trees / Palms
+            for (float lx = -480f; lx <= 210f; lx += 45f)
+            {
+                guard.TryPlace("Street_Lamp", resortLamps, new Vector3(lx, resortPlinthY, -3965f), Vector3.forward, 1.0f, ResortRouteClearance);
+                guard.TryPlace("Street_Lamp", resortLamps, new Vector3(lx, resortPlinthY, -3916f), Vector3.back, 1.0f, ResortRouteClearance);
+                guard.TryPlace("Palm", resortLamps, new Vector3(lx + 18f, resortPlinthY, -3964f), Vector3.forward, 1.3f, ResortRouteClearance, .94f);
+            }
+            for (float tx = -440f; tx <= 1000f; tx += 46f)
+            {
+                foreach (float tz in new[] { -4182f, -4214f, -4248f, -4270f })
+                {
+                    Vector2 tp = new Vector2(tx, tz);
+                    if (!guard.CanPlaceTree(tp, 2.0f, ResortRouteClearance)) continue;
+                    float ty = SampleTerrainY(terrain, tx, tz) - .14f;
+                    string tk = ((int)Mathf.Abs(tx + tz)) % 3 == 0 ? "Palm" : "Park_Shade_Tree";
+                    Vector3 tfwd = Quaternion.Euler(0f, (float)treeRand.NextDouble() * 360f, 0f) * Vector3.forward;
+                    Place(tk, resortLamps, new Vector3(tx, ty, tz), tfwd, .92f);
+                    guard.RegisterExisting(tk, new Vector3(tx, ty, tz), tfwd, .92f);
+                }
             }
 
             apron.Save("Sân pit và khán đài trường đua", Baked + "/PitApron.asset", parent,
                 AssetDatabase.LoadAssetAtPath<Material>(IslandMaterials + "/TownPaving.mat"), true);
             lines.Save("Vạch phân ô pit", Baked + "/PitPaint.asset", parent,
                 AssetDatabase.LoadAssetAtPath<Material>(IslandMaterials + "/WhitePaint.mat"), false);
-            report.AppendLine("Circuit complex: start gantry, 3 grandstands, control tower, 4 pit garages and continuous aprons placed.");
+            report.AppendLine($"Circuit complex: start gantry, {grandstandsPlaced} wrap-around grandstands, control tower, 4 pit garages, " +
+                $"resort district ({resortLandmarks} landmarks, {resortShops} shops, {resortResidences} residences).");
+        }
+
+        private static float ResortReferenceY(Route resortNorth, Route access, float fallback)
+        {
+            if (resortNorth != null) return resortNorth.At(resortNorth.Distance * .5f, out _).y;
+            if (access != null) return access.At(access.Distance * .5f, out _).y;
+            return fallback;
         }
 
         private static void OrientedPlinthBox(Geometry g, OverlookFrame frame,
@@ -3273,8 +3876,10 @@ namespace TeslaRoadster.EditorTools
 
             bool ClearOfTownAndPaddock(Vector2 p)
             {
-                // Keep strictly clear of Paddock & Circuit complex
-                if (p.x >= -520f && p.x <= 2000f && p.y >= -6120f && p.y <= -4040f) return false;
+                // Keep strictly clear of Paddock, Circuit, and Motorsport Resort Loop
+                if (p.x >= -620f && p.x <= 2040f && p.y >= -6140f && p.y <= -3840f) return false;
+                // Keep strictly clear of Expanded West District
+                if (p.x >= -3560f && p.x <= -2300f && p.y >= -420f && p.y <= 450f) return false;
                 // Keep strictly clear of Town buildings/courtyards and Harbour Quay plaza corridor
                 if (p.x >= 1220f && p.x <= 3530f && p.y >= -1060f && p.y <= 700f) return false;
                 if (p.x >= 3530f && p.x <= 4660f && p.y >= -285f && p.y <= -155f) return false;
