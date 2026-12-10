@@ -32,7 +32,7 @@ foreach ($folder in @('Assets', 'ProjectSettings')) {
 $packages = Join-Path $TestDirectory 'Packages'
 New-Item -Path $packages -ItemType Directory | Out-Null
 $dependencies = @{}
-foreach ($module in @('animation', 'audio', 'imageconversion', 'imgui', 'physics', 'terrain', 'terrainphysics', 'ui', 'uielements', 'vehicles')) {
+foreach ($module in @('animation', 'audio', 'imageconversion', 'imgui', 'particlesystem', 'physics', 'terrain', 'terrainphysics', 'ui', 'uielements', 'vehicles')) {
     $dependencies["com.unity.modules.$module"] = '1.0.0'
 }
 [IO.File]::WriteAllText((Join-Path $packages 'manifest.json'),

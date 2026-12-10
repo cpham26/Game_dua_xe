@@ -104,16 +104,32 @@ namespace TeslaRoadster.Vehicle
             public static readonly int CullPropId = Shader.PropertyToID("_Cull");
             public static readonly int BumpMapPropId = Shader.PropertyToID("_BumpMap");
             public static readonly int BumpScalePropId = Shader.PropertyToID("_BumpScale");
+            public static readonly int CabinBoxCenterPropId = Shader.PropertyToID("_CabinBoxCenter");
+            public static readonly int CabinBoxHalfPropId = Shader.PropertyToID("_CabinBoxHalf");
         }
 
         private const string LightingRigRootName = "Vehicle_Underbody_LightingRig";
+
+        internal event Action BodyShellRestored;
 
         private float lastHeadlightEmission = -1f;
         private float lastTaillightEmission = -1f;
         private bool lastReversingState = false;
         private bool lastHeadlightsOn = false;
+        private bool lastHighBeam = false;
         private bool lastBrakingState = false;
         private float lastBrakeIntensity = 1f;
+        private bool dynamicLightStateInitialized = false;
+        private bool suppressPreferenceSave = false;
+        private float baseHeadlightPitch = 7.5f;
+        private Vector3 baseHeadlightFlareScale = new Vector3(0.34f, 0.14f, 1f);
+        private float nextProbeRenderTime;
+        private int probeRenderId = -1;
+        private Vector3 lastProbeRenderPosition;
+        private float lastProbeTimeHours = -100f;
+        private int lastProbeWeather = -1;
+        private bool probeDirty = true;
+        private Transform underglowRoot;
         private bool lastLeftSignalLit = false;
         private bool lastRightSignalLit = false;
         private bool hasTurnSignalState = false;
@@ -122,6 +138,7 @@ namespace TeslaRoadster.Vehicle
 
         // Runtime vehicle lighting rig (HideFlags.DontSave, cleaned up in OnDestroy)
         private GameObject vehicleLightingRig;
+        private ReflectionProbe vehicleReflectionProbe;
         private Light headlightSpotLeft;
         private Light headlightSpotRight;
         private Light headlightLowBeamFill;
@@ -188,22 +205,22 @@ namespace TeslaRoadster.Vehicle
                 cachedStandardShader = Shader.Find("Standard") ?? Shader.Find("Diffuse");
             if (cachedCarBodyShader == null)
             {
-                var s = Shader.Find("Metropolis/CarBodyPBR");
+                var s = Resources.Load<Shader>("Shaders/MetropolisCarBodyPBR") ?? Shader.Find("Metropolis/CarBodyPBR");
                 cachedCarBodyShader = (s != null && s.isSupported) ? s : cachedStandardShader;
             }
             if (cachedCoachworkShader == null)
             {
-                var s = Resources.Load<Shader>("Shaders/MetropolisRoadsterCoachwork");
+                var s = Resources.Load<Shader>("Shaders/MetropolisRoadsterCoachwork") ?? Shader.Find("Metropolis/RoadsterCoachwork");
                 cachedCoachworkShader = s != null && s.isSupported ? s : cachedCarBodyShader;
             }
             if (cachedWheelShader == null)
             {
-                var s = Shader.Find("Metropolis/WheelPBR");
+                var s = Resources.Load<Shader>("Shaders/MetropolisWheelPBR") ?? Shader.Find("Metropolis/WheelPBR");
                 cachedWheelShader = (s != null && s.isSupported) ? s : cachedCarBodyShader;
             }
             if (cachedGlassShader == null)
             {
-                var s = Shader.Find("Metropolis/AutomotiveGlass");
+                var s = Resources.Load<Shader>("Shaders/MetropolisAutomotiveGlass") ?? Shader.Find("Metropolis/AutomotiveGlass");
                 cachedGlassShader = (s != null && s.isSupported) ? s : cachedStandardShader;
             }
         }
@@ -269,11 +286,20 @@ namespace TeslaRoadster.Vehicle
             skipNextOnEnable = true;
             LoadCustomizationPreferences();
             EnsureUpgradedCockpit();
-            RestoreBodyShell();
             SetupUnderglowLights();
             SetupVehicleLightingRig();
-            ApplyAllCustomizations();
-            UpdateDynamicLightStates(lastHeadlightsOn, lastBrakingState, lastReversingState, lastBrakeIntensity);
+            suppressPreferenceSave = true;
+            try
+            {
+                RestoreBodyShell();
+            }
+            finally
+            {
+                suppressPreferenceSave = false;
+            }
+            TeslaRoadster.UI.AuroraGameSettings.Changed += HandleSettingsChanged;
+            dynamicLightStateInitialized = false;
+            UpdateDynamicLightStates(lastHeadlightsOn, lastBrakingState, lastReversingState, lastBrakeIntensity, lastHighBeam);
             UpdateTurnSignals(false, false);
         }
 
@@ -323,6 +349,7 @@ namespace TeslaRoadster.Vehicle
 
         private void OnDestroy()
         {
+            TeslaRoadster.UI.AuroraGameSettings.Changed -= HandleSettingsChanged;
             bool wasInstance = (Instance == this);
             if (wasInstance) Instance = null;
 
@@ -659,16 +686,20 @@ namespace TeslaRoadster.Vehicle
                 ContainsIgnoreCase(rName, "diffuser") || ContainsIgnoreCase(rName, "skirt"))
             {
                 r.sharedMaterial = matCarbon;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided;
+                r.receiveShadows = true;
                 return false;
             }
             if (ContainsIgnoreCase(rName, "headlight"))
             {
                 r.sharedMaterial = matHeadlight;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 return false;
             }
             if (ContainsIgnoreCase(rName, "taillight"))
             {
                 r.sharedMaterial = matTaillight;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 return false;
             }
 
@@ -692,10 +723,14 @@ namespace TeslaRoadster.Vehicle
                 mats[4] = matTaillight;
                 for (int i = 5; i < submeshCount; i++) mats[i] = matCarbon;
                 r.sharedMaterials = mats;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided;
+                r.receiveShadows = true;
                 return true;
             }
 
             r.sharedMaterial = matBodyPaint;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided;
+            r.receiveShadows = true;
             return false;
         }
 
@@ -816,6 +851,7 @@ namespace TeslaRoadster.Vehicle
 #if UNITY_EDITOR
             EnsureSerializedMeshCache();
 #endif
+            BodyShellRestored?.Invoke();
             InitializeMaterials();
             EnsureUpgradedCockpit();
             AuroraPlayerCar model = AuroraPlayerCars.Get(currentCarModelIndex);
@@ -834,7 +870,8 @@ namespace TeslaRoadster.Vehicle
             AlignVehicleLightingRigForModel();
             lastHeadlightEmission = -1f;
             lastTaillightEmission = -1f;
-            UpdateDynamicLightStates(lastHeadlightsOn, lastBrakingState, lastReversingState, lastBrakeIntensity);
+            dynamicLightStateInitialized = false;
+            UpdateDynamicLightStates(lastHeadlightsOn, lastBrakingState, lastReversingState, lastBrakeIntensity, lastHighBeam);
             hasTurnSignalState = false;
             UpdateTurnSignals(lastLeftSignalLit, lastRightSignalLit);
             RoadsterActiveAero.Ensure(transform);
@@ -966,14 +1003,15 @@ namespace TeslaRoadster.Vehicle
             Transform existingGlow = transform.Find("Underglow_Lights_Root");
             if (existingGlow != null) SafeDestroy(existingGlow.gameObject);
 
-            GameObject glowRoot = new GameObject("Underglow_Lights_Root");
+            GameObject glowRoot = new GameObject("Underglow_Lights_Root") { hideFlags = HideFlags.DontSave };
             glowRoot.transform.SetParent(transform, false);
             glowRoot.transform.localPosition = new Vector3(0f, 0.12f, 0f);
+            underglowRoot = glowRoot.transform;
 
             // 4 đèn LED gầm đặt dọc lườn gầm giữa xe (Side Skirts), tuyệt đối không đặt trong hốc bánh xe
             for (int i = 0; i < UnderglowLightPositions.Length; i++)
             {
-                GameObject lObj = new GameObject($"GlowLight_{i}");
+                GameObject lObj = new GameObject($"GlowLight_{i}") { hideFlags = HideFlags.DontSave };
                 lObj.transform.SetParent(glowRoot.transform, false);
                 lObj.transform.localPosition = UnderglowLightPositions[i];
 
@@ -990,12 +1028,22 @@ namespace TeslaRoadster.Vehicle
         public void ApplyAllCustomizations()
         {
             EnsureUpgradedCockpit();
-            ApplyColor(currentColorIndex);
-            ApplyFinish(currentFinishIndex);
-            ApplyWheelColor(currentWheelIndex);
-            ApplyCaliperColor(currentCaliperIndex);
-            ApplyWindowTint(currentTintIndex);
-            ApplyUnderglow(currentUnderglowIndex);
+            bool prevSuppress = suppressPreferenceSave;
+            suppressPreferenceSave = true;
+            try
+            {
+                ApplyColor(currentColorIndex);
+                ApplyFinish(currentFinishIndex);
+                ApplyWheelColor(currentWheelIndex);
+                ApplyCaliperColor(currentCaliperIndex);
+                ApplyWindowTint(currentTintIndex);
+                ApplyUnderglow(currentUnderglowIndex);
+            }
+            finally
+            {
+                suppressPreferenceSave = prevSuppress;
+            }
+            SaveCustomizationPreferences();
         }
 
         /// <summary>
@@ -1286,6 +1334,11 @@ namespace TeslaRoadster.Vehicle
 
             if (matGlass != null)
             {
+                AuroraPlayerCar activeModel = AuroraPlayerCars.Get(currentCarModelIndex);
+                if (matGlass.HasProperty(ShaderIds.CabinBoxCenterPropId))
+                    matGlass.SetVector(ShaderIds.CabinBoxCenterPropId, activeModel.CabinBoxCenter);
+                if (matGlass.HasProperty(ShaderIds.CabinBoxHalfPropId))
+                    matGlass.SetVector(ShaderIds.CabinBoxHalfPropId, activeModel.CabinBoxHalf);
                 if (cockpitInteriorView)
                 {
                     Color clearInside = new Color(0.06f, 0.10f, 0.14f, 0.06f);
@@ -1333,41 +1386,114 @@ namespace TeslaRoadster.Vehicle
             if (savePrefs) SaveCustomizationPreferences();
         }
 
-        public void UpdateDynamicLightStates(bool headlightsOn, bool isBraking, bool isReversing, float brakeIntensity01 = 1f)
+        private void RefreshVehicleReflectionProbeIfNeeded()
+        {
+            if (vehicleReflectionProbe == null || !vehicleReflectionProbe.enabled || !Application.isPlaying) return;
+            float now = Time.unscaledTime;
+            if (now < nextProbeRenderTime) return;
+            if (probeRenderId >= 0 && !vehicleReflectionProbe.IsFinishedRendering(probeRenderId)) return;
+
+            TeslaRoadster.UI.AuroraGameSettings settings = TeslaRoadster.UI.AuroraGameSettings.HasInstance
+                ? TeslaRoadster.UI.AuroraGameSettings.Instance : null;
+            if (settings != null)
+            {
+                int weather = (int)settings.Weather;
+                float tod = settings.TimeOfDayHours;
+                float todDelta = Mathf.Abs(Mathf.DeltaAngle(tod * 15f, lastProbeTimeHours * 15f)) / 15f;
+                if (weather != lastProbeWeather || lastProbeTimeHours < 0f || todDelta >= 0.40f)
+                {
+                    probeDirty = true;
+                    lastProbeWeather = weather;
+                    lastProbeTimeHours = tod;
+                }
+            }
+
+            Vector3 pos = transform.position;
+            if (!probeDirty && (pos - lastProbeRenderPosition).sqrMagnitude < 144f) return;
+            probeDirty = false;
+            lastProbeRenderPosition = pos;
+            nextProbeRenderTime = now + 1.25f;
+            probeRenderId = vehicleReflectionProbe.RenderProbe();
+        }
+
+        public void UpdateDynamicLightStates(bool headlightsOn, bool isBraking, bool isReversing, float brakeIntensity01 = 1f, bool highBeam = false)
         {
             if (vehicleLightingRig == null) SetupVehicleLightingRig();
+            RefreshVehicleReflectionProbeIfNeeded();
 
             float clampedBrake = Mathf.Clamp01(brakeIntensity01);
+            if (dynamicLightStateInitialized &&
+                headlightsOn == lastHeadlightsOn &&
+                highBeam == lastHighBeam &&
+                isBraking == lastBrakingState &&
+                isReversing == lastReversingState &&
+                Mathf.Abs(clampedBrake - lastBrakeIntensity) < 0.015f)
+            {
+                return;
+            }
+
+            dynamicLightStateInitialized = true;
             lastHeadlightsOn = headlightsOn;
+            lastHighBeam = highBeam;
             lastBrakingState = isBraking;
             lastReversingState = isReversing;
             lastBrakeIntensity = clampedBrake;
 
-            if (cabinDetail != null) cabinDetail.UpdateVehicleLightState(headlightsOn, isBraking, clampedBrake);
+            if (cabinDetail != null) cabinDetail.UpdateVehicleLightState(headlightsOn, isBraking, clampedBrake, highBeam);
 
-            // 1. Headlight emissive lens + real forward SpotLights + low-beam fill + subtle daylight bloom discs
-            float targetHeadlight = headlightsOn ? (currentCarModelIndex == 1 ? 3.8f : 3.4f) : 0.18f;
+            // 1. Headlight emissive lens + 2-level Cos (LowBeam) / Pha (HighBeam) spotlights
+            float targetHeadlight = !headlightsOn
+                ? 0.18f
+                : (highBeam ? (currentCarModelIndex == 1 ? 4.4f : 4.1f) : (currentCarModelIndex == 1 ? 2.8f : 2.5f));
             if (matHeadlight != null && Mathf.Abs(targetHeadlight - lastHeadlightEmission) > 0.02f)
             {
                 lastHeadlightEmission = targetHeadlight;
-                Color hlCol = headlightsOn ? new Color(0.90f, 0.96f, 1.0f) : new Color(0.76f, 0.84f, 0.94f);
+                Color hlCol = headlightsOn
+                    ? (highBeam ? new Color(0.92f, 0.97f, 1.0f) : new Color(0.95f, 0.96f, 0.99f))
+                    : new Color(0.76f, 0.84f, 0.94f);
                 matHeadlight.SetColor(ShaderIds.EmissionColorPropId, hlCol * targetHeadlight);
             }
+
+            float beamPitch = highBeam ? Mathf.Max(3.5f, baseHeadlightPitch - 4.5f) : (baseHeadlightPitch + 3.5f);
+            float beamRange = highBeam ? 120f : 56f;
+            float beamAngle = highBeam ? 48f : 64f;
+            float beamInner = highBeam ? 22f : 30f;
+            float beamIntensity = highBeam ? 2.65f : 1.45f;
 
             if (headlightSpotLeft != null)
             {
                 headlightSpotLeft.enabled = headlightsOn;
-                if (headlightsOn) headlightSpotLeft.intensity = 2.25f;
+                if (headlightsOn)
+                {
+                    headlightSpotLeft.range = beamRange;
+                    headlightSpotLeft.spotAngle = beamAngle;
+                    headlightSpotLeft.innerSpotAngle = beamInner;
+                    headlightSpotLeft.intensity = beamIntensity;
+                    headlightSpotLeft.transform.localRotation = Quaternion.Euler(beamPitch, -2.5f, 0f);
+                }
             }
             if (headlightSpotRight != null)
             {
                 headlightSpotRight.enabled = headlightsOn;
-                if (headlightsOn) headlightSpotRight.intensity = 2.25f;
+                if (headlightsOn)
+                {
+                    headlightSpotRight.range = beamRange;
+                    headlightSpotRight.spotAngle = beamAngle;
+                    headlightSpotRight.innerSpotAngle = beamInner;
+                    headlightSpotRight.intensity = beamIntensity;
+                    headlightSpotRight.transform.localRotation = Quaternion.Euler(beamPitch, 2.5f, 0f);
+                }
             }
             if (headlightLowBeamFill != null)
             {
                 headlightLowBeamFill.enabled = headlightsOn;
-                if (headlightsOn) headlightLowBeamFill.intensity = 0.90f;
+                if (headlightsOn)
+                {
+                    headlightLowBeamFill.range = highBeam ? 42f : 24f;
+                    headlightLowBeamFill.spotAngle = highBeam ? 114f : 108f;
+                    headlightLowBeamFill.innerSpotAngle = highBeam ? 58f : 52f;
+                    headlightLowBeamFill.intensity = highBeam ? 0.95f : 0.62f;
+                }
             }
             if (headlightFlareLeft != null && headlightFlareLeft.gameObject.activeSelf != headlightsOn)
             {
@@ -1377,8 +1503,11 @@ namespace TeslaRoadster.Vehicle
             {
                 headlightFlareRight.gameObject.SetActive(headlightsOn);
             }
+            Vector3 flareScale = highBeam ? new Vector3(1.18f, 1.18f, 1f) : Vector3.one;
+            if (headlightFlareLeft != null && headlightsOn) headlightFlareLeft.localScale = Vector3.Scale(baseHeadlightFlareScale, flareScale);
+            if (headlightFlareRight != null && headlightsOn) headlightFlareRight.localScale = Vector3.Scale(baseHeadlightFlareScale, flareScale);
 
-            // 2. Taillight & Brake emissive + real red rear PointLight
+            // 2. Taillight & Brake emissive + shadowed rearward SpotLight (zero cabin light bleed)
             float brakeBoost = isBraking
                 ? Mathf.Lerp(2.8f, 4.0f, clampedBrake)
                 : (headlightsOn ? 1.45f : 0.25f);
@@ -1394,7 +1523,8 @@ namespace TeslaRoadster.Vehicle
                 rearBrakePointLight.enabled = rearActive;
                 if (rearActive)
                 {
-                    rearBrakePointLight.intensity = isBraking ? Mathf.Lerp(2.4f, 3.0f, clampedBrake) : 1.2f;
+                    rearBrakePointLight.intensity = isBraking ? Mathf.Lerp(2.1f, 2.75f, clampedBrake) : 0.95f;
+                    rearBrakePointLight.range = isBraking ? 11.5f : 7.5f;
                 }
             }
 
@@ -1402,7 +1532,7 @@ namespace TeslaRoadster.Vehicle
             if (reverseSpotLight != null)
             {
                 reverseSpotLight.enabled = isReversing;
-                if (isReversing) reverseSpotLight.intensity = 2.2f;
+                if (isReversing) reverseSpotLight.intensity = 2.05f;
             }
             if (matReverseLens != null)
             {
@@ -1422,10 +1552,11 @@ namespace TeslaRoadster.Vehicle
         public void UpdateTurnSignals(bool leftLit, bool rightLit)
         {
             if (vehicleLightingRig == null) SetupVehicleLightingRig();
+            RefreshVehicleReflectionProbeIfNeeded();
 
             float darkness = ComputeTurnLightDarknessFactor();
-            float pointIntensity = Mathf.Lerp(0.75f, 2.2f, darkness);
-            float pointRange = Mathf.Lerp(4.2f, 7.8f, darkness);
+            float pointIntensity = Mathf.Lerp(0.70f, 1.85f, darkness);
+            float pointRange = Mathf.Lerp(4.2f, 7.2f, darkness);
 
             bool intensityChanged = Mathf.Abs(pointIntensity - lastTurnPointIntensity) > 0.05f;
             bool stateChanged = !hasTurnSignalState || leftLit != lastLeftSignalLit || rightLit != lastRightSignalLit;
@@ -1521,16 +1652,32 @@ namespace TeslaRoadster.Vehicle
             Color reverseWhite = new Color(0.96f, 0.98f, 1.0f);
             Color amberSignal = new Color(1.0f, 0.58f, 0.0f);   // #FF9400
 
-            headlightSpotLeft = CreateRigSpotLight("Headlight_Underbody_Spot_L", xenonColor, 100f, 66f, 30f, 2.25f);
-            headlightSpotRight = CreateRigSpotLight("Headlight_Underbody_Spot_R", xenonColor, 100f, 66f, 30f, 2.25f);
-            headlightLowBeamFill = CreateRigSpotLight("Headlight_Underbody_LowBeamFill", xenonColor, 30f, 114f, 58f, 0.90f);
-            rearBrakePointLight = CreateRigPointLight("Taillight_Underbody_BrakePoint", brakeRed, 8.5f, 1.2f);
-            reverseSpotLight = CreateRigSpotLight("Reverse_Underbody_Spot", reverseWhite, 16f, 92f, 50f, 2.2f);
+            headlightSpotLeft = CreateRigSpotLight("Headlight_Underbody_Spot_L", xenonColor, 56f, 64f, 30f, 1.45f);
+            headlightSpotRight = CreateRigSpotLight("Headlight_Underbody_Spot_R", xenonColor, 56f, 64f, 30f, 1.45f);
+            headlightLowBeamFill = CreateRigSpotLight("Headlight_Underbody_LowBeamFill", xenonColor, 24f, 108f, 52f, 0.62f);
+            rearBrakePointLight = CreateRigSpotLight("Taillight_Underbody_BrakePoint", brakeRed, 11.5f, 108f, 48f, 0.95f);
+            reverseSpotLight = CreateRigSpotLight("Reverse_Underbody_Spot", reverseWhite, 16f, 92f, 50f, 2.05f);
 
-            turnLightFL = CreateRigPointLight("TurnSignal_Underbody_Light_FL", amberSignal, 7.8f, 2.2f);
-            turnLightFR = CreateRigPointLight("TurnSignal_Underbody_Light_FR", amberSignal, 7.8f, 2.2f);
-            turnLightRL = CreateRigPointLight("TurnSignal_Underbody_Light_RL", amberSignal, 7.8f, 2.2f);
-            turnLightRR = CreateRigPointLight("TurnSignal_Underbody_Light_RR", amberSignal, 7.8f, 2.2f);
+            turnLightFL = CreateRigSpotLight("TurnSignal_Underbody_Light_FL", amberSignal, 7.2f, 92f, 40f, 1.85f);
+            turnLightFR = CreateRigSpotLight("TurnSignal_Underbody_Light_FR", amberSignal, 7.2f, 92f, 40f, 1.85f);
+            turnLightRL = CreateRigSpotLight("TurnSignal_Underbody_Light_RL", amberSignal, 7.2f, 92f, 40f, 1.85f);
+            turnLightRR = CreateRigSpotLight("TurnSignal_Underbody_Light_RR", amberSignal, 7.2f, 92f, 40f, 1.85f);
+
+            var probeGo = new GameObject("Vehicle_Underbody_ReflectionProbe") { hideFlags = HideFlags.DontSave };
+            probeGo.transform.SetParent(vehicleLightingRig.transform, false);
+            probeGo.transform.localPosition = new Vector3(0f, 1.35f, 0f);
+            vehicleReflectionProbe = probeGo.AddComponent<ReflectionProbe>();
+            vehicleReflectionProbe.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
+            vehicleReflectionProbe.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.ViaScripting;
+            vehicleReflectionProbe.timeSlicingMode = UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.IndividualFaces;
+            vehicleReflectionProbe.resolution = 64;
+            vehicleReflectionProbe.size = new Vector3(14f, 8f, 14f);
+            vehicleReflectionProbe.nearClipPlane = 2.65f;
+            vehicleReflectionProbe.farClipPlane = 110f;
+            vehicleReflectionProbe.intensity = 1.05f;
+            vehicleReflectionProbe.cullingMask = gameObject.layer == TeslaRoadster.UI.AuroraGarageStage.PreviewLayer
+                ? (1 << TeslaRoadster.UI.AuroraGarageStage.PreviewLayer)
+                : ~((1 << TeslaRoadster.UI.AuroraGarageStage.PreviewLayer) | (1 << 5));
 
             headlightFlareLeft = CreateRigVisual("Headlight_Underbody_Flare_L", runtimeFlareQuadMesh, matHeadlightFlare);
             headlightFlareRight = CreateRigVisual("Headlight_Underbody_Flare_R", runtimeFlareQuadMesh, matHeadlightFlare);
@@ -1548,148 +1695,256 @@ namespace TeslaRoadster.Vehicle
             turnFlareRR = CreateRigVisual("TurnSignal_Underbody_Flare_RR", runtimeFlareQuadMesh, matTurnFlare);
 
             AlignVehicleLightingRigForModel();
+            ApplyVehicleLightShadowsAndProbe();
+        }
+
+        private void HandleSettingsChanged()
+        {
+            ApplyVehicleLightShadowsAndProbe();
+        }
+
+        private void ApplyVehicleLightShadowsAndProbe()
+        {
+            bool hasSettings = TeslaRoadster.UI.AuroraGameSettings.HasInstance && TeslaRoadster.UI.AuroraGameSettings.Instance != null;
+            int shadowQ = hasSettings ? TeslaRoadster.UI.AuroraGameSettings.Instance.ShadowQuality : 2;
+            int reflectionQ = hasSettings ? TeslaRoadster.UI.AuroraGameSettings.Instance.ReflectionQuality : 1;
+
+            // Scale headlight shadow casters cleanly (<=1: 0, 2: 1 primary soft caster, >=3: 2 soft casters)
+            // and disable real-time shadows on all 6 trim/signal/brake/reverse lights to avoid forward shadow storms.
+            LightShadows primaryHeadlightShadow = shadowQ >= 2 ? LightShadows.Soft : LightShadows.None;
+            LightShadows secondaryHeadlightShadow = shadowQ >= 3 ? LightShadows.Soft : LightShadows.None;
+
+            ConfigureShadow(headlightSpotLeft, primaryHeadlightShadow, 0.92f, 0.03f, 0.25f);
+            ConfigureShadow(headlightSpotRight, secondaryHeadlightShadow, 0.92f, 0.03f, 0.25f);
+            ConfigureShadow(rearBrakePointLight, LightShadows.None, 0.92f, 0.035f, 0.30f);
+            ConfigureShadow(reverseSpotLight, LightShadows.None, 0.90f, 0.035f, 0.30f);
+            ConfigureShadow(turnLightFL, LightShadows.None, 0.85f, 0.035f, 0.30f);
+            ConfigureShadow(turnLightFR, LightShadows.None, 0.85f, 0.035f, 0.30f);
+            ConfigureShadow(turnLightRL, LightShadows.None, 0.85f, 0.035f, 0.30f);
+            ConfigureShadow(turnLightRR, LightShadows.None, 0.85f, 0.035f, 0.30f);
+
+            if (vehicleReflectionProbe == null) return;
+            bool ultra = reflectionQ >= 2 && hasSettings && TeslaRoadster.UI.AuroraGameSettings.Instance.EffectiveQualityPreset == 4;
+            int resolution = ultra ? 256 : reflectionQ >= 2 ? 128 : 64;
+            float range = resolution >= 256 ? 160f : resolution >= 128 ? 110f : 80f;
+            bool probeEnabled = reflectionQ > 0;
+            if (vehicleReflectionProbe.enabled == probeEnabled && vehicleReflectionProbe.resolution == resolution &&
+                Mathf.Approximately(vehicleReflectionProbe.farClipPlane, range))
+                return;
+            vehicleReflectionProbe.enabled = probeEnabled;
+            vehicleReflectionProbe.resolution = resolution;
+            vehicleReflectionProbe.farClipPlane = range;
+            probeDirty = true;
+            probeRenderId = -1;
+        }
+
+        private static void ConfigureShadow(Light lt, LightShadows mode, float strength, float bias, float normalBias)
+        {
+            if (lt == null) return;
+            lt.shadows = mode;
+            if (mode != LightShadows.None)
+            {
+                lt.shadowStrength = strength;
+                lt.shadowBias = bias;
+                lt.shadowNormalBias = normalBias;
+                lt.shadowNearPlane = 0.25f;
+            }
         }
 
         private void AlignVehicleLightingRigForModel()
         {
             if (vehicleLightingRig == null) return;
             AuroraPlayerCar model = AuroraPlayerCars.Get(currentCarModelIndex);
+            AlignUnderglowAndProbeForModel(model);
+            if (matGlass != null)
+            {
+                if (matGlass.HasProperty(ShaderIds.CabinBoxCenterPropId))
+                    matGlass.SetVector(ShaderIds.CabinBoxCenterPropId, model.CabinBoxCenter);
+                if (matGlass.HasProperty(ShaderIds.CabinBoxHalfPropId))
+                    matGlass.SetVector(ShaderIds.CabinBoxHalfPropId, model.CabinBoxHalf);
+            }
+            dynamicLightStateInitialized = false;
             if (model.OffRoad)
             {
                 AlignOffRoadLighting(model);
                 return;
             }
             bool thrust = currentCarModelIndex == 1;
+            baseHeadlightPitch = thrust ? 6.5f : 7.0f;
+            baseHeadlightFlareScale = thrust ? new Vector3(0.42f, 0.11f, 1f) : new Vector3(0.34f, 0.14f, 1f);
 
-            // Dual Headlights + wide low-beam fill (pitched downward for crisp Linear-RP asphalt illumination without wall blow-out)
+            // Dual Headlights + wide low-beam fill positioned at exact measured OBJ lamp housings
+            float pitch = lastHighBeam ? Mathf.Max(3.5f, baseHeadlightPitch - 4.5f) : (baseHeadlightPitch + 3.5f);
             SetLocalPose(headlightSpotLeft != null ? headlightSpotLeft.transform : null,
-                thrust ? new Vector3(-0.68f, 0.64f, 2.26f) : new Vector3(-0.66f, 0.66f, 2.08f),
-                Quaternion.Euler(7.5f, -2.5f, 0f));
+                thrust ? new Vector3(-0.66f, 0.58f, 2.26f) : new Vector3(-0.54f, 0.56f, 2.08f),
+                Quaternion.Euler(pitch, -2.5f, 0f));
             SetLocalPose(headlightSpotRight != null ? headlightSpotRight.transform : null,
-                thrust ? new Vector3(0.68f, 0.64f, 2.26f) : new Vector3(0.66f, 0.66f, 2.08f),
-                Quaternion.Euler(7.5f, 2.5f, 0f));
+                thrust ? new Vector3(0.66f, 0.58f, 2.26f) : new Vector3(0.54f, 0.56f, 2.08f),
+                Quaternion.Euler(pitch, 2.5f, 0f));
             SetLocalPose(headlightLowBeamFill != null ? headlightLowBeamFill.transform : null,
-                thrust ? new Vector3(0f, 0.62f, 2.24f) : new Vector3(0f, 0.62f, 2.05f),
+                thrust ? new Vector3(0f, 0.58f, 2.24f) : new Vector3(0f, 0.56f, 2.05f),
                 Quaternion.Euler(14f, 0f, 0f));
 
             // Headlight bloom lens flare discs
             SetLocalPose(headlightFlareLeft,
-                thrust ? new Vector3(-0.56f, 0.525f, 2.262f) : new Vector3(-0.54f, 0.560f, 2.020f),
+                thrust ? new Vector3(-0.56f, 0.565f, 2.245f) : new Vector3(-0.52f, 0.540f, 2.050f),
                 thrust ? Quaternion.Euler(0f, -8f, 0f) : Quaternion.Euler(-8f, -24f, 0f),
-                thrust ? new Vector3(0.42f, 0.11f, 1f) : new Vector3(0.34f, 0.14f, 1f));
+                baseHeadlightFlareScale);
             SetLocalPose(headlightFlareRight,
-                thrust ? new Vector3(0.56f, 0.525f, 2.262f) : new Vector3(0.54f, 0.560f, 2.020f),
+                thrust ? new Vector3(0.56f, 0.565f, 2.245f) : new Vector3(0.52f, 0.540f, 2.050f),
                 thrust ? Quaternion.Euler(0f, 8f, 0f) : Quaternion.Euler(-8f, 24f, 0f),
-                thrust ? new Vector3(0.42f, 0.11f, 1f) : new Vector3(0.34f, 0.14f, 1f));
+                baseHeadlightFlareScale);
 
-            // Rear Brake & Reverse lights
+            // Rear Brake (outward SpotLight) & Reverse lights
             SetLocalPose(rearBrakePointLight != null ? rearBrakePointLight.transform : null,
-                thrust ? new Vector3(0f, 0.79f, -2.32f) : new Vector3(0f, 0.72f, -2.24f),
-                Quaternion.identity);
+                thrust ? new Vector3(0f, 0.79f, -2.29f) : new Vector3(0f, 0.66f, -2.23f),
+                Quaternion.Euler(14f, 180f, 0f));
             SetLocalPose(reverseSpotLight != null ? reverseSpotLight.transform : null,
-                thrust ? new Vector3(0f, 0.76f, -2.30f) : new Vector3(0f, 0.64f, -2.22f),
+                thrust ? new Vector3(0f, 0.78f, -2.27f) : new Vector3(0f, 0.65f, -2.21f),
                 Quaternion.Euler(15f, 180f, 0f));
             SetLocalPose(reverseLensLeft,
-                thrust ? new Vector3(-0.28f, 0.786f, -2.256f) : new Vector3(-0.24f, 0.646f, -2.202f),
+                thrust ? new Vector3(-0.28f, 0.788f, -2.242f) : new Vector3(-0.24f, 0.656f, -2.185f),
                 Quaternion.identity, new Vector3(0.11f, 0.020f, 0.018f));
             SetLocalPose(reverseLensRight,
-                thrust ? new Vector3(0.28f, 0.786f, -2.256f) : new Vector3(0.24f, 0.646f, -2.202f),
+                thrust ? new Vector3(0.28f, 0.788f, -2.242f) : new Vector3(0.24f, 0.656f, -2.185f),
                 Quaternion.identity, new Vector3(0.11f, 0.020f, 0.018f));
 
-            // Front Turn Signals (sculpted flush amber LED strips + glow discs + amber PointLights)
+            // Front Turn Signals (sculpted flush amber LED strips + glow discs + outward shadowed SpotLights)
             SetLocalPose(turnLensFL,
-                thrust ? new Vector3(-0.650f, 0.518f, 2.256f) : new Vector3(-0.648f, 0.606f, 1.886f),
+                thrust ? new Vector3(-0.76f, 0.55f, 2.18f) : new Vector3(-0.66f, 0.52f, 1.89f),
                 thrust ? Quaternion.Euler(0f, -10f, 0f) : Quaternion.Euler(-16f, -34f, -14f),
                 thrust ? new Vector3(0.165f, 0.024f, 0.020f) : new Vector3(0.155f, 0.024f, 0.022f));
             SetLocalPose(turnLensFR,
-                thrust ? new Vector3(0.650f, 0.518f, 2.256f) : new Vector3(0.648f, 0.606f, 1.886f),
+                thrust ? new Vector3(0.76f, 0.55f, 2.18f) : new Vector3(0.66f, 0.52f, 1.89f),
                 thrust ? Quaternion.Euler(0f, 10f, 0f) : Quaternion.Euler(-16f, 34f, 14f),
                 thrust ? new Vector3(0.165f, 0.024f, 0.020f) : new Vector3(0.155f, 0.024f, 0.022f));
 
             SetLocalPose(turnFlareFL,
-                thrust ? new Vector3(-0.655f, 0.520f, 2.272f) : new Vector3(-0.656f, 0.610f, 1.902f),
+                thrust ? new Vector3(-0.765f, 0.552f, 2.195f) : new Vector3(-0.665f, 0.524f, 1.905f),
                 thrust ? Quaternion.Euler(0f, -10f, 0f) : Quaternion.Euler(-14f, -34f, 0f),
                 thrust ? new Vector3(0.28f, 0.12f, 1f) : new Vector3(0.26f, 0.12f, 1f));
             SetLocalPose(turnFlareFR,
-                thrust ? new Vector3(0.655f, 0.520f, 2.272f) : new Vector3(0.656f, 0.610f, 1.902f),
+                thrust ? new Vector3(0.765f, 0.552f, 2.195f) : new Vector3(0.665f, 0.524f, 1.905f),
                 thrust ? Quaternion.Euler(0f, 10f, 0f) : Quaternion.Euler(-14f, 34f, 0f),
                 thrust ? new Vector3(0.28f, 0.12f, 1f) : new Vector3(0.26f, 0.12f, 1f));
 
             SetLocalPose(turnLightFL != null ? turnLightFL.transform : null,
-                thrust ? new Vector3(-0.78f, 0.56f, 2.34f) : new Vector3(-0.76f, 0.62f, 1.98f),
-                Quaternion.identity);
+                thrust ? new Vector3(-0.84f, 0.56f, 2.24f) : new Vector3(-0.74f, 0.53f, 1.94f),
+                Quaternion.Euler(16f, -38f, 0f));
             SetLocalPose(turnLightFR != null ? turnLightFR.transform : null,
-                thrust ? new Vector3(0.78f, 0.56f, 2.34f) : new Vector3(0.76f, 0.62f, 1.98f),
-                Quaternion.identity);
+                thrust ? new Vector3(0.84f, 0.56f, 2.24f) : new Vector3(0.74f, 0.53f, 1.94f),
+                Quaternion.Euler(16f, 38f, 0f));
 
             // Rear Turn Signals
             SetLocalPose(turnLensRL,
-                thrust ? new Vector3(-0.820f, 0.788f, -2.230f) : new Vector3(-0.742f, 0.660f, -2.144f),
+                thrust ? new Vector3(-0.84f, 0.790f, -2.19f) : new Vector3(-0.73f, 0.660f, -2.14f),
                 thrust ? Quaternion.Euler(0f, 12f, 0f) : Quaternion.Euler(0f, 12f, -12f),
                 thrust ? new Vector3(0.175f, 0.026f, 0.020f) : new Vector3(0.165f, 0.028f, 0.022f));
             SetLocalPose(turnLensRR,
-                thrust ? new Vector3(0.820f, 0.788f, -2.230f) : new Vector3(0.742f, 0.660f, -2.144f),
+                thrust ? new Vector3(0.84f, 0.790f, -2.19f) : new Vector3(0.73f, 0.660f, -2.14f),
                 thrust ? Quaternion.Euler(0f, -12f, 0f) : Quaternion.Euler(0f, -12f, 12f),
                 thrust ? new Vector3(0.175f, 0.026f, 0.020f) : new Vector3(0.165f, 0.028f, 0.022f));
 
             SetLocalPose(turnFlareRL,
-                thrust ? new Vector3(-0.825f, 0.790f, -2.248f) : new Vector3(-0.748f, 0.662f, -2.164f),
+                thrust ? new Vector3(-0.845f, 0.792f, -2.208f) : new Vector3(-0.736f, 0.662f, -2.158f),
                 Quaternion.Euler(0f, 12f, 0f),
                 thrust ? new Vector3(0.30f, 0.13f, 1f) : new Vector3(0.28f, 0.13f, 1f));
             SetLocalPose(turnFlareRR,
-                thrust ? new Vector3(0.825f, 0.790f, -2.248f) : new Vector3(0.748f, 0.662f, -2.164f),
+                thrust ? new Vector3(0.845f, 0.792f, -2.208f) : new Vector3(0.736f, 0.662f, -2.158f),
                 Quaternion.Euler(0f, -12f, 0f),
                 thrust ? new Vector3(0.30f, 0.13f, 1f) : new Vector3(0.28f, 0.13f, 1f));
 
             SetLocalPose(turnLightRL != null ? turnLightRL.transform : null,
-                thrust ? new Vector3(-0.92f, 0.80f, -2.32f) : new Vector3(-0.84f, 0.68f, -2.26f),
-                Quaternion.identity);
+                thrust ? new Vector3(-0.92f, 0.795f, -2.25f) : new Vector3(-0.81f, 0.66f, -2.20f),
+                Quaternion.Euler(16f, -142f, 0f));
             SetLocalPose(turnLightRR != null ? turnLightRR.transform : null,
-                thrust ? new Vector3(0.92f, 0.80f, -2.32f) : new Vector3(0.84f, 0.68f, -2.26f),
-                Quaternion.identity);
+                thrust ? new Vector3(0.92f, 0.795f, -2.25f) : new Vector3(0.81f, 0.66f, -2.20f),
+                Quaternion.Euler(16f, 142f, 0f));
         }
 
         private void AlignOffRoadLighting(AuroraPlayerCar model)
         {
             bool buggy = model.Asset == "Buggy";
             bool monster = model.Asset == "Monster";
-            float x = buggy ? .435f : monster ? .795f : .66f;
-            float y = buggy ? .805f : monster ? 1.66f : 1.08f;
-            float front = buggy ? 2.03f : monster ? 2.74f : 2.20f;
-            float rear = buggy ? -2.07f : monster ? -2.60f : -2.10f;
-            float tailX = buggy ? .44f : monster ? .92f : .76f;
-            float tailY = buggy ? .842f : y - .005f;
-            Vector3 headLeft = new Vector3(-x, y, front);
-            Vector3 headRight = new Vector3(x, y, front);
-            Vector3 rearLeft = new Vector3(-tailX, tailY, rear);
-            Vector3 rearRight = new Vector3(tailX, tailY, rear);
+            baseHeadlightPitch = monster ? 11.0f : (buggy ? 7.5f : 9.0f);
+            baseHeadlightFlareScale = new Vector3(.28f, .16f, 1f);
+
+            float x = buggy ? .435f : monster ? .795f : .660f;
+            float y = buggy ? .805f : monster ? 1.660f : 1.080f;
+            float front = buggy ? 1.995f : monster ? 2.725f : 2.185f;
+            float rear = buggy ? -2.045f : monster ? -2.578f : -2.085f;
+            float tailX = buggy ? .440f : monster ? .920f : .757f;
+            float tailY = buggy ? .842f : monster ? 1.655f : 1.075f;
+
+            Vector3 headLeft = new Vector3(-x, y, front + 0.025f);
+            Vector3 headRight = new Vector3(x, y, front + 0.025f);
             Quaternion forward = Quaternion.identity;
-            Quaternion back = Quaternion.Euler(0f, 180f, 0f);
-            SetLocalPose(headlightSpotLeft != null ? headlightSpotLeft.transform : null, headLeft, Quaternion.Euler(10f, -2.5f, 0f));
-            SetLocalPose(headlightSpotRight != null ? headlightSpotRight.transform : null, headRight, Quaternion.Euler(10f, 2.5f, 0f));
+            Quaternion back = Quaternion.Euler(14f, 180f, 0f);
+            float pitch = lastHighBeam ? Mathf.Max(3.5f, baseHeadlightPitch - 4.5f) : (baseHeadlightPitch + 3.5f);
+
+            SetLocalPose(headlightSpotLeft != null ? headlightSpotLeft.transform : null, headLeft, Quaternion.Euler(pitch, -2.5f, 0f));
+            SetLocalPose(headlightSpotRight != null ? headlightSpotRight.transform : null, headRight, Quaternion.Euler(pitch, 2.5f, 0f));
             SetLocalPose(headlightLowBeamFill != null ? headlightLowBeamFill.transform : null,
-                new Vector3(0f, y, front), Quaternion.Euler(16f, 0f, 0f));
-            var beamSize = new Vector3(.28f, .16f, 1f);
-            SetLocalPose(headlightFlareLeft, headLeft, forward, beamSize);
-            SetLocalPose(headlightFlareRight, headRight, forward, beamSize);
+                new Vector3(0f, y, front + 0.01f), Quaternion.Euler(16f, 0f, 0f));
+            SetLocalPose(headlightFlareLeft, new Vector3(-x, y, front + 0.015f), forward, baseHeadlightFlareScale);
+            SetLocalPose(headlightFlareRight, new Vector3(x, y, front + 0.015f), forward, baseHeadlightFlareScale);
+
             SetLocalPose(rearBrakePointLight != null ? rearBrakePointLight.transform : null,
                 new Vector3(0f, tailY, rear - .08f), back);
             SetLocalPose(reverseSpotLight != null ? reverseSpotLight.transform : null,
-                new Vector3(0f, tailY, rear), Quaternion.Euler(15f, 180f, 0f));
+                new Vector3(0f, tailY, rear - .02f), Quaternion.Euler(15f, 180f, 0f));
+
             var reverseSize = new Vector3(.11f, .026f, .027f);
-            SetLocalPose(reverseLensLeft, new Vector3(-tailX * .72f, tailY - .065f, rear), back, reverseSize);
-            SetLocalPose(reverseLensRight, new Vector3(tailX * .72f, tailY - .065f, rear), back, reverseSize);
-            SetSignal(turnLensFL, turnFlareFL, turnLightFL, headLeft + Vector3.down * .115f, forward);
-            SetSignal(turnLensFR, turnFlareFR, turnLightFR, headRight + Vector3.down * .115f, forward);
-            SetSignal(turnLensRL, turnFlareRL, turnLightRL, rearLeft - Vector3.up * .12f, back);
-            SetSignal(turnLensRR, turnFlareRR, turnLightRR, rearRight - Vector3.up * .12f, back);
+            float revX = buggy ? .365f : tailX;
+            float revY = buggy ? .822f : monster ? 1.575f : 1.005f;
+            float revZ = buggy ? -2.046f : monster ? -2.580f : -2.088f;
+            SetLocalPose(reverseLensLeft, new Vector3(-revX, revY, revZ), Quaternion.Euler(0f, 180f, 0f), reverseSize);
+            SetLocalPose(reverseLensRight, new Vector3(revX, revY, revZ), Quaternion.Euler(0f, 180f, 0f), reverseSize);
+
+            Vector3 flPos = buggy ? new Vector3(-0.525f, 0.775f, 1.975f) : monster ? new Vector3(-0.910f, 1.620f, 2.695f) : new Vector3(-0.750f, 0.985f, 2.178f);
+            Vector3 frPos = new Vector3(-flPos.x, flPos.y, flPos.z);
+            Vector3 rlPos = buggy ? new Vector3(-0.515f, 0.842f, -2.038f) : monster ? new Vector3(-0.920f, 1.725f, -2.572f) : new Vector3(-0.757f, 1.155f, -2.085f);
+            Vector3 rrPos = new Vector3(-rlPos.x, rlPos.y, rlPos.z);
+
+            SetSignal(turnLensFL, turnFlareFL, turnLightFL, flPos, forward, Quaternion.Euler(16f, -38f, 0f), new Vector3(-0.06f, 0f, 0.04f));
+            SetSignal(turnLensFR, turnFlareFR, turnLightFR, frPos, forward, Quaternion.Euler(16f, 38f, 0f), new Vector3(0.06f, 0f, 0.04f));
+            SetSignal(turnLensRL, turnFlareRL, turnLightRL, rlPos, Quaternion.Euler(0f, 180f, 0f), Quaternion.Euler(16f, -142f, 0f), new Vector3(-0.06f, 0f, -0.05f));
+            SetSignal(turnLensRR, turnFlareRR, turnLightRR, rrPos, Quaternion.Euler(0f, 180f, 0f), Quaternion.Euler(16f, 142f, 0f), new Vector3(0.06f, 0f, -0.05f));
         }
 
-        private static void SetSignal(Transform lens, Transform flare, Light light, Vector3 position, Quaternion rotation)
+        private static void SetSignal(Transform lens, Transform flare, Light light, Vector3 position, Quaternion visualRot, Quaternion lightRot, Vector3 lightOffset)
         {
-            SetLocalPose(lens, position, rotation, new Vector3(.158f, .033f, .027f));
-            SetLocalPose(flare, position, rotation, new Vector3(.28f, .12f, 1f));
-            SetLocalPose(light != null ? light.transform : null, position, rotation);
+            SetLocalPose(lens, position, visualRot, new Vector3(.158f, .033f, .027f));
+            SetLocalPose(flare, position, visualRot, new Vector3(.28f, .12f, 1f));
+            SetLocalPose(light != null ? light.transform : null, position + lightOffset, lightRot);
+        }
+
+        private void AlignUnderglowAndProbeForModel(AuroraPlayerCar model)
+        {
+            if (vehicleReflectionProbe != null)
+            {
+                vehicleReflectionProbe.transform.localPosition = new Vector3(0f, model.ProbeLocalY, 0f);
+                vehicleReflectionProbe.nearClipPlane = model.ProbeNearClip;
+                probeDirty = true;
+            }
+
+            if (underglowRoot != null)
+            {
+                float rootY = model.OffRoad ? 0.14f + model.RideLift * 0.65f : 0.12f;
+                underglowRoot.localPosition = new Vector3(0f, rootY, 0f);
+                float spreadX = model.OffRoad ? Mathf.Max(0.52f, model.Track * 0.62f) : 0.52f;
+                float spreadZ = model.OffRoad ? Mathf.Max(0.42f, model.Size.z * 0.12f) : 0.42f;
+                float range = model.OffRoad ? 1.65f + model.RideLift * 1.15f : 1.65f;
+                for (int i = 0; i < underglowLights.Count && i < 4; i++)
+                {
+                    Light lt = underglowLights[i];
+                    if (lt == null) continue;
+                    float sx = (i % 2 == 0) ? -spreadX : spreadX;
+                    float sz = (i < 2) ? spreadZ : -spreadZ;
+                    lt.transform.localPosition = new Vector3(sx, 0.08f, sz);
+                    lt.range = range;
+                }
+            }
         }
 
         private Light CreateRigSpotLight(string objName, Color color, float range, float spotAngle, float innerSpotAngle, float intensity)
@@ -1702,21 +1957,6 @@ namespace TeslaRoadster.Vehicle
             lt.range = range;
             lt.spotAngle = spotAngle;
             lt.innerSpotAngle = innerSpotAngle;
-            lt.intensity = intensity;
-            lt.shadows = LightShadows.None;
-            lt.renderMode = LightRenderMode.ForcePixel;
-            lt.enabled = false;
-            return lt;
-        }
-
-        private Light CreateRigPointLight(string objName, Color color, float range, float intensity)
-        {
-            var go = new GameObject(objName) { hideFlags = HideFlags.DontSave };
-            go.transform.SetParent(vehicleLightingRig.transform, false);
-            var lt = go.AddComponent<Light>();
-            lt.type = LightType.Point;
-            lt.color = color;
-            lt.range = range;
             lt.intensity = intensity;
             lt.shadows = LightShadows.None;
             lt.renderMode = LightRenderMode.ForcePixel;
@@ -1787,6 +2027,8 @@ namespace TeslaRoadster.Vehicle
                 SafeDestroy(vehicleLightingRig);
                 vehicleLightingRig = null;
             }
+            vehicleReflectionProbe = null;
+            probeRenderId = -1;
             headlightSpotLeft = null;
             headlightSpotRight = null;
             headlightLowBeamFill = null;
@@ -1952,6 +2194,7 @@ namespace TeslaRoadster.Vehicle
 
         private void SaveCustomizationPreferences()
         {
+            if (suppressPreferenceSave) return;
             PlayerPrefs.SetInt("Metropolis_CarModel_Idx", currentCarModelIndex);
             PlayerPrefs.SetInt(CustomizationKey(currentCarModelIndex, "Color"), currentColorIndex);
             PlayerPrefs.SetInt(CustomizationKey(currentCarModelIndex, "Finish"), currentFinishIndex);

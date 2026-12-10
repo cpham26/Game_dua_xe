@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$UnityEditor = 'C:\Program Files\Unity\Hub\Editor\6000.6.5f1\Editor\Unity.exe',
+    [string]$UnityEditor,
     [string]$FixtureDirectory,
     [ValidateSet('d3d11', 'd3d12')]
     [string]$GraphicsApi = 'd3d11',
@@ -10,13 +10,19 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $source = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+if (!$UnityEditor) {
+    $versionFile = Join-Path $source 'ProjectSettings\ProjectVersion.txt'
+    $version = ((Get-Content -LiteralPath $versionFile | Select-String '^m_EditorVersion:').Line -split ': ', 2)[1].Trim()
+    $UnityEditor = Join-Path $env:ProgramFiles "Unity\Hub\Editor\$version\Editor\Unity.exe"
+}
 if (!(Test-Path -LiteralPath $UnityEditor -PathType Leaf)) {
     throw "Unity editor not found: $UnityEditor"
 }
 if (!$FixtureDirectory) {
-    $temporaryRoot = Join-Path $env:LOCALAPPDATA 'Temp\opencode'
+    $tempRoot = if (![string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { Join-Path $env:LOCALAPPDATA 'Temp' } else { [IO.Path]::GetTempPath() }
+    $temporaryRoot = Join-Path $tempRoot 'opencode'
     if (!(Test-Path -LiteralPath $temporaryRoot -PathType Container)) {
-        throw "Expected isolated fixture root is unavailable: $temporaryRoot"
+        New-Item -Path $temporaryRoot -ItemType Directory -Force | Out-Null
     }
     $FixtureDirectory = Join-Path $temporaryRoot ('Aurora-Traffic-Avoidance-' + [guid]::NewGuid().ToString('N'))
 }
@@ -42,7 +48,7 @@ $playerSettings = [regex]::Replace($playerSettings, '(?m)^  productName:.*$', ('
 [IO.File]::WriteAllText($projectSettingsFile, $playerSettings, [Text.UTF8Encoding]::new($false))
 
 $dependencies = @{}
-foreach ($module in @('animation', 'audio', 'imageconversion', 'imgui', 'physics', 'terrain', 'terrainphysics', 'ui', 'uielements', 'vehicles')) {
+foreach ($module in @('animation', 'audio', 'imageconversion', 'imgui', 'particlesystem', 'physics', 'terrain', 'terrainphysics', 'ui', 'uielements', 'vehicles')) {
     $dependencies["com.unity.modules.$module"] = '1.0.0'
 }
 $packages = Join-Path $FixtureDirectory 'Packages'

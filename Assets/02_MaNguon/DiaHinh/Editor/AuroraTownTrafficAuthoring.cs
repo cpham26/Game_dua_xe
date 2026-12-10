@@ -7,7 +7,7 @@ using static TeslaRoadster.EditorTools.AuroraIslandPlan;
 
 namespace TeslaRoadster.EditorTools
 {
-    internal static class AuroraTownTrafficAuthoring
+    internal static partial class AuroraTownTrafficAuthoring
     {
         internal const string TrafficArt = "Assets/03_Xe/Resources/AuroraTraffic";
         private const float UrbanSidewalkOffset = 1.60f;
@@ -15,7 +15,8 @@ namespace TeslaRoadster.EditorTools
 
         private static readonly string[] RoadModelIds =
         {
-            "Bicycle", "Scooter", "Motorcycle", "Sedan", "Suv", "Taxi",
+            "Bicycle", "Scooter", "Motorcycle", "Hatchback", "Sedan", "Coupe",
+            "Convertible", "Supercar", "Suv", "Minivan", "Pickup", "Taxi",
             "PoliceCar", "DeliveryVan", "Ambulance", "Bus", "Truck", "FireEngine",
         };
 

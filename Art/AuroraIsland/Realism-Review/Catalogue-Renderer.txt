@@ -1,0 +1,2 @@
+Unity 6000.6.11f1
+68 installed FBX models; front and rear; 1200 x 900; MSAA 4x.

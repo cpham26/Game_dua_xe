@@ -3,7 +3,7 @@ Shader "Aurora/GlassBlur"
     Properties
     {
         _MainTex ("Source", 2D) = "white" {}
-        _BlurOffset ("Blur Offset", Vector) = (0.002, 0, 0, 0)
+        _BlurOffset ("Blur Offset (px, py, spread, 0)", Vector) = (0.002, 0.002, 1.0, 0.0)
     }
 
     CGINCLUDE
@@ -33,29 +33,36 @@ Shader "Aurora/GlassBlur"
         return o;
     }
 
-    half4 SampleClamped(float2 uv)
+    half3 SampleClamped(float2 uv)
     {
-        return tex2D(_MainTex, clamp(uv, float2(0.001, 0.001), float2(0.999, 0.999)));
+        return tex2D(_MainTex, clamp(uv, float2(0.001, 0.001), float2(0.999, 0.999))).rgb;
     }
 
-    // Energy-conserving 9-tap separable Gaussian filter along _BlurOffset.xy (sum = 1.000)
-    half4 fragBlur(v2f_blur i) : SV_Target
+    // Pass 0: Dual Kawase 5-tap downsample (smooth anti-aliased pyramid reduction)
+    half4 fragKawaseDown(v2f_blur i) : SV_Target
     {
-        float2 stepUv = _BlurOffset.xy;
-        half4 sum = SampleClamped(i.uv) * 0.2270270h;
+        float2 halfPixel = _MainTex_TexelSize.xy * max(_BlurOffset.z, 0.5);
+        half3 sum = SampleClamped(i.uv) * 4.0h;
+        sum += SampleClamped(i.uv - halfPixel);
+        sum += SampleClamped(i.uv + halfPixel);
+        sum += SampleClamped(i.uv + float2(halfPixel.x, -halfPixel.y));
+        sum += SampleClamped(i.uv - float2(halfPixel.x, -halfPixel.y));
+        return half4(sum * 0.125h, 1.0h);
+    }
 
-        sum += SampleClamped(i.uv + stepUv * 1.3846154) * 0.3162162h;
-        sum += SampleClamped(i.uv - stepUv * 1.3846154) * 0.3162162h;
-
-        sum += SampleClamped(i.uv + stepUv * 3.2307692) * 0.0702703h;
-        sum += SampleClamped(i.uv - stepUv * 3.2307692) * 0.0702703h;
-
-        // Energy-neutral intermediate softening tap for creamy wide frosting
-        half4 midAvg = (SampleClamped(i.uv + stepUv * 2.2) + SampleClamped(i.uv - stepUv * 2.2)) * 0.5h;
-        sum = lerp(sum, midAvg, 0.16h);
-
-        sum.a = 1.0h;
-        return sum;
+    // Pass 1: Dual Kawase 8-tap tent upsample (creamy wide frosting with zero banding)
+    half4 fragKawaseUp(v2f_blur i) : SV_Target
+    {
+        float2 halfPixel = _MainTex_TexelSize.xy * max(_BlurOffset.z, 0.5);
+        half3 sum = SampleClamped(i.uv + float2(-halfPixel.x * 2.0, 0.0));
+        sum += SampleClamped(i.uv + float2(-halfPixel.x, halfPixel.y)) * 2.0h;
+        sum += SampleClamped(i.uv + float2(0.0, halfPixel.y * 2.0));
+        sum += SampleClamped(i.uv + float2(halfPixel.x, halfPixel.y)) * 2.0h;
+        sum += SampleClamped(i.uv + float2(halfPixel.x * 2.0, 0.0));
+        sum += SampleClamped(i.uv + float2(halfPixel.x, -halfPixel.y)) * 2.0h;
+        sum += SampleClamped(i.uv + float2(0.0, -halfPixel.y * 2.0));
+        sum += SampleClamped(i.uv + float2(-halfPixel.x, -halfPixel.y)) * 2.0h;
+        return half4(sum * (1.0h / 12.0h), 1.0h);
     }
     ENDCG
 
@@ -65,10 +72,20 @@ Shader "Aurora/GlassBlur"
 
         Pass
         {
-            Name "GlassBlurPass"
+            Name "KawaseDown"
             CGPROGRAM
             #pragma vertex vertBlur
-            #pragma fragment fragBlur
+            #pragma fragment fragKawaseDown
+            #pragma target 3.0
+            ENDCG
+        }
+
+        Pass
+        {
+            Name "KawaseUp"
+            CGPROGRAM
+            #pragma vertex vertBlur
+            #pragma fragment fragKawaseUp
             #pragma target 3.0
             ENDCG
         }

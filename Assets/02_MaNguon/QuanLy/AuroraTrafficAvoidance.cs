@@ -6,22 +6,33 @@ namespace TeslaRoadster.UI
     // Braking only: callers keep their authored route stations and right-of-way rules.
     internal sealed class AuroraTrafficAvoidance
     {
-        private readonly RaycastHit[] hits = new RaycastHit[64];
-        private readonly Collider[] overlaps = new Collider[64];
+        private const int MaxBufferSize = 512;
+        private RaycastHit[] hits = new RaycastHit[64];
+        private Collider[] overlaps = new Collider[64];
 
         internal float ObstacleGap(Transform owner, Vector3 center, Vector3 halfExtents, Quaternion rotation,
             Vector3 movement, HashSet<Rigidbody> routeBodies = null, Rigidbody playerBody = null, bool includeTerrain = false)
         {
             int count = Physics.OverlapBoxNonAlloc(center, halfExtents, overlaps, rotation, ~0, QueryTriggerInteraction.Ignore);
-            if (count == overlaps.Length) return 0f;
+            while (count == overlaps.Length && overlaps.Length < MaxBufferSize)
+            {
+                System.Array.Resize(ref overlaps, Mathf.Min(MaxBufferSize, overlaps.Length * 2));
+                count = Physics.OverlapBoxNonAlloc(center, halfExtents, overlaps, rotation, ~0, QueryTriggerInteraction.Ignore);
+            }
             for (int i = 0; i < count; i++)
                 if (IsObstacle(overlaps[i], owner, routeBodies, playerBody, includeTerrain)) return 0f;
 
             float length = movement.magnitude;
             if (length < .0001f) return float.PositiveInfinity;
-            count = Physics.BoxCastNonAlloc(center, halfExtents, movement / length, hits, rotation, length,
+            Vector3 dir = movement / length;
+            count = Physics.BoxCastNonAlloc(center, halfExtents, dir, hits, rotation, length,
                 ~0, QueryTriggerInteraction.Ignore);
-            if (count == hits.Length) return 0f;
+            while (count == hits.Length && hits.Length < MaxBufferSize)
+            {
+                System.Array.Resize(ref hits, Mathf.Min(MaxBufferSize, hits.Length * 2));
+                count = Physics.BoxCastNonAlloc(center, halfExtents, dir, hits, rotation, length,
+                    ~0, QueryTriggerInteraction.Ignore);
+            }
             float gap = float.PositiveInfinity;
             for (int i = 0; i < count; i++)
             {

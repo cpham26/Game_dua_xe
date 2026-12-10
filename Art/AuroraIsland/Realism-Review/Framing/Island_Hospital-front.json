@@ -1,0 +1,11 @@
+{
+  "id": "Island_Hospital",
+  "view": "front",
+  "all_bbox_corners_in_frame": true,
+  "projected_bounds": [
+    0.09650999307632446,
+    0.10171661525964737,
+    0.9375619888305664,
+    0.776103675365448
+  ]
+}

@@ -250,7 +250,7 @@ namespace TeslaRoadster.EditorTools
 
         private static void RemoveOldAirportStalls(Transform airport)
         {
-            const string path = Baked + "AirportFrontagePaint.asset";
+            const string path = Baked + "AirportFrontagePaintRaised.asset";
             MeshFilter filter = airport.GetComponentsInChildren<MeshFilter>().Single(item => item.name == "Airport_Parking_and_Service_Markings");
             Mesh original = filter.sharedMesh;
             if (AssetDatabase.GetAssetPath(original) == path) return;
@@ -274,6 +274,10 @@ namespace TeslaRoadster.EditorTools
                 }
                 copy.SetTriangles(remaining, part, false);
             }
+            // The detailed apron pavement sits about 3.2 cm above the legacy airport
+            // markings. Lift only the decal mesh enough to clear that surface collider.
+            copy.vertices = world.Select(point =>
+                filter.transform.InverseTransformPoint(point + Vector3.up * .045f)).ToArray();
             copy.RecalculateBounds();
             filter.sharedMesh = SaveMesh(copy, path);
             PrefabUtility.RecordPrefabInstancePropertyModifications(filter);

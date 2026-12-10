@@ -1,0 +1,11 @@
+{
+  "id": "Palm",
+  "view": "front",
+  "all_bbox_corners_in_frame": true,
+  "projected_bounds": [
+    0.2273343950510025,
+    0.06999635696411133,
+    0.7506389617919922,
+    0.867994487285614
+  ]
+}

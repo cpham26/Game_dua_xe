@@ -1,0 +1,3175 @@
+{
+  "models": [
+    {
+      "id": "Townhouse_Teal",
+      "file": "Townhouse_Teal.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Townhouse_Teal.fbx",
+      "sha256": "79586abe256b4c6da42ffed4643fcc98c0849c442cdb244d57173c0c93b7aa12",
+      "oldSha256": "873e20699657c183c859ca2168a4c4e60e53f3febaaa18a9ca343bdd0ba27b39",
+      "triangles": 31001
+    },
+    {
+      "id": "Townhouse_Peach",
+      "file": "Townhouse_Peach.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Townhouse_Peach.fbx",
+      "sha256": "2c0703466bee27de234cccb5ed56c35c1a2614c01c0fdb457aed0d90217558f5",
+      "oldSha256": "e9e9509c293ac0896c60207b6b5b15b8fe2f0808f8c31c2f81bb58af9507b8af",
+      "triangles": 31166
+    },
+    {
+      "id": "Bay_Cafe",
+      "file": "Bay_Cafe.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Bay_Cafe.fbx",
+      "sha256": "491e4a6e92723d4308b93e4b2052a1daf71180358ebd90d542760f0a1992d18b",
+      "oldSha256": "f9a7389619527a25392d71f76c976462ddb15ffec75381b5316dec08d9f12f26",
+      "triangles": 14471
+    },
+    {
+      "id": "Harbour_Market",
+      "file": "Harbour_Market.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Harbour_Market.fbx",
+      "sha256": "081af5ff1b6737049be15bed3d0b1f12f706221629307fcdd92779aead9f505b",
+      "oldSha256": "c54969751bf52e4a36205e5b3b0ff1b35173bd1d17d72459dfc608b1557ef702",
+      "triangles": 24519
+    },
+    {
+      "id": "Waterfront_Hotel",
+      "file": "Waterfront_Hotel.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Waterfront_Hotel.fbx",
+      "sha256": "205dc1f3acc87afc8f16a9bcc6c2b20d1fff71b5fa255ef80da3b568ebd5f666",
+      "oldSha256": "8f4158372187d71dfeaf9497c9a3d8a93943cb1c9b7b9a59dbf29e2d2d5e3269",
+      "triangles": 68416
+    },
+    {
+      "id": "Pit_Garage",
+      "file": "Pit_Garage.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Pit_Garage.fbx",
+      "sha256": "7762173fdf95e573dfeea046f2748a807da5cf0ed2cd1a318b970002a816718c",
+      "oldSha256": "31af927212f2329c7316276cc8e2ddcd43d48853192cd4bfb3fed91d6325524e",
+      "triangles": 11944
+    },
+    {
+      "id": "Street_Lamp",
+      "file": "Street_Lamp.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Street_Lamp.fbx",
+      "sha256": "0e1ee1982c020ae559c0644f5d5b26758b67accc8220ee0061f728cdf9bb01c1",
+      "oldSha256": "f8ca71b7f1f11221e157c80048dccbbe045449d38428eab6707ef6220c0223fe",
+      "triangles": 584
+    },
+    {
+      "id": "Traffic_Signal",
+      "file": "Traffic_Signal.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Traffic_Signal.fbx",
+      "sha256": "ac590e094fef4c04166dae5de01931170b358fabd9e73930403ec9b7d13a6c5e",
+      "oldSha256": "e5ba72451d1bcbd63f74c37e027ae06cc060a8b85592d47dec1050f1aec26ee1",
+      "triangles": 1520
+    },
+    {
+      "id": "Bus_Shelter",
+      "file": "Bus_Shelter.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Bus_Shelter.fbx",
+      "sha256": "1f7b36ae68eac2f0685dc92e7c504812c251c4fcf378e10c8f8e519cbb76703c",
+      "oldSha256": "6c12ff07e80938773dcf73e6e0048459a7e8848d616ed1c2045435d30129544e",
+      "triangles": 3185
+    },
+    {
+      "id": "Bench",
+      "file": "Bench.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Bench.fbx",
+      "sha256": "ef955c7168e5caf45ccb7215f904768cd04ba436ee0a2e1e87b1830bec7f3667",
+      "oldSha256": "3d50d5bce65f0e01af29fa7da7e1a5297b9b8928a011ba3009ce9e33bcc52394",
+      "triangles": 2348
+    },
+    {
+      "id": "Street_Bin",
+      "file": "Street_Bin.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Street_Bin.fbx",
+      "sha256": "6636ae028ac86b3730f650594e754b026b69eb7c8d3f613eab2e67c1eddb49c2",
+      "oldSha256": "592e521704cdc24e82fe7fee9c48c72533317c7d95cc432871e3bef719f1bf68",
+      "triangles": 858
+    },
+    {
+      "id": "Bollard",
+      "file": "Bollard.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Bollard.fbx",
+      "sha256": "cf9701235c7ba7b9add78bb9b18f894eb0de139f37113daf95ce5a86fe81e8a5",
+      "oldSha256": "b47f6d5bbf0a5f998d55e3a2e0485cdd6e39aba6b9f1761c00a3b10e652f941a",
+      "triangles": 356
+    },
+    {
+      "id": "Palm",
+      "file": "Palm.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Palm.fbx",
+      "sha256": "68239dc49c84f6e4cc07c2268e3572a88803f6610f865510719eef9cd4fc79e2",
+      "oldSha256": "f45084ccb65046083c2a6176cc484044a81d48f741a7b872d219e3b229289245",
+      "triangles": 16216
+    },
+    {
+      "id": "Pine",
+      "file": "Pine.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Pine.fbx",
+      "sha256": "057a633d625632645b04b4dc90820663a19865afaf4c0b0f571e657dcccf7a08",
+      "oldSha256": "ba8068652054eca2c39f64fca095c56302595921d1c07dfb533abd7a9ef905f7",
+      "triangles": 12684
+    },
+    {
+      "id": "Race_Barrier",
+      "file": "Race_Barrier.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Race_Barrier.fbx",
+      "sha256": "578a8161d4683385f7184473920dd92530e3febe85e1116a80e1a0d211e86963",
+      "oldSha256": "5711ea170fe1d4e6dcabd8ca0e4261c2b1b0e29f834d81fc47be192f5ed11c9f",
+      "triangles": 2700
+    },
+    {
+      "id": "Shop_Bakery",
+      "file": "Shop_Bakery.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Shop_Bakery.fbx",
+      "sha256": "e58ad2fad96cef18fd4c306f9f95db7d8bb839cce1bfcd424cf655427e0273df",
+      "oldSha256": "17f880dfbb697d9d14e9443c608848feac4acbdd79a0ba2c0d5c7862bec5fe1b",
+      "triangles": 53866
+    },
+    {
+      "id": "Shop_Bookstore",
+      "file": "Shop_Bookstore.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Shop_Bookstore.fbx",
+      "sha256": "8641e90051eee1853d979603c69362ce383924126ffe1813ef229e91ee1c1e62",
+      "oldSha256": "ceec445066649c9fefa3c5a4b44a42d67690f037f0f95bb0f88c393bb278906b",
+      "triangles": 60588
+    },
+    {
+      "id": "Shop_Pharmacy",
+      "file": "Shop_Pharmacy.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Shop_Pharmacy.fbx",
+      "sha256": "24c907d157ee16558e755d6bb3edc63675156750d69ba6b6520a572ff61e53af",
+      "oldSha256": "177b7484a12f8e1e8f08247a1d7967d38753c955b6f4c06c8f3ec241a6627e22",
+      "triangles": 50452
+    },
+    {
+      "id": "Shop_Seafood_Bistro",
+      "file": "Shop_Seafood_Bistro.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Shop_Seafood_Bistro.fbx",
+      "sha256": "5f0cb1c9548042d2f839e0f62000c9f2a485a64170f2abe87be95e7b930b2109",
+      "oldSha256": "bbbc6d78543c1449042550e3fa8b3e49ae5caac87709f98783e41f06e95620ee",
+      "triangles": 58579
+    },
+    {
+      "id": "Shop_Fashion_Boutique",
+      "file": "Shop_Fashion_Boutique.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Shop_Fashion_Boutique.fbx",
+      "sha256": "c980dffc2aa270ace84a82c946217829028280c30bfc07809a4be0b27d77cc6a",
+      "oldSha256": "2dcbfc64f319b40eab278113f7a1e182334748121a6bb1aab0de952a3353d097",
+      "triangles": 62086
+    },
+    {
+      "id": "Shop_EV_Showroom",
+      "file": "Shop_EV_Showroom.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Shop_EV_Showroom.fbx",
+      "sha256": "46b470792478f0d778c4f35a7720897f1d75b364d81ead97a256d129e4640949",
+      "oldSha256": "320f99b52a837075e90fbeede65be8f9048ed1277e6093edf862b2739aee0e70",
+      "triangles": 53360
+    },
+    {
+      "id": "Shop_Gelato_Tea",
+      "file": "Shop_Gelato_Tea.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Shop_Gelato_Tea.fbx",
+      "sha256": "523a12b83018f16233015e0a1821b2f0d3ad4ed992f62630a68501f5d5448a17",
+      "oldSha256": "a5a243466267feba26b5b7472ae2dc48f866ca5abba8791bb28ff775fac06092",
+      "triangles": 46179
+    },
+    {
+      "id": "Shop_Convenience",
+      "file": "Shop_Convenience.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Shop_Convenience.fbx",
+      "sha256": "2dd7ca0cce60fff3e551e7f5d74aa99697dca081f041f882a9eb7bdf488a6e26",
+      "oldSha256": "021d883945d7a3a2af860319997e5090f7471495b6f91a0c15eaac797ebaab9a",
+      "triangles": 59574
+    },
+    {
+      "id": "Shop_Electronics",
+      "file": "Shop_Electronics.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Shop_Electronics.fbx",
+      "sha256": "b0c46616638a6cdcd079696c496d175487b6861b8714d9f19f7029ed9a1606be",
+      "oldSha256": "38d2969446b7815df4f68db799ba6a0ca7c5e26de8f9a20aea3ce15c22d43938",
+      "triangles": 61162
+    },
+    {
+      "id": "Shop_Florist_Studio",
+      "file": "Shop_Florist_Studio.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Shop_Florist_Studio.fbx",
+      "sha256": "86bb2b67e517f8fea1684ae8eecc9376d78b3b74dca2699cb4972ae548454560",
+      "oldSha256": "52c06a9954dc832b044aee454418ec1c33600e852035c05c3e392f3d1d6eb69b",
+      "triangles": 55230
+    },
+    {
+      "id": "Shop_Art_Gallery",
+      "file": "Shop_Art_Gallery.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Shop_Art_Gallery.fbx",
+      "sha256": "a10eb2f5f2ff9350a77531cf824a01b1afeadb9fa690b235a92bda88188398e8",
+      "oldSha256": "53ca90bd2cc023e2bc902a30eab790386991d091c22ae08bacc066835760ffc7",
+      "triangles": 47746
+    },
+    {
+      "id": "Shop_Sport_Moto",
+      "file": "Shop_Sport_Moto.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Shop_Sport_Moto.fbx",
+      "sha256": "1ec2d0dcdfb88dab0594338adf1959c8fb6eb16e7cd3c16847c631fd2d5292cf",
+      "oldSha256": "f542561c2faa8caf01695cdfea11ddb1b0108a655cff5c33cd8d303b8609f66c",
+      "triangles": 53254
+    },
+    {
+      "id": "Residence_Limestone_Villa",
+      "file": "Residence_Limestone_Villa.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Residence_Limestone_Villa.fbx",
+      "sha256": "3972c6c069503f12581973833b9266d014de56e69ffc38e859d693021886bcd7",
+      "oldSha256": "2358f12beeabdbe2b41cd329d072a1e545f76964df5f1f9204891308f40c9778",
+      "triangles": 76208
+    },
+    {
+      "id": "Residence_Terracotta_Row",
+      "file": "Residence_Terracotta_Row.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Residence_Terracotta_Row.fbx",
+      "sha256": "c085bf68dec6a704fa501ba552a18e94349100116c60ea42819fd89ff5b6aab8",
+      "oldSha256": "c1e61f1e52edf7cb7d7011a7d5170cffa997a6a2e8a7dfd80e76327804e189dd",
+      "triangles": 83360
+    },
+    {
+      "id": "Residence_Modern_Loft",
+      "file": "Residence_Modern_Loft.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Residence_Modern_Loft.fbx",
+      "sha256": "996aed11aee4c4ef711438a60ab34a2f529a03b0d0f74f7ad6251e2ddebef5f9",
+      "oldSha256": "868a401252ed0ca0db9b2432e4c46bfa004be7e268607fcccd20a2cad615e1cb",
+      "triangles": 74248
+    },
+    {
+      "id": "Residence_Corner_Midrise",
+      "file": "Residence_Corner_Midrise.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Residence_Corner_Midrise.fbx",
+      "sha256": "c59c9ce420d99893370ed59257abc24fdc51fa3ace657743d11c022216221a59",
+      "oldSha256": "8f561d8e037c6279441cdda7e7cefcd12fc51a17746383bbfe983f80354ec287",
+      "triangles": 132700
+    },
+    {
+      "id": "Race_Grandstand",
+      "file": "Race_Grandstand.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Race_Grandstand.fbx",
+      "sha256": "7d7eb64857f27435c2bcf0c9d99d429a69d52778cdecf70a6e167af25f5da161",
+      "oldSha256": "e2695495b55908578587d54a9e02a55a30c55fa1e16b6da7ea14176374533b65",
+      "triangles": 91713
+    },
+    {
+      "id": "Race_Control_Tower",
+      "file": "Race_Control_Tower.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Race_Control_Tower.fbx",
+      "sha256": "5f09ea4eff8a30fe90514be5c3276457096dcba4e05fed98052431a8416348ea",
+      "oldSha256": "c614104ac2c0e9f9af37ff5a1083a37907172380c6c3d24b5026a639c070050d",
+      "triangles": 64796
+    },
+    {
+      "id": "Race_Start_Gantry",
+      "file": "Race_Start_Gantry.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Race_Start_Gantry.fbx",
+      "sha256": "fda20c430517cbe4bd9e525b6d3125d0238149ec6cff37278e82cfac6293a237",
+      "oldSha256": "97ad72f69a97a46ad792c439190be4ab0f9611986ac44ae101d0ed0f9e8ff14b",
+      "triangles": 20980
+    },
+    {
+      "id": "Aurora_Shopping_Mall",
+      "file": "Aurora_Shopping_Mall.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Aurora_Shopping_Mall.fbx",
+      "sha256": "9ddfb5c021df2d458706a58a771af5e3eb3b2c2aadd50275f241be1ae454fa30",
+      "oldSha256": "46a894d426087055633a2140bb6c89079405a1764af6ee85ac5fad7cc45622ae",
+      "triangles": 165432
+    },
+    {
+      "id": "Bay_Convention_Center",
+      "file": "Bay_Convention_Center.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Bay_Convention_Center.fbx",
+      "sha256": "726bf99f9c8283bd04ed658ed35813efe4a40fd00f6ecfc1eed038fb937fbdba",
+      "oldSha256": "0feff17e140c4d4319691e45b5d13caa12d4eb3f04b48ad1e007f0574420f610",
+      "triangles": 68443
+    },
+    {
+      "id": "Coastal_Apartment_Tower",
+      "file": "Coastal_Apartment_Tower.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Coastal_Apartment_Tower.fbx",
+      "sha256": "61678fa2d422892879d128cc5a48fcdc60ad0b489c239f4ee2b5c8b5404ce20a",
+      "oldSha256": "de7644415e60091a4e69500d792673339031355f17a9b8e5698765cfcaa55a45",
+      "triangles": 243593
+    },
+    {
+      "id": "Office_Headquarters",
+      "file": "Office_Headquarters.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Office_Headquarters.fbx",
+      "sha256": "495486db48e354b4f452fb37e04e806bbdb7169c5ec96d5a5c902982f922caae",
+      "oldSha256": "c889d4e666f44517abaa5f29b227ec64129f36c56dba4595a0273b9909054601",
+      "triangles": 157434
+    },
+    {
+      "id": "Harbour_Terminal",
+      "file": "Harbour_Terminal.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Harbour_Terminal.fbx",
+      "sha256": "e6781427c52f2bea6897f2039e821d395333f02c7f724de42ced097541ce588f",
+      "oldSha256": "03662cc00528dd93c4c890e5768ad9fe12666236d281ac7ff5ace36bd85675d0",
+      "triangles": 107741
+    },
+    {
+      "id": "Park_Fountain",
+      "file": "Park_Fountain.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Park_Fountain.fbx",
+      "sha256": "960582e0cf0b40ba108a2035b6098a170c18499df959fbe8c998755c2aaedd6a",
+      "oldSha256": "7e2fa29c0ab8ed0917eed8cd059bed8eb2b54d1049067d4fa4ab9e7c9b150021",
+      "triangles": 5264
+    },
+    {
+      "id": "Park_Gazebo",
+      "file": "Park_Gazebo.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Park_Gazebo.fbx",
+      "sha256": "eb5291509fff613046dae7ce68f4dd4332ff1c24c24cffdb3a4550889a99357d",
+      "oldSha256": "7e6ff4e5cbbbbceb16e98cf590ba36c44c256d1d22d88585ab01479d560ad352",
+      "triangles": 19242
+    },
+    {
+      "id": "Park_Pergola",
+      "file": "Park_Pergola.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Park_Pergola.fbx",
+      "sha256": "d4eec9cc02b652882e959ce0d7c14549ee908c502fc0f2783e714998bb606d1e",
+      "oldSha256": "406c9b96ac3fad3dfefdb50c5c8043feba360469c2a52ebcbf2f67c9429426b9",
+      "triangles": 27320
+    },
+    {
+      "id": "Park_Playground",
+      "file": "Park_Playground.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Park_Playground.fbx",
+      "sha256": "f32398a455947fca3bce9542473ef9270172b8b966d83f933168844c41fda86e",
+      "oldSha256": "e420187b56a7dff37c26af95c37e8bfdebc7452aa6ddc5b3967167c695e15b1c",
+      "triangles": 7896
+    },
+    {
+      "id": "Park_Sculpture",
+      "file": "Park_Sculpture.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Park_Sculpture.fbx",
+      "sha256": "4238e9babe8105e92cdeff7d40b6cf121cee9b85c4351fc9a875d3461adcb630",
+      "oldSha256": "b6facd667784fde1e20fcbc444047860802860b01065dca0323a997a407221c9",
+      "triangles": 2640
+    },
+    {
+      "id": "Park_Flowerbed",
+      "file": "Park_Flowerbed.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Park_Flowerbed.fbx",
+      "sha256": "8ed63f52ece6c96ae485f515002b5458badd79c76f3dd28b2fbe1b91407bb474",
+      "oldSha256": "3e45abd3f8b650c2f435e8c3f864749be608a38c4e74ae0913da3131d82d6960",
+      "triangles": 5092
+    },
+    {
+      "id": "Park_Kiosk",
+      "file": "Park_Kiosk.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Park_Kiosk.fbx",
+      "sha256": "1e7be6499e676d02d07457c5970506c8fde46b789a062f2a39479ddd13c4c336",
+      "oldSha256": "3e29ee49f2803374d4e0f6778adb9706e92727f96ebf4da0a1567f11194aa905",
+      "triangles": 15642
+    },
+    {
+      "id": "Park_Exercise_Set",
+      "file": "Park_Exercise_Set.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Park_Exercise_Set.fbx",
+      "sha256": "4cc03b22b6e5c02df92c5a03f42b33fffe7141cfe195268b4738f59c3ebd7141",
+      "oldSha256": "244589cfcd9f1dec1a801fe8714ee0ff9f3274be0325a3d0ff7a0c7ca3e315a7",
+      "triangles": 7176
+    },
+    {
+      "id": "Park_Shade_Tree",
+      "file": "Park_Shade_Tree.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Park_Shade_Tree.fbx",
+      "sha256": "fa8c8d2a656933fdc4bc0b81abafd3f6743920bdad12335a1112bbe18fa9979c",
+      "oldSha256": "11410ff410372b4bd07518d297e3aad68b1b07f62909f02d402c8ca5bcf5d14e",
+      "triangles": 55428
+    },
+    {
+      "id": "Mountain_Rock_Cluster",
+      "file": "Mountain_Rock_Cluster.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Mountain_Rock_Cluster.fbx",
+      "sha256": "16888de5654b37e187233a3030229597215adad53aec194430c04395402c264c",
+      "oldSha256": "33967fce66b816b996459d9eec9fe50aa26e8d5f6303c210152c07ee24fbdf1c",
+      "triangles": 4764
+    },
+    {
+      "id": "Mountain_Overlook_Lodge",
+      "file": "Mountain_Overlook_Lodge.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Mountain_Overlook_Lodge.fbx",
+      "sha256": "d37d48d54d1f6d0d0df816144c1da6fcb056bcd7e3ba0571fd3f34803931e199",
+      "oldSha256": "8781c0d0dcd33c8b51a373cf8c10d529f2fd8011a30c1a5fd94029e170853e30",
+      "triangles": 70481
+    },
+    {
+      "id": "Mountain_Viewing_Deck",
+      "file": "Mountain_Viewing_Deck.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Mountain_Viewing_Deck.fbx",
+      "sha256": "0564b3fc0c34d8ccdd3b8caee001a0dc15bfcda9bd1f015e68cefea74f417dbf",
+      "oldSha256": "b35dc66be5c1f4c16e99b13ea5d7d771144bc8f4cea8d13948553ceaa14fefe9",
+      "triangles": 19089
+    },
+    {
+      "id": "Island_School",
+      "file": "Island_School.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Island_School.fbx",
+      "sha256": "932cb374fcf9e337fff5fee3dab0bf95503aa3679f4a1c791dfb879a3dcfb657",
+      "oldSha256": "95ebc99eda21cdda6e5f1fb35f13c5c32385f3626218a82aa6c3314833ba5f45",
+      "triangles": 79642
+    },
+    {
+      "id": "Island_Hospital",
+      "file": "Island_Hospital.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Island_Hospital.fbx",
+      "sha256": "b382456a0a15be329b773abe823b55bfc1c14c0d160e942728bd1f4433cd5d8f",
+      "oldSha256": "1317178428c8f849e297000194ff77b971ae4b62c5771f4679efdb6c280ed778",
+      "triangles": 68711
+    },
+    {
+      "id": "Fire_Station",
+      "file": "Fire_Station.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Fire_Station.fbx",
+      "sha256": "7e5bdbc0eab04e75196e6091bde2c62c467431728ec333d312f40c89cd8e7da0",
+      "oldSha256": "d647071f136169a225dec41ef152c7738e0c2382ef2eed682b1426638abe9029",
+      "triangles": 19656
+    },
+    {
+      "id": "Bay_Library",
+      "file": "Bay_Library.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Bay_Library.fbx",
+      "sha256": "27f53053e459b22f94c364af935dfafc391195ec3f02b880531f25fb3f310d9b",
+      "oldSha256": "ce8c119d77629e9275fd0179f79d8ad482e43727dbf5a72cfa949f1653801497",
+      "triangles": 15463
+    },
+    {
+      "id": "West_Stadium",
+      "file": "West_Stadium.fbx",
+      "destination": "Assets/05_DiaHinh/Art/West_Stadium.fbx",
+      "sha256": "f1c8d8d10354994ea6be9ee26423a4fc775711d6a3a3f3f882bdd3b87bfea1a1",
+      "oldSha256": "e11d47cc79c20455370b45d8c837f5e020e495bd9b5fc8076771dc03478f5862",
+      "triangles": 138552
+    },
+    {
+      "id": "West_Sports_Arena",
+      "file": "West_Sports_Arena.fbx",
+      "destination": "Assets/05_DiaHinh/Art/West_Sports_Arena.fbx",
+      "sha256": "5452fd0a420dd9325a6a62a602254018d87b80d406d8f72701ef7502dfe14925",
+      "oldSha256": "fd6aa1a4a23a776bf2162963d64938a19a92613df85c0deab15def4c5df370a1",
+      "triangles": 304686
+    },
+    {
+      "id": "West_Aquatic_Centre",
+      "file": "West_Aquatic_Centre.fbx",
+      "destination": "Assets/05_DiaHinh/Art/West_Aquatic_Centre.fbx",
+      "sha256": "7ba5ae23c87faa63e8471b927716382ba4092dc9c42f31060029d97f009adbc5",
+      "oldSha256": "fe0a0656ff5438cf7f069a22db1c172a763097f2b8d913dd2355efce89346ab4",
+      "triangles": 52878
+    },
+    {
+      "id": "West_Flagpole",
+      "file": "West_Flagpole.fbx",
+      "destination": "Assets/05_DiaHinh/Art/West_Flagpole.fbx",
+      "sha256": "bb1aadd7f5b836ae650631643fa3ee896fe7a98ee286dc77f77b52a037a542a9",
+      "oldSha256": "083a70a490fae265c5d8635505e2d0f5d56df2f0e157471f94e142fd5de39cf7",
+      "triangles": 820
+    },
+    {
+      "id": "West_Banner_Totem",
+      "file": "West_Banner_Totem.fbx",
+      "destination": "Assets/05_DiaHinh/Art/West_Banner_Totem.fbx",
+      "sha256": "c3d0479cfa76d19d37aaf5668a645e0ec239fdb220bac0ef748c95cc115666e9",
+      "oldSha256": "5420ad05b6e333daa05f639d8f2d29d9b7a3b03bdff72d39a4c758029bb7db69",
+      "triangles": 2392
+    },
+    {
+      "id": "Rally_Start_Arch",
+      "file": "Rally_Start_Arch.fbx",
+      "destination": "Assets/05_DiaHinh/Art/Rally_Start_Arch.fbx",
+      "sha256": "60bc30864b7bdae08c614654a9c2281c85c0135e431bb2b01cc27779fd7fef96",
+      "oldSha256": "c56b8027a5b39de76ff600eaecc45c74da991ea4f45a9f297bee56f01c55bc80",
+      "triangles": 19947
+    },
+    {
+      "id": "Airport_Runway",
+      "file": "AA_Runway.fbx",
+      "destination": "Assets/05_DiaHinh/AuroraAirport/Models/AA_Runway.fbx",
+      "sha256": "65ff6ae8ac8887baf81dbf0571016b264af8b351e1319d0278e690cfdd0144b8",
+      "oldSha256": "d727838e0584ae6b96eb26e524b738b7812b0f77f2a2e6c8f4639402f62a6a77",
+      "triangles": 39131
+    },
+    {
+      "id": "Airport_Apron",
+      "file": "AA_Apron.fbx",
+      "destination": "Assets/05_DiaHinh/AuroraAirport/Models/AA_Apron.fbx",
+      "sha256": "8aab92a09933b632d101ffff32b6f22f77d94b1c91e0946080880e8f3922f516",
+      "oldSha256": "fa1a164c977fc3ca64b7684b881a033e1ffefdb7c166a5322e2ae878aea61cb6",
+      "triangles": 76632
+    },
+    {
+      "id": "Airport_Terminal",
+      "file": "AA_Terminal.fbx",
+      "destination": "Assets/05_DiaHinh/AuroraAirport/Models/AA_Terminal.fbx",
+      "sha256": "11b330b91626555b3536cc3e4004e627574a27f31a784293b9a86d0dd10f1dd5",
+      "oldSha256": "0d8d8c14d3b285b02397bc35244328bdff15a7fd8ba14eae390734caa2b2f49e",
+      "triangles": 66684
+    },
+    {
+      "id": "Airport_Tower",
+      "file": "AA_Tower.fbx",
+      "destination": "Assets/05_DiaHinh/AuroraAirport/Models/AA_Tower.fbx",
+      "sha256": "1c2afe6db8c37c9c845c7308164a7278d903a0cd4b7309f62d87bc3b8f428f8b",
+      "oldSha256": "0d1e7bf83b751d073558ed66d5e96c557eaebfec0b456992795dc71ccae3b378",
+      "triangles": 10840
+    },
+    {
+      "id": "Airport_Hangar",
+      "file": "AA_Hangar.fbx",
+      "destination": "Assets/05_DiaHinh/AuroraAirport/Models/AA_Hangar.fbx",
+      "sha256": "516eff239b0b07774754b3637664cc69b979a9f358a8bddc90445ea129b58b20",
+      "oldSha256": "292f1b1b90fc93375f7463b75e9024239dfa95aba964dc102d95a41315490faf",
+      "triangles": 13075
+    },
+    {
+      "id": "Airport_Service",
+      "file": "AA_Service.fbx",
+      "destination": "Assets/05_DiaHinh/AuroraAirport/Models/AA_Service.fbx",
+      "sha256": "e3545a04f7001c95697455e815e2066ebc73cc0dc80526a026c21a245c87235c",
+      "oldSha256": "298bd28b52d520c6d92d31ab40fa7ece3bb8bd899512daa508c10f5ff3355c7b",
+      "triangles": 20720
+    },
+    {
+      "id": "Airport_Facilities",
+      "file": "AA_Facilities.fbx",
+      "destination": "Assets/05_DiaHinh/AuroraAirport/Models/AA_Facilities.fbx",
+      "sha256": "4c14b7b69bfc6238c6a6f68d9b22ca221218afb717780812f2c4d0b12afce5dd",
+      "oldSha256": "026e8beffdd97d92f5663b94039138b1404246e746d82a7b5454e8cab504a8e6",
+      "triangles": 68074
+    }
+  ],
+  "materials": [
+    {
+      "key": "Airframe",
+      "sourceName": "AR_Airframe_2149a67",
+      "legacyName": "AA_Airframe",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9294117093086243,
+        0.9490196108818054,
+        0.9529411196708679,
+        1
+      ],
+      "metallic": 0.18000000715255737,
+      "roughness": 0.27000001072883606,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "alu_silver",
+      "sourceName": "AR_alu_silver_bc8b7d4",
+      "legacyName": "Nhôm kiến trúc sáng",
+      "kind": "metal_or_paint",
+      "color": [
+        0.741176426410675,
+        0.7882352471351624,
+        0.8039215207099915,
+        1
+      ],
+      "metallic": 0.6399999856948853,
+      "roughness": 0.2800000011920929,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "Aluminium",
+      "sourceName": "AR_Aluminium_84ded5c",
+      "legacyName": "AA_Aluminium",
+      "kind": "metal_or_paint",
+      "color": [
+        0.7254902124404907,
+        0.7764705419540405,
+        0.8156862258911133,
+        1
+      ],
+      "metallic": 0.8199999928474426,
+      "roughness": 0.23000000417232513,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "Asphalt",
+      "sourceName": "AR_Asphalt_b226dc5",
+      "legacyName": "AA_Asphalt",
+      "kind": "asphalt",
+      "color": [
+        0.2588235139846802,
+        0.28235292434692383,
+        0.2901960611343384,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9100000262260437,
+      "emission": 0.0,
+      "tileMetres": 3.0,
+      "albedo": "AR_Asphalt_b226dc5_BaseColor.png",
+      "normal": "AR_asphalt_02_Normal.jpg",
+      "mask": "AR_asphalt_02_asphalt_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "bark",
+      "sourceName": "AR_bark_cc86fbe",
+      "legacyName": "Vỏ cây nâu",
+      "kind": "bark",
+      "color": [
+        0.47058820724487305,
+        0.3647058606147766,
+        0.2588235139846802,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6600000262260437,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_bark_cc86fbe_BaseColor.png",
+      "normal": "AR_bark_brown_01_Normal.jpg",
+      "mask": "AR_bark_brown_01_bark_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "bark_light",
+      "sourceName": "AR_bark_light_5d776d7",
+      "legacyName": "Sẹo vòng trên vỏ",
+      "kind": "bark",
+      "color": [
+        0.6313724517822266,
+        0.5058823823928833,
+        0.3490195870399475,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6600000262260437,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_bark_light_5d776d7_BaseColor.png",
+      "normal": "AR_bark_brown_01_Normal.jpg",
+      "mask": "AR_bark_brown_01_bark_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "blossom_coral",
+      "sourceName": "AR_blossom_coral_1ef01c9",
+      "legacyName": "Hoa giấy san hô",
+      "kind": "metal_or_paint",
+      "color": [
+        0.8784313201904297,
+        0.3960784077644348,
+        0.34117645025253296,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6000000238418579,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "blossom_ivory",
+      "sourceName": "AR_blossom_ivory_6460deb",
+      "legacyName": "Hoa sứ trắng ngà",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9803921580314636,
+        0.9450979828834534,
+        0.8862744569778442,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.5799999833106995,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "blossom_magenta",
+      "sourceName": "AR_blossom_magenta_97f335c",
+      "legacyName": "Hoa giấy tím hồng",
+      "kind": "metal_or_paint",
+      "color": [
+        0.7999999523162842,
+        0.3529411554336548,
+        0.5176470279693604,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6000000238418579,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "blossom_teal",
+      "sourceName": "AR_blossom_teal_d835031",
+      "legacyName": "Hoa cẩm tú cầu xanh",
+      "kind": "metal_or_paint",
+      "color": [
+        0.2862744927406311,
+        0.6588234901428223,
+        0.6509803533554077,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6000000238418579,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "blossom_yellow",
+      "sourceName": "AR_blossom_yellow_9023483",
+      "legacyName": "Hoa hoàng yến vàng",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9490196108818054,
+        0.7647058367729187,
+        0.29411762952804565,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6000000238418579,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "book_blue",
+      "sourceName": "AR_book_blue_5613a89",
+      "legacyName": "book_blue",
+      "kind": "metal_or_paint",
+      "color": [
+        0.16862744092941284,
+        0.28235292434692383,
+        0.3490195870399475,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.8199999928474426,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "book_red",
+      "sourceName": "AR_book_red_4d7a7c4",
+      "legacyName": "book_red",
+      "kind": "metal_or_paint",
+      "color": [
+        0.6235294342041016,
+        0.3490195870399475,
+        0.2666666507720947,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.800000011920929,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "brick_warm",
+      "sourceName": "AR_brick_warm_75c8372",
+      "legacyName": "Gạch đất nung cổ",
+      "kind": "clay",
+      "color": [
+        0.6588234901428223,
+        0.32549014687538147,
+        0.24705880880355835,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.7400000095367432,
+      "emission": 0.0,
+      "tileMetres": 0.8,
+      "albedo": "AR_brick_warm_75c8372_BaseColor.png",
+      "normal": "AR_plastered_wall_04_Normal.jpg",
+      "mask": "AR_plastered_wall_04_clay_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "bronze",
+      "sourceName": "AR_bronze_1573f3c",
+      "legacyName": "Đồng điêu khắc",
+      "kind": "metal_or_paint",
+      "color": [
+        0.611764669418335,
+        0.41960781812667847,
+        0.23529410362243652,
+        1
+      ],
+      "metallic": 0.7200000286102295,
+      "roughness": 0.30000001192092896,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "cement",
+      "sourceName": "AR_cement_c1f4699",
+      "legacyName": "Bê tông xám ấm",
+      "kind": "concrete",
+      "color": [
+        0.6431372165679932,
+        0.6235294342041016,
+        0.5803921222686768,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6600000262260437,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_cement_c1f4699_BaseColor.png",
+      "normal": "AR_concrete_wall_006_Normal.jpg",
+      "mask": "AR_concrete_wall_006_concrete_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "champagne_gold",
+      "sourceName": "AR_champagne_gold_e2fd392",
+      "legacyName": "Vàng champagne",
+      "kind": "metal_or_paint",
+      "color": [
+        0.8470587730407715,
+        0.7137255072593689,
+        0.4784313440322876,
+        1
+      ],
+      "metallic": 0.6800000071525574,
+      "roughness": 0.2800000011920929,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "charcoal",
+      "sourceName": "AR_charcoal_413e7e7",
+      "legacyName": "Thép đen mờ",
+      "kind": "metal_or_paint",
+      "color": [
+        0.11764705926179886,
+        0.14901962876319885,
+        0.16862744092941284,
+        1
+      ],
+      "metallic": 0.41999998688697815,
+      "roughness": 0.4000000059604645,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "cladding_rib",
+      "sourceName": "AR_cladding_rib_2e91fad",
+      "legacyName": "Ốp lam thép mặt tiền",
+      "kind": "metal_or_paint",
+      "color": [
+        0.10196078568696976,
+        0.2235293984413147,
+        0.31372547149658203,
+        1
+      ],
+      "metallic": 0.41999998688697815,
+      "roughness": 0.3799999952316284,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "clay_dark",
+      "sourceName": "AR_clay_dark_ad185dc",
+      "legacyName": "clay_dark",
+      "kind": "metal_or_paint",
+      "color": [
+        0.47058820724487305,
+        0.2705881893634796,
+        0.2078431248664856,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.8799999952316284,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "clay_light",
+      "sourceName": "AR_clay_light_f003c9c",
+      "legacyName": "clay_light",
+      "kind": "metal_or_paint",
+      "color": [
+        0.6745097637176514,
+        0.43529409170150757,
+        0.31372547149658203,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.8399999737739563,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "clay_mid",
+      "sourceName": "AR_clay_mid_b1b548f",
+      "legacyName": "clay_mid",
+      "kind": "metal_or_paint",
+      "color": [
+        0.584313690662384,
+        0.3333333134651184,
+        0.23529410362243652,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.8700000047683716,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "CockpitGlass",
+      "sourceName": "AR_CockpitGlass_fd5770a",
+      "legacyName": "AA_CockpitGlass",
+      "kind": "glass",
+      "color": [
+        0.0784313753247261,
+        0.16470587253570557,
+        0.2235293984413147,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.07500000298023224,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "coconut_trunk",
+      "sourceName": "AR_coconut_trunk_ee6c7cf",
+      "legacyName": "Vỏ dừa ven biển",
+      "kind": "bark",
+      "color": [
+        0.5176470279693604,
+        0.4431372284889221,
+        0.3529411554336548,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.8600000143051147,
+      "emission": 0.0,
+      "tileMetres": 1.8,
+      "albedo": "AR_coconut_trunk_ee6c7cf_BaseColor.png",
+      "normal": "AR_palm_tree_bark_Normal.jpg",
+      "mask": "AR_palm_tree_bark_bark_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "Concrete",
+      "sourceName": "AR_Concrete_9a469ce",
+      "legacyName": "AA_Concrete",
+      "kind": "concrete",
+      "color": [
+        0.6588234901428223,
+        0.6705881953239441,
+        0.654901921749115,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.8799999952316284,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_Concrete_9a469ce_BaseColor.png",
+      "normal": "AR_concrete_wall_006_Normal.jpg",
+      "mask": "AR_concrete_wall_006_concrete_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "ConcreteAlt",
+      "sourceName": "AR_ConcreteAlt_97cf588",
+      "legacyName": "AA_ConcreteAlt",
+      "kind": "concrete",
+      "color": [
+        0.6078431010246277,
+        0.6235294342041016,
+        0.615686297416687,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9100000262260437,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_ConcreteAlt_97cf588_BaseColor.png",
+      "normal": "AR_concrete_wall_006_Normal.jpg",
+      "mask": "AR_concrete_wall_006_concrete_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "cream",
+      "sourceName": "AR_cream_7bdd161",
+      "legacyName": "Kem vani ấm",
+      "kind": "plaster",
+      "color": [
+        0.9647058844566345,
+        0.925490140914917,
+        0.854901909828186,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6399999856948853,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_cream_7bdd161_BaseColor.png",
+      "normal": "AR_plastered_wall_04_Normal.jpg",
+      "mask": "AR_plastered_wall_04_plaster_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "cyan_glass",
+      "sourceName": "AR_cyan_glass_faaaedb",
+      "legacyName": "Kính xanh công nghệ",
+      "kind": "glass",
+      "color": [
+        0.2392156720161438,
+        0.6431372165679932,
+        0.7215685844421387,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.07500000298023224,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "dark",
+      "sourceName": "AR_dark_3d09ba4",
+      "legacyName": "Thép sơn than",
+      "kind": "metal_or_paint",
+      "color": [
+        0.14117646217346191,
+        0.21960783004760742,
+        0.2235293984413147,
+        1
+      ],
+      "metallic": 0.3499999940395355,
+      "roughness": 0.46000000834465027,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "dirt",
+      "sourceName": "AR_dirt_7c97ce2",
+      "legacyName": "Đất đèo",
+      "kind": "ground",
+      "color": [
+        0.6509803533554077,
+        0.4588235020637512,
+        0.34117645025253296,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6600000262260437,
+      "emission": 0.0,
+      "tileMetres": 4.0,
+      "albedo": "AR_dirt_7c97ce2_BaseColor.png",
+      "normal": "AR_aerial_grass_rock_Normal.jpg",
+      "mask": "AR_aerial_grass_rock_ground_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "emerald",
+      "sourceName": "AR_emerald_46c80c4",
+      "legacyName": "Xanh ngọc lục bảo",
+      "kind": "metal_or_paint",
+      "color": [
+        0.11372549086809158,
+        0.4784313440322876,
+        0.35686272382736206,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.5,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "fabric_coral",
+      "sourceName": "AR_fabric_coral_17f8a35",
+      "legacyName": "Vải bạt cam",
+      "kind": "fabric",
+      "color": [
+        0.768627405166626,
+        0.3647058606147766,
+        0.27843135595321655,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6600000262260437,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "fabric_teal",
+      "sourceName": "AR_fabric_teal_2d6e733",
+      "legacyName": "Vải bạt xanh",
+      "kind": "fabric",
+      "color": [
+        0.1254901885986328,
+        0.4941176176071167,
+        0.47058820724487305,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6600000262260437,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "FacadeGlass",
+      "sourceName": "AR_FacadeGlass_ceede44",
+      "legacyName": "AA_FacadeGlass",
+      "kind": "glass",
+      "color": [
+        0.3490195870399475,
+        0.4941176176071167,
+        0.5686274170875549,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.07500000298023224,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "floral_gold",
+      "sourceName": "AR_floral_gold_40ae87d",
+      "legacyName": "Hoa cúc vàng",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9137254357337952,
+        0.7254902124404907,
+        0.2862744927406311,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6399999856948853,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "floral_lavender",
+      "sourceName": "AR_floral_lavender_29ebede",
+      "legacyName": "Hoa oải hương",
+      "kind": "metal_or_paint",
+      "color": [
+        0.615686297416687,
+        0.4941176176071167,
+        0.7607842683792114,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6399999856948853,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "floral_pink",
+      "sourceName": "AR_floral_pink_4169d37",
+      "legacyName": "Hoa hồng phấn",
+      "kind": "metal_or_paint",
+      "color": [
+        0.8745097517967224,
+        0.43529409170150757,
+        0.5333333015441895,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6399999856948853,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "FrameMetal",
+      "sourceName": "AR_FrameMetal_72c5fdb",
+      "legacyName": "AA_FrameMetal",
+      "kind": "metal_or_paint",
+      "color": [
+        0.39215683937072754,
+        0.4745097756385803,
+        0.5215685963630676,
+        1
+      ],
+      "metallic": 0.6200000047683716,
+      "roughness": 0.4099999964237213,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "GearSteel",
+      "sourceName": "AR_GearSteel_c93c77c",
+      "legacyName": "AA_GearSteel",
+      "kind": "metal_or_paint",
+      "color": [
+        0.5215685963630676,
+        0.584313690662384,
+        0.6235294342041016,
+        1
+      ],
+      "metallic": 0.75,
+      "roughness": 0.2800000011920929,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "glass",
+      "sourceName": "AR_glass_170fd7e",
+      "legacyName": "Kính xanh vịnh",
+      "kind": "glass",
+      "color": [
+        0.3019607663154602,
+        0.46666663885116577,
+        0.4941176176071167,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.07500000298023224,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "glass_dark",
+      "sourceName": "AR_glass_dark_a97de8b",
+      "legacyName": "Kính trong bóng râm",
+      "kind": "glass",
+      "color": [
+        0.1607843041419983,
+        0.3019607663154602,
+        0.3529411554336548,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.10999999940395355,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "glass_light",
+      "sourceName": "AR_glass_light_acacbbe",
+      "legacyName": "Kính phản chiếu trời",
+      "kind": "glass",
+      "color": [
+        0.4901960492134094,
+        0.6235294342041016,
+        0.615686297416687,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.07500000298023224,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "gold_trim",
+      "sourceName": "AR_gold_trim_c321012",
+      "legacyName": "Đồng ánh vàng",
+      "kind": "metal_or_paint",
+      "color": [
+        0.7764705419540405,
+        0.584313690662384,
+        0.3176470398902893,
+        1
+      ],
+      "metallic": 0.6000000238418579,
+      "roughness": 0.3499999940395355,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "granite_dark",
+      "sourceName": "AR_granite_dark_e33d92b",
+      "legacyName": "Đá hộc núi xám rêu",
+      "kind": "rock",
+      "color": [
+        0.35686272382736206,
+        0.3686274290084839,
+        0.3529411554336548,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.8600000143051147,
+      "emission": 0.0,
+      "tileMetres": 3.0,
+      "albedo": "AR_granite_dark_e33d92b_BaseColor.png",
+      "normal": "AR_rock_boulder_dry_Normal.jpg",
+      "mask": "AR_rock_boulder_dry_rock_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "granite_mid",
+      "sourceName": "AR_granite_mid_fb4503c",
+      "legacyName": "Đá tảng đèo xám ấm",
+      "kind": "rock",
+      "color": [
+        0.4901960492134094,
+        0.4745097756385803,
+        0.43921566009521484,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.8399999737739563,
+      "emission": 0.0,
+      "tileMetres": 3.0,
+      "albedo": "AR_granite_mid_fb4503c_BaseColor.png",
+      "normal": "AR_rock_boulder_dry_Normal.jpg",
+      "mask": "AR_rock_boulder_dry_rock_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "granite_warm",
+      "sourceName": "AR_granite_warm_a1b6538",
+      "legacyName": "Đá chẻ nâu ấm",
+      "kind": "rock",
+      "color": [
+        0.6039215326309204,
+        0.5215685963630676,
+        0.41960781812667847,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.8199999928474426,
+      "emission": 0.0,
+      "tileMetres": 3.0,
+      "albedo": "AR_granite_warm_a1b6538_BaseColor.png",
+      "normal": "AR_rock_boulder_dry_Normal.jpg",
+      "mask": "AR_rock_boulder_dry_rock_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "Grass",
+      "sourceName": "AR_Grass_da13c60",
+      "legacyName": "AA_Grass",
+      "kind": "ground",
+      "color": [
+        0.40784311294555664,
+        0.4470587968826294,
+        0.32549014687538147,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9800000190734863,
+      "emission": 0.0,
+      "tileMetres": 4.0,
+      "albedo": "AR_Grass_da13c60_BaseColor.png",
+      "normal": "AR_aerial_grass_rock_Normal.jpg",
+      "mask": "AR_aerial_grass_rock_ground_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "hardware",
+      "sourceName": "AR_hardware_608cb27",
+      "legacyName": "Thép kẽm",
+      "kind": "metal_or_paint",
+      "color": [
+        0.4470587968826294,
+        0.5372548699378967,
+        0.5333333015441895,
+        1
+      ],
+      "metallic": 0.5199999809265137,
+      "roughness": 0.38999998569488525,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "lamp",
+      "sourceName": "AR_lamp_bc4edcc",
+      "legacyName": "Kính đèn trắng",
+      "kind": "metal_or_paint",
+      "color": [
+        0.968627393245697,
+        0.8627450466156006,
+        0.6274509429931641,
+        1
+      ],
+      "metallic": 0.029999999329447746,
+      "roughness": 0.23000000417232513,
+      "emission": 0.6499999761581421,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "leaf_green",
+      "sourceName": "AR_leaf_green_65737e0",
+      "legacyName": "leaf_green",
+      "kind": "leaf",
+      "color": [
+        0.24705880880355835,
+        0.3803921341896057,
+        0.2078431248664856,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.5799999833106995,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "leaf_mid",
+      "sourceName": "AR_leaf_mid_d0661ec",
+      "legacyName": "Tán cây xanh mướt",
+      "kind": "leaf",
+      "color": [
+        0.2745097875595093,
+        0.5254901647567749,
+        0.3058823347091675,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.5600000023841858,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "leaf_olive",
+      "sourceName": "AR_leaf_olive_59cc205",
+      "legacyName": "leaf_olive",
+      "kind": "leaf",
+      "color": [
+        0.37647056579589844,
+        0.4588235020637512,
+        0.2666666507720947,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.5699999928474426,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "leaf_sun",
+      "sourceName": "AR_leaf_sun_4c75c2d",
+      "legacyName": "leaf_sun",
+      "kind": "leaf",
+      "color": [
+        0.4823529124259949,
+        0.5568627119064331,
+        0.31372547149658203,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.5600000023841858,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "led_cyan",
+      "sourceName": "AR_led_cyan_80146a4",
+      "legacyName": "Đèn LED xanh ngọc",
+      "kind": "metal_or_paint",
+      "color": [
+        0.16862744092941284,
+        0.9019607305526733,
+        0.8470587730407715,
+        1
+      ],
+      "metallic": 0.07999999821186066,
+      "roughness": 0.20000000298023224,
+      "emission": 0.5799999833106995,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "led_gold",
+      "sourceName": "AR_led_gold_45bbd18",
+      "legacyName": "Đèn LED bảng tỷ số",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9999999403953552,
+        0.8235293626785278,
+        0.3490195870399475,
+        1
+      ],
+      "metallic": 0.07999999821186066,
+      "roughness": 0.20000000298023224,
+      "emission": 0.6200000047683716,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "led_red",
+      "sourceName": "AR_led_red_b310fff",
+      "legacyName": "Đèn LED bảng quảng cáo đỏ",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9411764144897461,
+        0.28235292434692383,
+        0.24313724040985107,
+        1
+      ],
+      "metallic": 0.07999999821186066,
+      "roughness": 0.2199999988079071,
+      "emission": 0.5199999809265137,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "limestone",
+      "sourceName": "AR_limestone_3604bb1",
+      "legacyName": "Vôi màu cát",
+      "kind": "stone",
+      "color": [
+        0.8627450466156006,
+        0.7764705419540405,
+        0.6431372165679932,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6600000262260437,
+      "emission": 0.0,
+      "tileMetres": 3.0,
+      "albedo": "AR_limestone_3604bb1_BaseColor.png",
+      "normal": "AR_castle_brick_02_red_Normal.jpg",
+      "mask": "AR_castle_brick_02_red_stone_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "linen",
+      "sourceName": "AR_linen_30bda0f",
+      "legacyName": "linen",
+      "kind": "metal_or_paint",
+      "color": [
+        0.7843136787414551,
+        0.741176426410675,
+        0.615686297416687,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9399999976158142,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "marble",
+      "sourceName": "AR_marble_334851b",
+      "legacyName": "Đá cẩm thạch sáng",
+      "kind": "stone",
+      "color": [
+        0.9372548460960388,
+        0.8980391621589661,
+        0.8392155766487122,
+        1
+      ],
+      "metallic": 0.019999999552965164,
+      "roughness": 0.36000001430511475,
+      "emission": 0.0,
+      "tileMetres": 3.0,
+      "albedo": "AR_marble_334851b_BaseColor.png",
+      "normal": "AR_castle_brick_02_red_Normal.jpg",
+      "mask": "AR_castle_brick_02_red_stone_5_MetallicSmoothness.png"
+    },
+    {
+      "key": "mint",
+      "sourceName": "AR_mint_16d0d8e",
+      "legacyName": "Xanh bạc hà pastel",
+      "kind": "plaster",
+      "color": [
+        0.5176470279693604,
+        0.7607842683792114,
+        0.6941176056861877,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6200000047683716,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_mint_16d0d8e_BaseColor.png",
+      "normal": "AR_plastered_wall_04_Normal.jpg",
+      "mask": "AR_plastered_wall_04_plaster_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "NavGreen",
+      "sourceName": "AR_NavGreen_8e36bb2",
+      "legacyName": "AA_NavGreen",
+      "kind": "metal_or_paint",
+      "color": [
+        0.2392156720161438,
+        0.9450979828834534,
+        0.5999999642372131,
+        1
+      ],
+      "metallic": 0.10000000149011612,
+      "roughness": 0.25,
+      "emission": 2.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "NavRed",
+      "sourceName": "AR_NavRed_df98fd3",
+      "legacyName": "AA_NavRed",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9999999403953552,
+        0.24313724040985107,
+        0.15294116735458374,
+        1
+      ],
+      "metallic": 0.10000000149011612,
+      "roughness": 0.25,
+      "emission": 2.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "NavWhite",
+      "sourceName": "AR_NavWhite_e21a889",
+      "legacyName": "AA_NavWhite",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9999999403953552,
+        0.9490196108818054,
+        0.8352940082550049,
+        1
+      ],
+      "metallic": 0.10000000149011612,
+      "roughness": 0.25,
+      "emission": 2.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "navy",
+      "sourceName": "AR_navy_57c5f2e",
+      "legacyName": "Xanh hải quân",
+      "kind": "metal_or_paint",
+      "color": [
+        0.13725489377975464,
+        0.23529410362243652,
+        0.3372548818588257,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.5600000023841858,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "Navy",
+      "sourceName": "AR_Navy_0229e96",
+      "legacyName": "AA_Navy",
+      "kind": "metal_or_paint",
+      "color": [
+        0.0784313753247261,
+        0.1764705777168274,
+        0.26274508237838745,
+        1
+      ],
+      "metallic": 0.20000000298023224,
+      "roughness": 0.33000001311302185,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "net_white",
+      "sourceName": "AR_net_white_f0acad2",
+      "legacyName": "Lưới khung thành",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9490196108818054,
+        0.9372548460960388,
+        0.9137254357337952,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6600000262260437,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "olive_shutter",
+      "sourceName": "AR_olive_shutter_c851a46",
+      "legacyName": "Gỗ chớp xanh ô-liu",
+      "kind": "wood",
+      "color": [
+        0.3333333134651184,
+        0.43529409170150757,
+        0.3490195870399475,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6800000071525574,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_olive_shutter_c851a46_BaseColor.png",
+      "normal": "AR_wood_table_001_Normal.jpg",
+      "mask": "AR_wood_table_001_wood_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "palm_young",
+      "sourceName": "AR_palm_young_6fce9e9",
+      "legacyName": "Lá cọ non",
+      "kind": "leaf",
+      "color": [
+        0.48627448081970215,
+        0.6078431010246277,
+        0.3999999761581421,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.5600000023841858,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "pastel_peach",
+      "sourceName": "AR_pastel_peach_d4c0965",
+      "legacyName": "Hồng đào kem",
+      "kind": "plaster",
+      "color": [
+        0.9098038673400879,
+        0.654901921749115,
+        0.5568627119064331,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6399999856948853,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_pastel_peach_d4c0965_BaseColor.png",
+      "normal": "AR_plastered_wall_04_Normal.jpg",
+      "mask": "AR_plastered_wall_04_plaster_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "pavement",
+      "sourceName": "AR_pavement_151056a",
+      "legacyName": "Gạch vỉa hè",
+      "kind": "concrete",
+      "color": [
+        0.7176470160484314,
+        0.7058823108673096,
+        0.6588234901428223,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6600000262260437,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_pavement_151056a_BaseColor.png",
+      "normal": "AR_concrete_wall_006_Normal.jpg",
+      "mask": "AR_concrete_wall_006_concrete_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "pavement_alt",
+      "sourceName": "AR_pavement_alt_30b9233",
+      "legacyName": "Gạch vỉa hè sáng",
+      "kind": "concrete",
+      "color": [
+        0.7803921103477478,
+        0.7568626999855042,
+        0.6862744688987732,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6600000262260437,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_pavement_alt_30b9233_BaseColor.png",
+      "normal": "AR_concrete_wall_006_Normal.jpg",
+      "mask": "AR_concrete_wall_006_concrete_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "pine_badge",
+      "sourceName": "AR_pine_badge_f300247",
+      "legacyName": "Xanh thông rừng núi",
+      "kind": "metal_or_paint",
+      "color": [
+        0.1607843041419983,
+        0.3372548818588257,
+        0.2588235139846802,
+        1
+      ],
+      "metallic": 0.03999999910593033,
+      "roughness": 0.5400000214576721,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "pine_trunk",
+      "sourceName": "AR_pine_trunk_d1c51b5",
+      "legacyName": "Vỏ thông ba lá",
+      "kind": "bark",
+      "color": [
+        0.3490195870399475,
+        0.2705881893634796,
+        0.2078431248664856,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9200000166893005,
+      "emission": 0.0,
+      "tileMetres": 1.2,
+      "albedo": "AR_pine_trunk_d1c51b5_BaseColor.png",
+      "normal": "AR_pine_bark_Normal.jpg",
+      "mask": "AR_pine_bark_bark_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "plaster_peach",
+      "sourceName": "AR_plaster_peach_335cd9c",
+      "legacyName": "Vữa cam nhạt",
+      "kind": "plaster",
+      "color": [
+        0.8156862258911133,
+        0.5058823823928833,
+        0.40784311294555664,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6600000262260437,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_plaster_peach_335cd9c_BaseColor.png",
+      "normal": "AR_plastered_wall_04_Normal.jpg",
+      "mask": "AR_plastered_wall_04_plaster_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "plaster_teal",
+      "sourceName": "AR_plaster_teal_0213799",
+      "legacyName": "Vữa xanh vịnh",
+      "kind": "plaster",
+      "color": [
+        0.3215686082839966,
+        0.5529411435127258,
+        0.5294117331504822,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6600000262260437,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_plaster_teal_0213799_BaseColor.png",
+      "normal": "AR_plastered_wall_04_Normal.jpg",
+      "mask": "AR_plastered_wall_04_plaster_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "pool_shallow",
+      "sourceName": "AR_pool_shallow_e147cd0",
+      "legacyName": "Ánh sáng mặt hồ bơi",
+      "kind": "metal_or_paint",
+      "color": [
+        0.34117645025253296,
+        0.8627450466156006,
+        0.9019607305526733,
+        1
+      ],
+      "metallic": 0.03999999910593033,
+      "roughness": 0.14000000059604645,
+      "emission": 0.1599999964237213,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "pool_tile",
+      "sourceName": "AR_pool_tile_5eae432",
+      "legacyName": "Gạch sàn hồ bơi",
+      "kind": "metal_or_paint",
+      "color": [
+        0.8627450466156006,
+        0.9215685725212097,
+        0.9411764144897461,
+        1
+      ],
+      "metallic": 0.03999999910593033,
+      "roughness": 0.36000001430511475,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "pool_water",
+      "sourceName": "AR_pool_water_e3b0583",
+      "legacyName": "Nước hồ bơi Olympic",
+      "kind": "water",
+      "color": [
+        0.10196078568696976,
+        0.7215685844421387,
+        0.7803921103477478,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.11999999731779099,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "race_red",
+      "sourceName": "AR_race_red_62f999d",
+      "legacyName": "Đỏ thể thao",
+      "kind": "metal_or_paint",
+      "color": [
+        0.7843136787414551,
+        0.16862744092941284,
+        0.16862744092941284,
+        1
+      ],
+      "metallic": 0.1599999964237213,
+      "roughness": 0.4000000059604645,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "rally_gold",
+      "sourceName": "AR_rally_gold_8835e88",
+      "legacyName": "Vàng đồng chữ nổi",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9137254357337952,
+        0.7254902124404907,
+        0.2862744927406311,
+        1
+      ],
+      "metallic": 0.3499999940395355,
+      "roughness": 0.3799999952316284,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "rally_red",
+      "sourceName": "AR_rally_red_3fdb772",
+      "legacyName": "Đỏ rally tín hiệu",
+      "kind": "metal_or_paint",
+      "color": [
+        0.7882352471351624,
+        0.21176469326019287,
+        0.17254900932312012,
+        1
+      ],
+      "metallic": 0.07999999821186066,
+      "roughness": 0.4399999976158142,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "rally_slate",
+      "sourceName": "AR_rally_slate_68fb513",
+      "legacyName": "Bảng thép xanh than rally",
+      "kind": "metal_or_paint",
+      "color": [
+        0.11764705926179886,
+        0.1607843041419983,
+        0.18039214611053467,
+        1
+      ],
+      "metallic": 0.25,
+      "roughness": 0.41999998688697815,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "rally_white",
+      "sourceName": "AR_rally_white_a22f3b8",
+      "legacyName": "Trắng phản quang rally",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9647058844566345,
+        0.9411764144897461,
+        0.9019607305526733,
+        1
+      ],
+      "metallic": 0.03999999910593033,
+      "roughness": 0.46000000834465027,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "recess",
+      "sourceName": "AR_recess_d0d1f17",
+      "legacyName": "Hốc cửa",
+      "kind": "metal_or_paint",
+      "color": [
+        0.09019608050584793,
+        0.17254900932312012,
+        0.19607841968536377,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6600000262260437,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "red",
+      "sourceName": "AR_red_7898801",
+      "legacyName": "Sơn đỏ tín hiệu",
+      "kind": "metal_or_paint",
+      "color": [
+        0.7372548580169678,
+        0.2705881893634796,
+        0.24705880880355835,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.47999998927116394,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "RedPaint",
+      "sourceName": "AR_RedPaint_7f32927",
+      "legacyName": "AA_RedPaint",
+      "kind": "metal_or_paint",
+      "color": [
+        0.7372548580169678,
+        0.29803919792175293,
+        0.2509803771972656,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.7200000286102295,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "reflect_amber",
+      "sourceName": "AR_reflect_amber_24832ff",
+      "legacyName": "Kính đèn vàng",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9607842564582825,
+        0.7058823108673096,
+        0.3372548818588257,
+        1
+      ],
+      "metallic": 0.15000000596046448,
+      "roughness": 0.25,
+      "emission": 0.3499999940395355,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "reflect_green",
+      "sourceName": "AR_reflect_green_01cbcee",
+      "legacyName": "Kính đèn xanh",
+      "kind": "metal_or_paint",
+      "color": [
+        0.24705880880355835,
+        0.6509803533554077,
+        0.5215685963630676,
+        1
+      ],
+      "metallic": 0.15000000596046448,
+      "roughness": 0.25,
+      "emission": 0.3199999928474426,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "reflect_red",
+      "sourceName": "AR_reflect_red_bb9c914",
+      "legacyName": "Kính đèn đỏ",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9098038673400879,
+        0.30980390310287476,
+        0.2588235139846802,
+        1
+      ],
+      "metallic": 0.15000000596046448,
+      "roughness": 0.25,
+      "emission": 0.4000000059604645,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "roof",
+      "sourceName": "AR_roof_e17c66d",
+      "legacyName": "Ngói đất nung",
+      "kind": "clay",
+      "color": [
+        0.6078431010246277,
+        0.30980390310287476,
+        0.24313724040985107,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6600000262260437,
+      "emission": 0.0,
+      "tileMetres": 0.8,
+      "albedo": "AR_roof_e17c66d_BaseColor.png",
+      "normal": "AR_plastered_wall_04_Normal.jpg",
+      "mask": "AR_plastered_wall_04_clay_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "roof_cedar",
+      "sourceName": "AR_roof_cedar_a8d93a3",
+      "legacyName": "Ngói gỗ tuyết tùng",
+      "kind": "wood",
+      "color": [
+        0.4901960492134094,
+        0.2549019455909729,
+        0.18823528289794922,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6800000071525574,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_roof_cedar_a8d93a3_BaseColor.png",
+      "normal": "AR_wood_table_001_Normal.jpg",
+      "mask": "AR_wood_table_001_wood_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "roof_silver",
+      "sourceName": "AR_roof_silver_a4a57cd",
+      "legacyName": "Mái bạc ánh lam",
+      "kind": "metal_or_paint",
+      "color": [
+        0.7882352471351624,
+        0.8705881834030151,
+        0.8745097517967224,
+        1
+      ],
+      "metallic": 0.46000000834465027,
+      "roughness": 0.30000001192092896,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "RoofMetal",
+      "sourceName": "AR_RoofMetal_76e3b08",
+      "legacyName": "AA_RoofMetal",
+      "kind": "metal_or_paint",
+      "color": [
+        0.7215685844421387,
+        0.7882352471351624,
+        0.7960783839225769,
+        1
+      ],
+      "metallic": 0.41999998688697815,
+      "roughness": 0.5199999809265137,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "room",
+      "sourceName": "AR_room_27a5a05",
+      "legacyName": "room",
+      "kind": "metal_or_paint",
+      "color": [
+        0.3372548818588257,
+        0.32549014687538147,
+        0.2901960611343384,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.8399999737739563,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "Rubber",
+      "sourceName": "AR_Rubber_4c7cfb2",
+      "legacyName": "AA_Rubber",
+      "kind": "metal_or_paint",
+      "color": [
+        0.1450980305671692,
+        0.1607843041419983,
+        0.1764705777168274,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.8600000143051147,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "sandstone",
+      "sourceName": "AR_sandstone_01127f5",
+      "legacyName": "Đá ốp vàng",
+      "kind": "stone",
+      "color": [
+        0.7058823108673096,
+        0.6039215326309204,
+        0.4745097756385803,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6600000262260437,
+      "emission": 0.0,
+      "tileMetres": 3.0,
+      "albedo": "AR_sandstone_01127f5_BaseColor.png",
+      "normal": "AR_castle_brick_02_red_Normal.jpg",
+      "mask": "AR_castle_brick_02_red_stone_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "screen_dark",
+      "sourceName": "AR_screen_dark_90b1c22",
+      "legacyName": "Màn hình Jumbotron",
+      "kind": "metal_or_paint",
+      "color": [
+        0.05098038911819458,
+        0.10588235408067703,
+        0.14117646217346191,
+        1
+      ],
+      "metallic": 0.18000000715255737,
+      "roughness": 0.2199999988079071,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "Seal",
+      "sourceName": "AR_Seal_ff8fc1c",
+      "legacyName": "AA_Seal",
+      "kind": "metal_or_paint",
+      "color": [
+        0.06666667014360428,
+        0.10588235408067703,
+        0.13725489377975464,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6100000143051147,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "seat_coral",
+      "sourceName": "AR_seat_coral_2397cac",
+      "legacyName": "Ghế khán đài cam san hô",
+      "kind": "metal_or_paint",
+      "color": [
+        0.8156862258911133,
+        0.36078429222106934,
+        0.2666666507720947,
+        1
+      ],
+      "metallic": 0.05000000074505806,
+      "roughness": 0.5,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "seat_cream",
+      "sourceName": "AR_seat_cream_161a37e",
+      "legacyName": "Ghế khán đài kem sáng",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9372548460960388,
+        0.8941175937652588,
+        0.8078430891036987,
+        1
+      ],
+      "metallic": 0.03999999910593033,
+      "roughness": 0.5199999809265137,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "seat_navy",
+      "sourceName": "AR_seat_navy_f401c57",
+      "legacyName": "Ghế khán đài xanh đêm",
+      "kind": "metal_or_paint",
+      "color": [
+        0.10196078568696976,
+        0.2392156720161438,
+        0.36078429222106934,
+        1
+      ],
+      "metallic": 0.05000000074505806,
+      "roughness": 0.5199999809265137,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "seat_teal",
+      "sourceName": "AR_seat_teal_b99b4dc",
+      "legacyName": "Ghế khán đài xanh ngọc",
+      "kind": "metal_or_paint",
+      "color": [
+        0.10980392247438431,
+        0.5215685963630676,
+        0.5294117331504822,
+        1
+      ],
+      "metallic": 0.05000000074505806,
+      "roughness": 0.5,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "Shoulder",
+      "sourceName": "AR_Shoulder_4b0f4d1",
+      "legacyName": "AA_Shoulder",
+      "kind": "asphalt",
+      "color": [
+        0.3960784077644348,
+        0.4117646813392639,
+        0.4117646813392639,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.949999988079071,
+      "emission": 0.0,
+      "tileMetres": 3.0,
+      "albedo": "AR_Shoulder_4b0f4d1_BaseColor.png",
+      "normal": "AR_asphalt_02_Normal.jpg",
+      "mask": "AR_asphalt_02_asphalt_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "SignBlack",
+      "sourceName": "AR_SignBlack_8a6bd78",
+      "legacyName": "AA_SignBlack",
+      "kind": "metal_or_paint",
+      "color": [
+        0.13725489377975464,
+        0.11372549086809158,
+        0.10980392247438431,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6499999761581421,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "Skid",
+      "sourceName": "AR_Skid_af6f523",
+      "legacyName": "AA_Skid",
+      "kind": "asphalt",
+      "color": [
+        0.19999998807907104,
+        0.21960783004760742,
+        0.23137253522872925,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9700000286102295,
+      "emission": 0.0,
+      "tileMetres": 3.0,
+      "albedo": "AR_Skid_af6f523_BaseColor.png",
+      "normal": "AR_asphalt_02_Normal.jpg",
+      "mask": "AR_asphalt_02_asphalt_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "skylight",
+      "sourceName": "AR_skylight_35115eb",
+      "legacyName": "Mái lấy sáng polycarbonate",
+      "kind": "glass",
+      "color": [
+        0.7215685844421387,
+        0.882352888584137,
+        0.9098038673400879,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.07500000298023224,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "slate_dark",
+      "sourceName": "AR_slate_dark_cc00f2e",
+      "legacyName": "Đá đen bàn cờ",
+      "kind": "metal_or_paint",
+      "color": [
+        0.18039214611053467,
+        0.21568629145622253,
+        0.21960783004760742,
+        1
+      ],
+      "metallic": 0.03999999910593033,
+      "roughness": 0.4399999976158142,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "slate_roof",
+      "sourceName": "AR_slate_roof_a587cf3",
+      "legacyName": "Mái đá phiến xanh than",
+      "kind": "metal_or_paint",
+      "color": [
+        0.23137253522872925,
+        0.28235292434692383,
+        0.3215686082839966,
+        1
+      ],
+      "metallic": 0.11999999731779099,
+      "roughness": 0.5799999833106995,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "soft_pad",
+      "sourceName": "AR_soft_pad_94c41ab",
+      "legacyName": "Sàn cao su khu vui chơi",
+      "kind": "fabric",
+      "color": [
+        0.8470587730407715,
+        0.729411780834198,
+        0.5647058486938477,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.7799999713897705,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "soft_pad_teal",
+      "sourceName": "AR_soft_pad_teal_1fb86eb",
+      "legacyName": "Sàn cao su xanh ngọc",
+      "kind": "fabric",
+      "color": [
+        0.3686274290084839,
+        0.6039215326309204,
+        0.5803921222686768,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.7799999713897705,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "stadium_blue",
+      "sourceName": "AR_stadium_blue_479f6f3",
+      "legacyName": "Xanh đêm Tây Vịnh",
+      "kind": "metal_or_paint",
+      "color": [
+        0.12156864255666733,
+        0.2705881893634796,
+        0.384313702583313,
+        1
+      ],
+      "metallic": 0.25,
+      "roughness": 0.4399999976158142,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "stadium_teal",
+      "sourceName": "AR_stadium_teal_d1334b1",
+      "legacyName": "Xanh ngọc Tây Vịnh",
+      "kind": "metal_or_paint",
+      "color": [
+        0.11764705926179886,
+        0.5450980067253113,
+        0.5529411435127258,
+        1
+      ],
+      "metallic": 0.18000000715255737,
+      "roughness": 0.41999998688697815,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "stadium_turf",
+      "sourceName": "AR_stadium_turf_c0cafcd",
+      "legacyName": "Cỏ sân vận động",
+      "kind": "ground",
+      "color": [
+        0.2235293984413147,
+        0.4313725531101227,
+        0.23137253522872925,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.8799999952316284,
+      "emission": 0.0,
+      "tileMetres": 4.0,
+      "albedo": "AR_stadium_turf_c0cafcd_BaseColor.png",
+      "normal": "AR_aerial_grass_rock_Normal.jpg",
+      "mask": "AR_aerial_grass_rock_ground_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "steel_forged",
+      "sourceName": "AR_steel_forged_e401d6b",
+      "legacyName": "Thép rèn đen",
+      "kind": "metal_or_paint",
+      "color": [
+        0.14901962876319885,
+        0.18039214611053467,
+        0.19607841968536377,
+        1
+      ],
+      "metallic": 0.550000011920929,
+      "roughness": 0.4000000059604645,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "TaxiBlue",
+      "sourceName": "AR_TaxiBlue_a1cba64",
+      "legacyName": "AA_TaxiBlue",
+      "kind": "metal_or_paint",
+      "color": [
+        0.19999998807907104,
+        0.4941176176071167,
+        0.9999999403953552,
+        1
+      ],
+      "metallic": 0.10000000149011612,
+      "roughness": 0.25,
+      "emission": 2.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "Teal",
+      "sourceName": "AR_Teal_df0ad37",
+      "legacyName": "AA_Teal",
+      "kind": "metal_or_paint",
+      "color": [
+        0.0313725508749485,
+        0.48627448081970215,
+        0.5098039507865906,
+        1
+      ],
+      "metallic": 0.2199999988079071,
+      "roughness": 0.2800000011920929,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "teal_bright",
+      "sourceName": "AR_teal_bright_92f49dd",
+      "legacyName": "Sơn thể thao xanh ngọc",
+      "kind": "metal_or_paint",
+      "color": [
+        0.15686273574829102,
+        0.584313690662384,
+        0.5607842803001404,
+        1
+      ],
+      "metallic": 0.2800000011920929,
+      "roughness": 0.4000000059604645,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "TerminalWall",
+      "sourceName": "AR_TerminalWall_cb2bff3",
+      "legacyName": "AA_TerminalWall",
+      "kind": "plaster",
+      "color": [
+        0.7882352471351624,
+        0.8078430891036987,
+        0.7999999523162842,
+        1
+      ],
+      "metallic": 0.029999999329447746,
+      "roughness": 0.800000011920929,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_TerminalWall_cb2bff3_BaseColor.png",
+      "normal": "AR_plastered_wall_04_Normal.jpg",
+      "mask": "AR_plastered_wall_04_plaster_7_MetallicSmoothness.png"
+    },
+    {
+      "key": "terracotta_rose",
+      "sourceName": "AR_terracotta_rose_a9212eb",
+      "legacyName": "Đất nung hồng",
+      "kind": "clay",
+      "color": [
+        0.7882352471351624,
+        0.4313725531101227,
+        0.35686272382736206,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6800000071525574,
+      "emission": 0.0,
+      "tileMetres": 0.8,
+      "albedo": "AR_terracotta_rose_a9212eb_BaseColor.png",
+      "normal": "AR_plastered_wall_04_Normal.jpg",
+      "mask": "AR_plastered_wall_04_clay_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "timber_dark",
+      "sourceName": "AR_timber_dark_6812fbf",
+      "legacyName": "Gỗ thông sấy đậm",
+      "kind": "wood",
+      "color": [
+        0.3686274290084839,
+        0.23137253522872925,
+        0.14117646217346191,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6800000071525574,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_timber_dark_6812fbf_BaseColor.png",
+      "normal": "AR_wood_table_001_Normal.jpg",
+      "mask": "AR_wood_table_001_wood_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "timber_honey",
+      "sourceName": "AR_timber_honey_6e4b4a2",
+      "legacyName": "Gỗ thông vàng ấm",
+      "kind": "wood",
+      "color": [
+        0.7058823108673096,
+        0.4823529124259949,
+        0.2901960611343384,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.5799999833106995,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_timber_honey_6e4b4a2_BaseColor.png",
+      "normal": "AR_wood_table_001_Normal.jpg",
+      "mask": "AR_wood_table_001_wood_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "timber_warm",
+      "sourceName": "AR_timber_warm_3a58d08",
+      "legacyName": "Gỗ tuyết tùng đèo",
+      "kind": "wood",
+      "color": [
+        0.5568627119064331,
+        0.3529411554336548,
+        0.21176469326019287,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6200000047683716,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_timber_warm_3a58d08_BaseColor.png",
+      "normal": "AR_wood_table_001_Normal.jpg",
+      "mask": "AR_wood_table_001_wood_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "track",
+      "sourceName": "AR_track_42aef17",
+      "legacyName": "Đường chạy gạch đỏ",
+      "kind": "metal_or_paint",
+      "color": [
+        0.6392156481742859,
+        0.3058823347091675,
+        0.2549019455909729,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.7599999904632568,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "track_apron",
+      "sourceName": "AR_track_apron_2432cf4",
+      "legacyName": "Sân bê tông đường chạy",
+      "kind": "concrete",
+      "color": [
+        0.7058823108673096,
+        0.6901960372924805,
+        0.6431372165679932,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.8199999928474426,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_track_apron_2432cf4_BaseColor.png",
+      "normal": "AR_concrete_wall_006_Normal.jpg",
+      "mask": "AR_concrete_wall_006_concrete_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "turf_apron",
+      "sourceName": "AR_turf_apron_6f0173e",
+      "legacyName": "Viền cỏ sân vận động",
+      "kind": "ground",
+      "color": [
+        0.35686272382736206,
+        0.5254901647567749,
+        0.3215686082839966,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.8600000143051147,
+      "emission": 0.0,
+      "tileMetres": 4.0,
+      "albedo": "AR_turf_apron_6f0173e_BaseColor.png",
+      "normal": "AR_aerial_grass_rock_Normal.jpg",
+      "mask": "AR_aerial_grass_rock_ground_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "turf_light",
+      "sourceName": "AR_turf_light_bab5926",
+      "legacyName": "Cỏ sân cắt sáng",
+      "kind": "ground",
+      "color": [
+        0.3058823347091675,
+        0.5215685963630676,
+        0.27843135595321655,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.8799999952316284,
+      "emission": 0.0,
+      "tileMetres": 4.0,
+      "albedo": "AR_turf_light_bab5926_BaseColor.png",
+      "normal": "AR_aerial_grass_rock_Normal.jpg",
+      "mask": "AR_aerial_grass_rock_ground_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "warm_glow",
+      "sourceName": "AR_warm_glow_a080bed",
+      "legacyName": "Đèn trưng bày ấm",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9999999403953552,
+        0.882352888584137,
+        0.6039215326309204,
+        1
+      ],
+      "metallic": 0.019999999552965164,
+      "roughness": 0.2199999988079071,
+      "emission": 0.800000011920929,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "warm_white",
+      "sourceName": "AR_warm_white_8c50316",
+      "legacyName": "Sơn trắng ngà",
+      "kind": "plaster",
+      "color": [
+        0.9529411196708679,
+        0.8941175937652588,
+        0.7999999523162842,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6600000262260437,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_warm_white_8c50316_BaseColor.png",
+      "normal": "AR_plastered_wall_04_Normal.jpg",
+      "mask": "AR_plastered_wall_04_plaster_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "warm_wood",
+      "sourceName": "AR_warm_wood_1e0a35f",
+      "legacyName": "Gỗ sồi mật ong",
+      "kind": "wood",
+      "color": [
+        0.7137255072593689,
+        0.498039186000824,
+        0.3215686082839966,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6000000238418579,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_warm_wood_1e0a35f_BaseColor.png",
+      "normal": "AR_wood_table_001_Normal.jpg",
+      "mask": "AR_wood_table_001_wood_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "water_foam",
+      "sourceName": "AR_water_foam_282d42e",
+      "legacyName": "Bọt nước trắng xanh",
+      "kind": "metal_or_paint",
+      "color": [
+        0.8862744569778442,
+        0.95686274766922,
+        0.95686274766922,
+        1
+      ],
+      "metallic": 0.05000000074505806,
+      "roughness": 0.3400000035762787,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "water_turquoise",
+      "sourceName": "AR_water_turquoise_26e4454",
+      "legacyName": "Nước đài phun xanh ngọc",
+      "kind": "water",
+      "color": [
+        0.21960783004760742,
+        0.6509803533554077,
+        0.6588234901428223,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.11999999731779099,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "white",
+      "sourceName": "AR_white_528cef8",
+      "legacyName": "Vạch và chữ trắng",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9725490212440491,
+        0.9215685725212097,
+        0.8666666150093079,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.5299999713897705,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "WhitePaint",
+      "sourceName": "AR_WhitePaint_99f9f9e",
+      "legacyName": "AA_WhitePaint",
+      "kind": "plaster",
+      "color": [
+        0.882352888584137,
+        0.8980391621589661,
+        0.8666666150093079,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.7200000286102295,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_WhitePaint_99f9f9e_BaseColor.png",
+      "normal": "AR_plastered_wall_04_Normal.jpg",
+      "mask": "AR_plastered_wall_04_plaster_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "wood",
+      "sourceName": "AR_wood_e8002c1",
+      "legacyName": "Gỗ dầu",
+      "kind": "wood",
+      "color": [
+        0.611764669418335,
+        0.3960784077644348,
+        0.2666666507720947,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6600000262260437,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_wood_e8002c1_BaseColor.png",
+      "normal": "AR_wood_table_001_Normal.jpg",
+      "mask": "AR_wood_table_001_wood_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "wood_dark",
+      "sourceName": "AR_wood_dark_5a3e7c1",
+      "legacyName": "Gỗ thông trầm",
+      "kind": "wood",
+      "color": [
+        0.3960784077644348,
+        0.24705880880355835,
+        0.1607843041419983,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6800000071525574,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_wood_dark_5a3e7c1_BaseColor.png",
+      "normal": "AR_wood_table_001_Normal.jpg",
+      "mask": "AR_wood_table_001_wood_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "wood_warm",
+      "sourceName": "AR_wood_warm_e6c7be0",
+      "legacyName": "Gỗ tếch sáng",
+      "kind": "wood",
+      "color": [
+        0.7215685844421387,
+        0.4941176176071167,
+        0.3058823347091675,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.5799999833106995,
+      "emission": 0.0,
+      "tileMetres": 2.0,
+      "albedo": "AR_wood_warm_e6c7be0_BaseColor.png",
+      "normal": "AR_wood_table_001_Normal.jpg",
+      "mask": "AR_wood_table_001_wood_0_MetallicSmoothness.png"
+    },
+    {
+      "key": "yellow",
+      "sourceName": "AR_yellow_96de554",
+      "legacyName": "Sơn vạch vàng",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9215685725212097,
+        0.7764705419540405,
+        0.38823527097702026,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.550000011920929,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    },
+    {
+      "key": "YellowPaint",
+      "sourceName": "AR_YellowPaint_2de1fc0",
+      "legacyName": "AA_YellowPaint",
+      "kind": "metal_or_paint",
+      "color": [
+        0.9294117093086243,
+        0.741176426410675,
+        0.20392155647277832,
+        1
+      ],
+      "metallic": 0.0,
+      "roughness": 0.7599999904632568,
+      "emission": 0.0,
+      "tileMetres": 1,
+      "albedo": "",
+      "normal": "",
+      "mask": ""
+    }
+  ],
+  "sourceBlend": "Aurora-Environment-Review.blend",
+  "authorization": "User requested direct integration; no approval wait.",
+  "schemaVersion": 1
+}

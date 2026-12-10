@@ -343,6 +343,8 @@ namespace TeslaRoadster.EditorTools
             AuroraFacilityParking.Build(city, westDistrict, airport.transform, motorsport);
             AuroraTownTrafficAuthoring.Build(routes);
             Transform harbour = AuroraHarbourAuthoring.Build(quayViewAnchor, terrain);
+            AuroraIslandFurnishings.Place(scene);
+            AuroraTownTrafficAuthoring.InstallTransit(scene,routes);
             SetLighting();
             var cameraObject = new GameObject("Camera lái xe");
             cameraObject.tag = "MainCamera";
@@ -532,7 +534,14 @@ namespace TeslaRoadster.EditorTools
                 material = new Material(shader) { name = "Terrain Ground" };
                 AssetDatabase.CreateAsset(material, path);
             }
+            // Declare Terrain's instanced rendering before the player strips unused shader variants.
+            if (!material.enableInstancing)
+            {
+                material.enableInstancing = true;
+                EditorUtility.SetDirty(material);
+            }
             terrain.materialTemplate = material;
+            terrain.drawInstanced = true;
         }
 
         private static Vector2 TerrainPoint(int x, int z, int resolution)

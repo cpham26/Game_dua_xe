@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using TeslaRoadster.Vehicle;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -9,12 +8,10 @@ using UnityEngine.SceneManagement;
 namespace TeslaRoadster.UI
 {
     /// <summary>
-    /// Live runtime Environment, Sky, Sun, Fog, Wet Road Surface, Dynamic Street & Stadium
-    /// Illumination, and 3D Rain/Storm Lightning controller for Aurora Island. Clones all
-    /// materials at runtime (HideFlags.DontSave) and restores original baked assets &
-    /// RenderSettings cleanly on OnDestroy.
-    /// Dynamically attaches a real UnityEngine.ParticleSystem rain rig when ParticleSystemModule
-    /// is loaded, with a zero-dependency procedural 3D rain-streak mesh fallback for minimal builds.
+    /// Live runtime Environment, Sky, Sun, Fog, Wet Road PBR Surface, Dynamic Street & Stadium
+    /// Illumination, Global Water/Rain Shader Lighting, and 3D Rain/Storm Lightning controller
+    /// for Aurora Island. Clones all materials at runtime (HideFlags.DontSave) and restores
+    /// original baked assets & RenderSettings cleanly on OnDestroy.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class AuroraEnvironmentController : MonoBehaviour
@@ -23,15 +20,43 @@ namespace TeslaRoadster.UI
         private static readonly int SkyTintId = Shader.PropertyToID("_SkyTint");
         private static readonly int GroundColorId = Shader.PropertyToID("_GroundColor");
         private static readonly int AtmosphereId = Shader.PropertyToID("_AtmosphereThickness");
+        private static readonly int CloudNoiseId = Shader.PropertyToID("_CloudNoise");
+        private static readonly int SkyTopId = Shader.PropertyToID("_SkyTop");
+        private static readonly int SkyHorizonId = Shader.PropertyToID("_SkyHorizon");
+        private static readonly int CloudLightId = Shader.PropertyToID("_CloudLight");
+        private static readonly int CloudShadeId = Shader.PropertyToID("_CloudShade");
+        private static readonly int SunTintId = Shader.PropertyToID("_SunTint");
+        private static readonly int SunDirectionId = Shader.PropertyToID("_SunDirection");
+        private static readonly int WeatherId = Shader.PropertyToID("_Weather");
+        private static readonly int CloudOffsetId = Shader.PropertyToID("_CloudOffset");
+        private static readonly int FlashId = Shader.PropertyToID("_Flash");
+        private static readonly int FlashDirectionId = Shader.PropertyToID("_FlashDirection");
         private static readonly int GlossinessId = Shader.PropertyToID("_Glossiness");
+        private static readonly int GlossMapScaleId = Shader.PropertyToID("_GlossMapScale");
+        private static readonly int MetallicGlossMapId = Shader.PropertyToID("_MetallicGlossMap");
+        private static readonly int BumpMapId = Shader.PropertyToID("_BumpMap");
+        private static readonly int BumpScaleId = Shader.PropertyToID("_BumpScale");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+        private static readonly int RainClipMatrixId = Shader.PropertyToID("_AuroraRainClipMatrix");
+        private static readonly int RainClipCenterId = Shader.PropertyToID("_AuroraRainClipCenter");
+        private static readonly int RainClipExtentsId = Shader.PropertyToID("_AuroraRainClipExtents");
+        private static readonly int RainClipActiveId = Shader.PropertyToID("_AuroraRainClipActive");
+
+        // Global shader properties feeding Water.shader, AuroraRainStreak.shader, and AuroraRainImpact.shader
+        private static readonly int GlobalSunDirId = Shader.PropertyToID("_AuroraSunDir");
+        private static readonly int GlobalSunColorId = Shader.PropertyToID("_AuroraSunColor");
+        private static readonly int GlobalSkyTopId = Shader.PropertyToID("_AuroraSkyTop");
+        private static readonly int GlobalSkyHorizonId = Shader.PropertyToID("_AuroraSkyHorizon");
+        private static readonly int GlobalRainLightId = Shader.PropertyToID("_AuroraRainLight");
 
         private const int StreetLightPoolSize = 14;
-        private const int StreetLightForcePixelCount = 8;
+        private const int StreetLightForcePixelCount = 6;
+        private const int StreetLightShadowCount = 2;
         private const float StreetLightMaxDistance = 140f;
         private const float StreetLightFadeStartDistance = 95f;
         private const float StreetLightRepickInterval = 0.10f;
+        private const float ReflectionRefreshCooldown = 2.5f;
 
         private static readonly Color StreetLampEmissiveTint = new Color(1.00f, 0.890f, 0.639f, 1f); // #FFE3A3
         private static readonly Color StreetLampSpotColor = new Color(1.00f, 0.851f, 0.588f, 1f);    // #FFD996
@@ -43,15 +68,19 @@ namespace TeslaRoadster.UI
             "TownPaving",
             "Shoulders",
             "Sidewalk",
-            "CircuitRunoff"
+            "CircuitRunoff",
+            "WestParking",
+            "WestPromenade",
+            "WestWarmStone",
+            "Dirt"
         };
 
-        private sealed class RoadMaterialLink
+        private sealed class RendererSwapGroup
         {
             public Renderer renderer;
-            public int slotIndex;
-            public Material originalMaterial;
-            public Material runtimeMaterial;
+            public int[] slots;
+            public Material[] originalMaterials;
+            public Material[] runtimeMaterials;
         }
 
         private sealed class RoadRuntimeClone
@@ -61,6 +90,10 @@ namespace TeslaRoadster.UI
             public float originalGlossiness;
             public bool hasColor;
             public bool hasGlossiness;
+            public bool isPavedSurface;
+            public bool hadOriginalBump;
+            public bool hadOriginalMetGloss;
+            public bool appliedWetMaps;
         }
 
         private sealed class LampRuntimeClone
@@ -89,6 +122,7 @@ namespace TeslaRoadster.UI
 
         public static AuroraEnvironmentController Current { get; private set; }
         private static bool appQuitting;
+        private static readonly int FoliageWindId = Shader.PropertyToID("_AuroraWindVector");
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -102,6 +136,11 @@ namespace TeslaRoadster.UI
         public string CurrentWeatherLabel { get; private set; } = "Quang đãng";
         public string CurrentTimeLabel { get; private set; } = "11:30";
         public bool IsRainActive { get; private set; }
+        public float RainIntensity => atmosphere.Current.Rain;
+        internal float SurfaceWetness => atmosphere.RoadWetness;
+        public float RainExposure01 { get; private set; } = 1f;
+        internal float StormIntensity => atmosphere.Current.Storm;
+        internal bool IsAtmosphereChanging => atmosphere.IsChanging;
         public float StreetLampFactor { get; private set; }
 
         // Cached original scene lighting & sky state (restored on OnDestroy)
@@ -115,6 +154,12 @@ namespace TeslaRoadster.UI
 
         private Material origSkybox;
         private Material runtimeSkybox;
+        private Texture2D cloudNoise;
+        private bool customSky;
+        private Vector2 cloudDrift;
+        private float windPhase;
+        private Vector3 rainWind;
+        private readonly AuroraWeatherState atmosphere = new AuroraWeatherState();
         private AmbientMode origAmbientMode;
         private Color origAmbientSky;
         private Color origAmbientEquator;
@@ -123,23 +168,31 @@ namespace TeslaRoadster.UI
         private FogMode origFogMode;
         private Color origFogColor;
         private float origFogDensity;
+        private float origReflectionIntensity;
         private bool capturedOrigRenderSettings;
 
+        // Throttled sky reflection refresh state (prevents stale midday reflections at night/storm)
+        private float lastReflectedDaylight = -1f;
+        private float lastReflectedRain = -1f;
+        private float nextReflectionRefreshTime;
+        private int lastReflectionQuality = -1;
+
         // Runtime cloned wettable road materials (never mutate disk .mat assets!)
-        private readonly List<RoadMaterialLink> roadLinks = new List<RoadMaterialLink>(128);
-        private readonly Dictionary<Material, RoadRuntimeClone> roadClones = new Dictionary<Material, RoadRuntimeClone>(8);
-        private bool roadMaterialsScanned;
+        private readonly List<RendererSwapGroup> roadSwapGroups = new List<RendererSwapGroup>(64);
+        private readonly Dictionary<Material, RoadRuntimeClone> roadClones = new Dictionary<Material, RoadRuntimeClone>(12);
+        private bool sceneRenderersScanned;
         private bool roadsUsingClones;
         private float appliedWetness = -1f;
+        private Texture2D wetAsphaltNormalTex;
+        private Texture2D wetPuddleGlossTex;
 
         // Dynamic Street Lamps & Stadium/City Night Illumination (zero disk asset mutation)
         private readonly List<StreetLampEntry> streetLamps = new List<StreetLampEntry>(700);
-        private readonly List<RoadMaterialLink> lampMaterialLinks = new List<RoadMaterialLink>(768);
+        private readonly List<RendererSwapGroup> lampSwapGroups = new List<RendererSwapGroup>(768);
         private readonly Dictionary<Material, LampRuntimeClone> lampClones = new Dictionary<Material, LampRuntimeClone>(16);
         private readonly int[] selectedLampIndices = new int[StreetLightPoolSize];
-        private readonly float[] selectedLampDistSq = new float[StreetLightPoolSize];
+        private readonly float[] selectedLampScoreSq = new float[StreetLightPoolSize];
         private int selectedLampCount;
-        private bool streetLampsScanned;
         private bool lampsUsingClones;
         private float appliedLampFactor = -1f;
         private float streetLightRepickTimer;
@@ -151,35 +204,23 @@ namespace TeslaRoadster.UI
         private Texture2D streetHaloTexture;
         private Material streetHaloMaterial;
 
-        // Rain system (real ParticleSystem via reflection when module exists + 3D mesh fallback)
+        // Direct UnityEngine.ParticleSystem rain rig (zero runtime reflection GC)
         private Transform rainRoot;
-        private Component rainParticleSystem;
+        private ParticleSystem rainParticleSystem;
         private Material rainMaterial;
         private Texture2D rainStreakTexture;
         private bool rainModuleAvailable;
-        private bool rainConfiguredForStorm;
         private bool rainCurrentlyPlaying;
-
-        // Reflection cache for UnityEngine.ParticleSystem (avoids compile break when minimal manifest omits particlesystem)
-        private Type psType;
-        private Type minMaxCurveType;
-        private Type minMaxGradientType;
-        private PropertyInfo psMainProp;
-        private PropertyInfo psEmissionProp;
-        private PropertyInfo psShapeProp;
-        private PropertyInfo psVelProp;
-        private MethodInfo psPlayMethod;
-        private MethodInfo psStopMethod;
-        private MethodInfo psSimulateMethod;
-        private object stopAndClearEnum;
-
-        // Procedural 3D rain streak mesh fallback (used only if ParticleSystemModule is stripped)
-        private MeshFilter fallbackRainFilter;
-        private MeshRenderer fallbackRainRenderer;
-        private Mesh fallbackRainMesh;
-        private Vector3[] fallbackDropPositions;
-        private float[] fallbackDropSpeeds;
-        private Vector3[] fallbackVerts;
+        private float configuredRainIntensity = -1f;
+        private Vector3 configuredRainWind;
+        private int configuredRainQuality = -1;
+        private AuroraRainImpacts rainImpacts;
+        private bool triedRainImpacts;
+        private RoadsterIslandDrive cachedDriveCar;
+        private BoxCollider cachedCarBox;
+        private float nextDriveCarLookupTime;
+        private readonly RaycastHit[] ceilingHitBuffer = new RaycastHit[4];
+        private float rainExposureSmooth = 1f;
 
         // Storm lightning state
         private float nextLightningTimer = 4.5f;
@@ -188,12 +229,17 @@ namespace TeslaRoadster.UI
         private float lightningIntensity;
         private float pendingThunderDelay;
         private Vector3 pendingThunderPosition;
+        private Vector3 lightningDirection;
+        private float lightningStrength;
 
         // Cached computed values before lightning flash
         private float baseSunIntensity = 1.24f;
         private Color baseSunColor = Color.white;
         private float baseSkyExposure = 1.18f;
         private Color baseAmbientSky = new Color(0.77f, 0.82f, 0.86f);
+        private Color baseRainTint = new Color(0.90f, 0.94f, 0.98f, 1f);
+        private float baseDaylight = 1f;
+        private float steadyUpdateTimer;
 
         private bool initialized;
         private float dynamicEnvironmentRefreshTimer;
@@ -337,19 +383,12 @@ namespace TeslaRoadster.UI
         {
             if (cleanedUp) return;
             cleanedUp = true;
-            AuroraGameSettings.Changed -= HandleSettingsChanged;
-            SceneManager.sceneUnloaded -= HandleSceneUnloaded;
-            SceneManager.activeSceneChanged -= HandleActiveSceneChanged;
-            Application.quitting -= HandleApplicationQuitting;
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.playModeStateChanged -= HandleEditorPlayModeChanged;
-#endif
+            UnsubscribeLifecycle();
             if (Current == this) Current = null;
 
             RestoreRoadMaterials();
             RestoreLampMaterials();
-            // Active scene has already switched away from AuroraIsland; never overwrite
-            // the new scene's RenderSettings — only dispose our runtime skybox clone.
+            Shader.SetGlobalVector(FoliageWindId, Vector4.zero);
             if (runtimeSkybox != null)
             {
                 if (!shuttingDown && !appQuitting) DisposeObject(runtimeSkybox);
@@ -362,13 +401,7 @@ namespace TeslaRoadster.UI
 
         private void OnDestroy()
         {
-            AuroraGameSettings.Changed -= HandleSettingsChanged;
-            SceneManager.sceneUnloaded -= HandleSceneUnloaded;
-            SceneManager.activeSceneChanged -= HandleActiveSceneChanged;
-            Application.quitting -= HandleApplicationQuitting;
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.playModeStateChanged -= HandleEditorPlayModeChanged;
-#endif
+            UnsubscribeLifecycle();
             if (Current == this) Current = null;
 
             if (cleanedUp) return;
@@ -377,6 +410,7 @@ namespace TeslaRoadster.UI
             RestoreRoadMaterials();
             RestoreLampMaterials();
             RestoreSceneLighting();
+            Shader.SetGlobalVector(FoliageWindId, Vector4.zero);
             CleanupStreetLightPool();
             CleanupRainResources();
         }
@@ -393,9 +427,9 @@ namespace TeslaRoadster.UI
 
             CaptureOriginalSceneLighting();
             BuildStreetLightPool();
-            EnsureStreetLampsScanned();
+            ScanSceneRenderersOnce();
             BuildRainRig();
-            ApplyEnvironment(AuroraGameSettings.Instance);
+            ApplyEnvironment(AuroraGameSettings.Instance, forceReflectionSync: true);
         }
 
         private void RefreshCameraAndSettings()
@@ -412,7 +446,9 @@ namespace TeslaRoadster.UI
         private void HandleSettingsChanged()
         {
             if (!initialized) return;
-            ApplyEnvironment(AuroraGameSettings.Instance);
+            ApplyStreetLightRenderBudget();
+            ApplyRainQualityBudget(AuroraGameSettings.Instance);
+            ApplyEnvironment(AuroraGameSettings.Instance, forceReflectionSync: true);
         }
 
         private void Update()
@@ -421,73 +457,160 @@ namespace TeslaRoadster.UI
             AuroraGameSettings settings = AuroraGameSettings.Instance;
             if (settings == null) return;
 
-            bool needsReapply = false;
-            if (settings.DynamicTimeCycle)
+            float dt = Time.deltaTime;
+            float transitionDt = AuroraSettingsOverlay.IsOpen
+                ? Time.unscaledDeltaTime
+                : (Time.timeScale > 0f ? Time.unscaledDeltaTime * Time.timeScale : 0f);
+            bool wasChanging = atmosphere.IsChanging;
+            settings.AdvanceDayClock(dt);
+            atmosphere.Step(transitionDt, dt);
+            if (dt > 0f)
             {
-                settings.TimeOfDayHours = Mathf.Repeat(settings.TimeOfDayHours + Time.deltaTime * 0.28f, 24f);
-                dynamicEnvironmentRefreshTimer += Time.deltaTime;
-                if (dynamicEnvironmentRefreshTimer >= 0.1f)
+                windPhase += dt * .13f;
+                float gust = Mathf.PerlinNoise(windPhase, 3.5f);
+                float speed = Mathf.Lerp(1.5f, 9f, StormIntensity) * Mathf.Lerp(.72f, 1.28f, gust);
+                rainWind = new Vector3(.85f, 0f, .52f) * speed;
+                float windAmp = (settings.ExtraGreeneryDensity > 0 || settings.EffectiveQualityPreset > 0)
+                    ? Mathf.Lerp(.35f, 1.55f, Mathf.Clamp01((speed - 1.5f) / 7.5f))
+                    : 0f;
+                Shader.SetGlobalVector(FoliageWindId, new Vector4(.85f, windAmp, .52f, Time.time * 1.45f));
+                cloudDrift -= new Vector2(rainWind.x, rainWind.z) * (.00062f * dt);
+                cloudDrift.x = Mathf.Repeat(cloudDrift.x, 10f);
+                cloudDrift.y = Mathf.Repeat(cloudDrift.y, 10f);
+                if (customSky && runtimeSkybox != null)
+                    runtimeSkybox.SetVector(CloudOffsetId, new Vector4(cloudDrift.x, cloudDrift.y,
+                        cloudDrift.x * .7f + .22f, cloudDrift.y * .7f + .39f));
+            }
+
+            bool rainStateFlipped = (RainIntensity > .015f) != IsRainActive;
+            if (settings.DynamicTimeCycle || wasChanging || rainStateFlipped)
+            {
+                dynamicEnvironmentRefreshTimer += transitionDt;
+                if (rainStateFlipped || dynamicEnvironmentRefreshTimer >= .125f || (wasChanging && !atmosphere.IsChanging))
                 {
-                    dynamicEnvironmentRefreshTimer = Mathf.Repeat(dynamicEnvironmentRefreshTimer, 0.1f);
-                    needsReapply = true;
+                    dynamicEnvironmentRefreshTimer = Mathf.Repeat(dynamicEnvironmentRefreshTimer, .125f);
+                    ApplyEnvironment(settings);
                 }
             }
-            else
+            else if (dt > 0f && (RainIntensity > .025f || atmosphere.Current.Fog > .001f))
             {
-                dynamicEnvironmentRefreshTimer = 0f;
+                // Steady weather: only refresh altitude-dependent fog density & wind slant (skip full sky/lamp/road rebuild)
+                steadyUpdateTimer += dt;
+                if (steadyUpdateTimer >= 0.25f)
+                {
+                    steadyUpdateTimer = 0f;
+                    UpdateSteadyFogAndRainWind();
+                }
             }
 
-            if (needsReapply)
+            if (pendingThunderDelay > 0f && dt > 0f)
             {
-                ApplyEnvironment(settings);
-            }
-
-            if (settings.Weather == AuroraGameSettings.WeatherMode.Storm && pendingThunderDelay > 0f && Time.timeScale > 0f)
-            {
-                pendingThunderDelay = Mathf.Max(0f, pendingThunderDelay - Time.deltaTime);
+                pendingThunderDelay = Mathf.Max(0f, pendingThunderDelay - dt);
                 if (pendingThunderDelay <= 0f)
                     AuroraAudioSystem.Current?.PlayThunder(pendingThunderPosition);
             }
 
-            // Storm lightning flash simulation
-            if (settings.Weather == AuroraGameSettings.WeatherMode.Storm)
+            if (dt > 0f && (StormIntensity > .52f || lightningIntensity > 0f || lightningFlashTimer > 0f))
+                UpdateStormLightning(dt, settings.WeatherFlashes);
+        }
+
+        private void UpdateSteadyFogAndRainWind()
+        {
+            AuroraWeatherState.Profile weather = atmosphere.Current;
+            Camera cam = Camera.main;
+            float altitude = cam != null ? Mathf.Max(0f, cam.transform.position.y - 14f) : 0f;
+            float lowMist = Mathf.Lerp(.48f, 1.02f, Mathf.Exp(-altitude * .012f));
+            RenderSettings.fogDensity = Mathf.Lerp(.00011f, .000085f, baseDaylight) + weather.Fog * lowMist;
+
+            if (IsRainActive)
             {
-                UpdateStormLightning(Time.deltaTime);
+                UpdateRainState(weather.Rain);
             }
-            else if (lightningIntensity > 0.001f)
-            {
-                lightningIntensity = 0f;
-                ApplyLightningOverlay(0f);
-            }
-            if (settings.Weather != AuroraGameSettings.WeatherMode.Storm)
-                pendingThunderDelay = 0f;
         }
 
         private void LateUpdate()
         {
             if (!Application.isPlaying || cleanedUp || shuttingDown || appQuitting) return;
 
-            UpdateStreetLightPool(Time.unscaledDeltaTime, forceRepick: false);
-
-            if (!IsRainActive || rainRoot == null) return;
-
             Camera cam = Camera.main;
+            UpdateStreetLightPool(cam, Time.unscaledDeltaTime, forceRepick: false);
             if (cam == null) return;
+
+            if (RainIntensity > .01f || IsRainActive)
+            {
+                UpdateRainOcclusionAndClip(cam, Time.unscaledDeltaTime);
+            }
+            else
+            {
+                RainExposure01 = 1f;
+                rainExposureSmooth = 1f;
+                Shader.SetGlobalFloat(RainClipActiveId, 0f);
+            }
+
+            if (RainIntensity > .025f && !triedRainImpacts)
+            {
+                triedRainImpacts = true;
+                rainImpacts = AuroraRainImpacts.Create(transform);
+            }
+            rainImpacts?.Step(cam, RainIntensity, Time.deltaTime, AuroraGameSettings.Instance.EffectiveQualityPreset);
+            if (!IsRainActive || rainRoot == null || !rainModuleAvailable || rainParticleSystem == null) return;
 
             Vector3 forwardFlat = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up);
             if (forwardFlat.sqrMagnitude < 0.01f) forwardFlat = Vector3.forward;
             forwardFlat.Normalize();
 
-            if (rainModuleAvailable && rainParticleSystem != null)
+            rainRoot.position = cam.transform.position + forwardFlat * 15f + Vector3.up * 19f;
+        }
+
+        private void UpdateRainOcclusionAndClip(Camera cam, float dt)
+        {
+            if (cachedDriveCar == null && Time.unscaledTime >= nextDriveCarLookupTime)
             {
-                rainRoot.position = cam.transform.position + forwardFlat * 16f + Vector3.up * 16f;
+                nextDriveCarLookupTime = Time.unscaledTime + 0.5f;
+                cachedDriveCar = FindAnyObjectByType<RoadsterIslandDrive>();
+                cachedCarBox = cachedDriveCar != null ? cachedDriveCar.GetComponent<BoxCollider>() : null;
             }
-            else if (fallbackRainMesh != null)
+
+            if (cachedDriveCar != null && cachedDriveCar.isActiveAndEnabled)
             {
-                rainRoot.position = cam.transform.position;
-                UpdateFallbackRainMesh(Time.deltaTime,
-                    AuroraGameSettings.Instance.Weather == AuroraGameSettings.WeatherMode.Storm);
+                Vector3 clipCenter = new Vector3(0f, 1.02f, -0.04f);
+                Vector3 clipExtents = new Vector3(1.06f, 0.96f, 2.26f);
+                if (cachedCarBox != null)
+                {
+                    clipCenter = cachedCarBox.center + new Vector3(0f, 0.34f, 0f);
+                    clipExtents = new Vector3(
+                        Mathf.Max(1.06f, cachedCarBox.size.x * 0.56f),
+                        Mathf.Max(0.98f, cachedCarBox.size.y * 0.88f),
+                        Mathf.Max(2.24f, cachedCarBox.size.z * 0.54f));
+                }
+
+                Shader.SetGlobalMatrix(RainClipMatrixId, cachedDriveCar.transform.worldToLocalMatrix);
+                Shader.SetGlobalVector(RainClipCenterId, clipCenter);
+                Shader.SetGlobalVector(RainClipExtentsId, clipExtents);
+                Shader.SetGlobalFloat(RainClipActiveId, 1f);
             }
+            else
+            {
+                Shader.SetGlobalFloat(RainClipActiveId, 0f);
+            }
+
+            bool covered = false;
+            Vector3 probeOrigin = cam.transform.position + Vector3.up * 0.25f;
+            int hitCount = Physics.RaycastNonAlloc(probeOrigin, Vector3.up, ceilingHitBuffer, 42f, ~0, QueryTriggerInteraction.Ignore);
+            Transform carRoot = cachedDriveCar != null ? cachedDriveCar.transform : null;
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider col = ceilingHitBuffer[i].collider;
+                if (col == null) continue;
+                if (carRoot != null && col.transform.IsChildOf(carRoot)) continue;
+                covered = true;
+                break;
+            }
+
+            float targetExposure = covered ? 0f : 1f;
+            float step = dt > 0f ? dt * 4.5f : 1f;
+            rainExposureSmooth = Mathf.MoveTowards(rainExposureSmooth, targetExposure, step);
+            RainExposure01 = rainExposureSmooth;
         }
 
         private void CaptureOriginalSceneLighting()
@@ -504,14 +627,20 @@ namespace TeslaRoadster.UI
                 origFogMode = RenderSettings.fogMode;
                 origFogColor = RenderSettings.fogColor;
                 origFogDensity = RenderSettings.fogDensity;
+                origReflectionIntensity = RenderSettings.reflectionIntensity;
 
-                if (origSkybox != null)
+                Shader skyShader = Resources.Load<Shader>("Shaders/AuroraCoastalSky");
+                customSky = skyShader != null && skyShader.isSupported;
+                if (customSky || origSkybox != null)
                 {
-                    runtimeSkybox = new Material(origSkybox)
+                    runtimeSkybox = customSky ? new Material(skyShader) : new Material(origSkybox);
+                    runtimeSkybox.name = "Aurora Runtime Sky";
+                    runtimeSkybox.hideFlags = HideFlags.DontSave;
+                    if (customSky)
                     {
-                        name = "Aurora Runtime Sky",
-                        hideFlags = HideFlags.DontSave
-                    };
+                        cloudNoise = BuildCloudNoise();
+                        runtimeSkybox.SetTexture(CloudNoiseId, cloudNoise);
+                    }
                     RenderSettings.skybox = runtimeSkybox;
                 }
             }
@@ -523,7 +652,6 @@ namespace TeslaRoadster.UI
         {
             if (sunLight != null) return;
 
-            // A replacement sun needs its own restoration snapshot.
             hasOrigSun = false;
             sunLight = RenderSettings.sun;
             if (sunLight == null)
@@ -558,8 +686,6 @@ namespace TeslaRoadster.UI
 
         private void RestoreSceneLighting()
         {
-            // Never touch RenderSettings during application shutdown / PlayMode exit or after
-            // leaving AuroraIsland (RenderSettings native manager may already be torn down).
             Scene active = SceneManager.GetActiveScene();
             bool canRestoreRenderSettings = capturedOrigRenderSettings
                 && !shuttingDown
@@ -580,6 +706,7 @@ namespace TeslaRoadster.UI
                 RenderSettings.fogMode = origFogMode;
                 RenderSettings.fogColor = origFogColor;
                 RenderSettings.fogDensity = origFogDensity;
+                RenderSettings.reflectionIntensity = origReflectionIntensity;
             }
 
             if (runtimeSkybox != null)
@@ -600,202 +727,161 @@ namespace TeslaRoadster.UI
 
         public void ApplyEnvironment(AuroraGameSettings settings)
         {
+            ApplyEnvironment(settings, forceReflectionSync: false);
+        }
+
+        private void ApplyEnvironment(AuroraGameSettings settings, bool forceReflectionSync)
+        {
             if (settings == null || cleanedUp || shuttingDown || appQuitting) return;
             FindSceneSun();
+            atmosphere.Select(settings.Weather);
 
-            AuroraGameSettings.WeatherMode weather = settings.Weather;
-            if (weather != AuroraGameSettings.WeatherMode.Storm)
-            {
-                pendingThunderDelay = 0f;
-                lightningFlashTimer = 0f;
-                lightningIntensity = 0f;
-            }
-            float hours = Mathf.Repeat(settings.TimeOfDayHours, 24f);
-
-            CurrentWeatherLabel = AuroraGameSettings.GetWeatherDisplayName(weather);
+            float hours = settings.TimeOfDayHours;
+            AuroraWeatherState.Profile weather = atmosphere.Current;
+            CurrentWeatherLabel = AuroraGameSettings.GetWeatherDisplayName(settings.Weather);
             CurrentTimeLabel = AuroraGameSettings.FormatTimeHours(hours);
-            WetGripMultiplier = weather == AuroraGameSettings.WeatherMode.Storm ? 0.78f
-                : (weather == AuroraGameSettings.WeatherMode.Rain ? 0.86f : 1.0f);
-            ShouldAutoHeadlights = hours < 6.6f || hours >= 18.2f
-                || weather == AuroraGameSettings.WeatherMode.Foggy
-                || weather == AuroraGameSettings.WeatherMode.Rain
-                || weather == AuroraGameSettings.WeatherMode.Storm;
+            WetGripMultiplier = atmosphere.Grip;
 
-            // 1. Compute solar elevation & azimuth across 24h cycle
-            //    At default 11.5h -> elevation ~53 deg, azimuth -39 deg (matching AuroraIslandAuthoring)
-            float sunPhase = (hours - 6.0f) / 12.0f; // 0 at 06:00 sunrise, 0.5 at 12:00 noon, 1.0 at 18:00 sunset
-            float dayArc = Mathf.Sin(Mathf.Clamp01(sunPhase) * Mathf.PI);
-            bool isNight = hours < 5.5f || hours > 18.75f;
-            float daylight = ComputeDaylightFactor(hours); // 0 = deep night, 1 = bright noon
-            float twilight = ComputeTwilightFactor(hours); // peaks around dawn (6.3h) & sunset (17.8h)
+            float daylight = ComputeDaylightFactor(hours);
+            baseDaylight = daylight;
+            float twilight = ComputeTwilightFactor(hours);
+            Vector3 sunDirection = AuroraWeatherState.SunDirection(hours);
+            Vector3 nightDirection = new Vector3(-.34f, .62f, .45f).normalized;
+            Vector3 litDirection = Vector3.Slerp(nightDirection, sunDirection, daylight);
+            ShouldAutoHeadlights = daylight < .48f || weather.Lamps > .45f;
 
-            float elevation = isNight
-                ? Mathf.Lerp(26f, 44f, 0.5f + 0.5f * Mathf.Cos((hours - 23f) * 0.4f)) // moonlight angle
-                : Mathf.Lerp(5f, 56f, dayArc);
-            float azimuth = isNight
-                ? 142f
-                : Mathf.Lerp(-108f, 34f, Mathf.Clamp01(sunPhase));
-
-            // 2. Weather visual modifiers
-            float weatherSunMul;
-            float weatherSkyExpMul;
-            float weatherAtmosAdd;
-            float weatherFogDensity;
-            Color weatherTint;
-            float wetness;
-
-            switch (weather)
-            {
-                case AuroraGameSettings.WeatherMode.Cloudy:
-                    weatherSunMul = 0.58f;
-                    weatherSkyExpMul = 0.82f;
-                    weatherAtmosAdd = 0.25f;
-                    weatherFogDensity = 0.00028f;
-                    weatherTint = new Color(0.80f, 0.85f, 0.90f);
-                    wetness = 0f;
-                    break;
-                case AuroraGameSettings.WeatherMode.Foggy:
-                    weatherSunMul = 0.42f;
-                    weatherSkyExpMul = 0.78f;
-                    weatherAtmosAdd = 0.45f;
-                    weatherFogDensity = 0.0036f;
-                    weatherTint = new Color(0.76f, 0.82f, 0.87f);
-                    wetness = 0.15f;
-                    break;
-                case AuroraGameSettings.WeatherMode.Rain:
-                    weatherSunMul = 0.44f;
-                    weatherSkyExpMul = 0.66f;
-                    weatherAtmosAdd = 0.35f;
-                    weatherFogDensity = 0.00145f;
-                    weatherTint = new Color(0.62f, 0.70f, 0.79f);
-                    wetness = 0.72f;
-                    break;
-                case AuroraGameSettings.WeatherMode.Storm:
-                    weatherSunMul = 0.28f;
-                    weatherSkyExpMul = 0.50f;
-                    weatherAtmosAdd = 0.55f;
-                    weatherFogDensity = 0.00245f;
-                    weatherTint = new Color(0.46f, 0.53f, 0.64f);
-                    wetness = 1.0f;
-                    break;
-                default: // Clear
-                    weatherSunMul = 1.0f;
-                    weatherSkyExpMul = 1.0f;
-                    weatherAtmosAdd = 0f;
-                    weatherFogDensity = Mathf.Lerp(0.00009f, 0.000019f, daylight);
-                    weatherTint = Color.white;
-                    wetness = 0f;
-                    break;
-            }
-
-            // 3. Sun / Moon directional light
-            Color noonSunColor = new Color(1.00f, 0.941f, 0.843f);      // #FFF0D7
-            Color goldenSunColor = new Color(1.00f, 0.62f, 0.34f);      // warm dawn/sunset amber
-            Color moonLightColor = new Color(0.56f, 0.70f, 0.94f);      // cool coastal moonlight
-
-            Color timeSunColor = Color.Lerp(moonLightColor, noonSunColor, daylight);
-            timeSunColor = Color.Lerp(timeSunColor, goldenSunColor, twilight * 0.82f);
-            baseSunColor = Color.Lerp(timeSunColor, timeSunColor * weatherTint, weather == AuroraGameSettings.WeatherMode.Clear ? 0f : 0.65f);
-
-            float timeSunIntensity = Mathf.Lerp(0.24f, 1.24f, daylight);
-            baseSunIntensity = Mathf.Max(0.14f, timeSunIntensity * weatherSunMul);
+            Color noonSun = new Color(1f, .95f, .86f);
+            Color goldenSun = new Color(1f, .64f, .39f);
+            Color moon = new Color(.54f, .67f, .90f);
+            baseSunColor = Color.Lerp(Color.Lerp(moon, noonSun, daylight), goldenSun, twilight * .82f) * weather.Tint;
+            baseSunIntensity = Mathf.Lerp(.14f, 1.24f * weather.Sun, daylight);
 
             if (sunLight != null)
             {
-                sunLight.transform.rotation = Quaternion.Euler(elevation, azimuth, 0f);
+                sunLight.transform.rotation = Quaternion.LookRotation(-litDirection, Vector3.up);
                 sunLight.color = baseSunColor;
                 sunLight.intensity = baseSunIntensity;
-                sunLight.shadowStrength = Mathf.Lerp(0.42f, 0.68f, daylight) * Mathf.Lerp(0.45f, 1.0f, weatherSunMul);
+                sunLight.shadowStrength = Mathf.Lerp(.25f, .78f, daylight) * Mathf.Lerp(.30f, 1f, weather.Sun);
+                // Scale directional shadow bias cleanly across shadow-distance tiers (100m..260m) to avoid cascade acne.
+                float distT = Mathf.InverseLerp(100f, 260f, settings.ShadowDistance);
+                sunLight.shadowBias = Mathf.Lerp(0.036f, 0.052f, distT);
+                sunLight.shadowNormalBias = Mathf.Lerp(0.36f, 0.48f, distT);
+                sunLight.shadowNearPlane = 0.2f;
             }
 
-            // 4. Procedural runtime skybox copy
-            Color daySkyTint = new Color(0.675f, 0.753f, 0.800f);       // #ACC0CC
-            Color twilightSkyTint = new Color(0.92f, 0.55f, 0.42f);
-            Color nightSkyTint = new Color(0.11f, 0.17f, 0.30f);
-
-            Color skyTint = Color.Lerp(nightSkyTint, daySkyTint, daylight);
-            skyTint = Color.Lerp(skyTint, twilightSkyTint, twilight * 0.70f);
-            skyTint *= weatherTint;
-
-            Color dayGround = new Color(0.369f, 0.349f, 0.341f);
-            Color nightGround = new Color(0.05f, 0.07f, 0.11f);
-            Color groundCol = Color.Lerp(nightGround, dayGround, daylight) * weatherTint;
-
-            baseSkyExposure = Mathf.Lerp(0.26f, 1.18f, daylight) * weatherSkyExpMul;
-            float atmosphere = Mathf.Clamp(Mathf.Lerp(0.48f, 0.83f, daylight) + twilight * 0.92f + weatherAtmosAdd, 0.35f, 2.4f);
-
-            if (runtimeSkybox != null)
-            {
-                if (runtimeSkybox.HasProperty(ExposureId)) runtimeSkybox.SetFloat(ExposureId, baseSkyExposure);
-                if (runtimeSkybox.HasProperty(SkyTintId)) runtimeSkybox.SetColor(SkyTintId, skyTint);
-                if (runtimeSkybox.HasProperty(GroundColorId)) runtimeSkybox.SetColor(GroundColorId, groundCol);
-                if (runtimeSkybox.HasProperty(AtmosphereId)) runtimeSkybox.SetFloat(AtmosphereId, atmosphere);
-            }
-
-            // 5. Trilight Ambient & Atmospheric Fog
-            RenderSettings.ambientMode = AmbientMode.Trilight;
-            Color dayAmbSky = new Color(0.769f, 0.824f, 0.863f);        // #C4D2DC
-            Color nightAmbSky = new Color(0.13f, 0.19f, 0.31f);
-            Color twilightAmbSky = new Color(0.84f, 0.56f, 0.46f);
-            baseAmbientSky = Color.Lerp(Color.Lerp(nightAmbSky, dayAmbSky, daylight), twilightAmbSky, twilight * 0.55f) * weatherTint;
-
-            Color dayAmbEq = new Color(0.529f, 0.565f, 0.541f);         // #87908A
-            Color nightAmbEq = new Color(0.09f, 0.12f, 0.19f);
-            Color ambEq = Color.Lerp(nightAmbEq, dayAmbEq, daylight) * weatherTint;
-
-            Color dayAmbGnd = new Color(0.396f, 0.365f, 0.302f);        // #655D4D
-            Color nightAmbGnd = new Color(0.05f, 0.06f, 0.09f);
-            Color ambGnd = Color.Lerp(nightAmbGnd, dayAmbGnd, daylight) * weatherTint;
-
-            RenderSettings.ambientSkyColor = baseAmbientSky;
-            RenderSettings.ambientEquatorColor = ambEq;
-            RenderSettings.ambientGroundColor = ambGnd;
-
-            Color dayFog = new Color(0.686f, 0.765f, 0.812f);           // #AFC3CF
-            Color twilightFog = new Color(0.78f, 0.56f, 0.49f);
-            Color nightFog = new Color(0.07f, 0.10f, 0.17f);
-            Color fogCol = Color.Lerp(Color.Lerp(nightFog, dayFog, daylight), twilightFog, twilight * 0.62f);
-            if (weather == AuroraGameSettings.WeatherMode.Foggy)
-            {
-                fogCol = Color.Lerp(fogCol, Color.Lerp(new Color(0.22f, 0.27f, 0.34f), new Color(0.82f, 0.86f, 0.90f), daylight), 0.55f);
-            }
-            else if (weather == AuroraGameSettings.WeatherMode.Rain || weather == AuroraGameSettings.WeatherMode.Storm)
-            {
-                fogCol = Color.Lerp(fogCol, Color.Lerp(new Color(0.09f, 0.13f, 0.20f), new Color(0.54f, 0.60f, 0.68f), daylight), 0.50f);
-            }
-
+            Color dayFog = new Color(.68f, .77f, .84f);
+            Color stormFog = new Color(.48f, .53f, .61f);
+            Color nightFog = new Color(.043f, .067f, .104f);
+            Color fogCol = Color.Lerp(nightFog, Color.Lerp(dayFog, stormFog, weather.Rain), daylight);
+            fogCol = Color.Lerp(fogCol, new Color(.81f, .60f, .50f), twilight * (.48f - weather.Rain * .34f));
+            float haze = Mathf.InverseLerp(0f, .0034f, weather.Fog);
+            Camera camera = Camera.main;
+            float altitude = camera != null ? Mathf.Max(0f, camera.transform.position.y - 14f) : 0f;
+            float lowMist = Mathf.Lerp(.48f, 1.02f, Mathf.Exp(-altitude * .012f));
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = fogCol;
-            RenderSettings.fogDensity = weatherFogDensity;
+            RenderSettings.fogDensity = Mathf.Lerp(.00011f, .000085f, daylight) + weather.Fog * lowMist;
 
-            // 6. Active Terrain detail sync
-            settings.ApplyTerrainDetail();
+            Color zenith = ApplySky(sunDirection, daylight, twilight, haze, fogCol, weather);
 
-            // 7. Wet road material reflection & darkening (runtime clones only)
-            ApplyRoadWetness(wetness);
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            Color dayAmbient = new Color(.77f, .82f, .87f);
+            Color nightAmbient = new Color(.125f, .175f, .275f);
+            Color sunsetAmbient = new Color(.79f, .56f, .46f);
+            baseAmbientSky = Color.Lerp(Color.Lerp(nightAmbient, dayAmbient, daylight), sunsetAmbient, twilight * .52f) * weather.Tint;
+            RenderSettings.ambientSkyColor = baseAmbientSky;
+            RenderSettings.ambientEquatorColor = Color.Lerp(new Color(.088f, .118f, .185f),
+                new Color(.53f, .57f, .55f), daylight) * weather.Tint;
+            RenderSettings.ambientGroundColor = Color.Lerp(new Color(.058f, .070f, .095f),
+                new Color(.40f, .37f, .31f), daylight) * weather.Tint;
 
-            // 8. Dynamic Street Lamps, City & West Stadium Night Illumination
-            StreetLampFactor = ComputeStreetLampFactor(hours, weather);
-            if (!streetLampsScanned || (streetLamps.Count == 0 && lampMaterialLinks.Count == 0))
-            {
-                EnsureStreetLampsScanned();
-            }
+            // Keep reflections physically consistent with time-of-day & weather (never bright blue midday at midnight!)
+            int reflQ = settings.ReflectionQuality;
+            float targetReflIntensity = reflQ <= 0
+                ? Mathf.Lerp(0.14f, 0.72f, daylight)
+                : Mathf.Lerp(0.28f, 1.00f, daylight) * Mathf.Lerp(1.0f, 0.80f, weather.Rain);
+            RenderSettings.reflectionIntensity = targetReflIntensity;
+
+            StreetLampFactor = ComputeStreetLampFactor(hours, weather.Lamps);
+
+            // Push global environment vectors to Water.shader, AuroraRainStreak.shader, and AuroraRainImpact.shader
+            Color sunLinearScaled = baseSunColor * baseSunIntensity;
+            Shader.SetGlobalVector(GlobalSunDirId, new Vector4(litDirection.x, litDirection.y, litDirection.z, daylight));
+            Shader.SetGlobalVector(GlobalSunColorId, new Vector4(sunLinearScaled.r, sunLinearScaled.g, sunLinearScaled.b, Mathf.Max(weather.Rain, weather.Storm)));
+            Shader.SetGlobalVector(GlobalSkyTopId, new Vector4(zenith.r, zenith.g, zenith.b, 1f));
+            Shader.SetGlobalVector(GlobalSkyHorizonId, new Vector4(fogCol.r, fogCol.g, fogCol.b, 1f));
+
+            float rainNightFloor = 0.24f + StreetLampFactor * 0.14f;
+            float rainDayLuma = Mathf.Lerp(rainNightFloor, 0.95f, daylight);
+            baseRainTint = new Color(
+                Mathf.Lerp(0.76f, 0.94f, daylight) * rainDayLuma,
+                Mathf.Lerp(0.84f, 0.97f, daylight) * rainDayLuma,
+                Mathf.Lerp(0.98f, 1.00f, daylight) * rainDayLuma,
+                1f);
+            Shader.SetGlobalVector(GlobalRainLightId, baseRainTint);
+
+            RefreshSkyReflectionsIfNeeded(daylight, weather.Rain, reflQ, forceReflectionSync);
+
+            ApplyRoadWetness(atmosphere.RoadWetness);
             ApplyLampEmission(StreetLampFactor);
-            UpdateStreetLightPool(0f, forceRepick: true);
-
-            // 9. 3D Falling Rain ParticleSystem / fallback
-            bool raining = weather == AuroraGameSettings.WeatherMode.Rain || weather == AuroraGameSettings.WeatherMode.Storm;
-            UpdateRainState(raining, weather == AuroraGameSettings.WeatherMode.Storm);
-
-            // Re-apply active lightning flash on top if currently flashing
-            if (weather == AuroraGameSettings.WeatherMode.Storm && lightningIntensity > 0.001f)
-            {
-                ApplyLightningOverlay(lightningIntensity);
-            }
+            UpdateRainState(weather.Rain);
+            ApplyLightningOverlay(settings.WeatherFlashes ? lightningIntensity : 0f);
         }
 
-        private static float ComputeStreetLampFactor(float hours, AuroraGameSettings.WeatherMode weather)
+        private void RefreshSkyReflectionsIfNeeded(float daylight, float rain, int reflectionQuality, bool force)
+        {
+            if (reflectionQuality <= 0 || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
+            float now = Time.unscaledTime;
+            bool significantChange = Mathf.Abs(daylight - lastReflectedDaylight) >= 0.14f
+                || Mathf.Abs(rain - lastReflectedRain) >= 0.25f
+                || reflectionQuality != lastReflectionQuality;
+            if (!force && (!significantChange || now < nextReflectionRefreshTime)) return;
+
+            lastReflectedDaylight = daylight;
+            lastReflectedRain = rain;
+            lastReflectionQuality = reflectionQuality;
+            nextReflectionRefreshTime = now + ReflectionRefreshCooldown;
+            DynamicGI.UpdateEnvironment();
+        }
+
+        private Color ApplySky(Vector3 sunDirection, float daylight, float twilight, float haze, Color horizon,
+            AuroraWeatherState.Profile weather)
+        {
+            Color zenith = Color.Lerp(new Color(.023f, .042f, .089f), new Color(.25f, .49f, .74f), daylight);
+            zenith = Color.Lerp(zenith, new Color(.33f, .39f, .56f), twilight * .30f);
+            zenith = Color.Lerp(zenith, horizon * .88f, haze * .57f);
+            if (runtimeSkybox == null) return zenith;
+
+            Color ground = Color.Lerp(new Color(.030f, .045f, .071f), new Color(.30f, .32f, .34f), daylight) * weather.Tint;
+            if (customSky)
+            {
+                Color cloudLight = Color.Lerp(new Color(.10f, .151f, .24f),
+                    Color.Lerp(new Color(.91f, .93f, .94f), new Color(.57f, .63f, .69f), weather.Rain), daylight);
+                cloudLight = Color.Lerp(cloudLight, new Color(.92f, .64f, .52f), twilight * (.53f - .38f * weather.Rain));
+                Color cloudShade = Color.Lerp(new Color(.038f, .055f, .092f),
+                    Color.Lerp(new Color(.66f, .71f, .77f), new Color(.26f, .31f, .39f), weather.Rain), daylight);
+                runtimeSkybox.SetColor(SkyTopId, zenith);
+                runtimeSkybox.SetColor(SkyHorizonId, horizon);
+                runtimeSkybox.SetColor(GroundColorId, ground);
+                runtimeSkybox.SetColor(CloudLightId, cloudLight);
+                runtimeSkybox.SetColor(CloudShadeId, cloudShade);
+                runtimeSkybox.SetColor(SunTintId, Color.Lerp(new Color(1f, .96f, .86f), new Color(1f, .52f, .26f), twilight));
+                runtimeSkybox.SetVector(SunDirectionId, sunDirection);
+                runtimeSkybox.SetVector(WeatherId, new Vector4(weather.CloudCover, daylight, haze, 0f));
+            }
+            else
+            {
+                baseSkyExposure = Mathf.Lerp(.24f, 1.18f, daylight) * Mathf.Lerp(.54f, 1f, weather.Sun);
+                if (runtimeSkybox.HasProperty(ExposureId)) runtimeSkybox.SetFloat(ExposureId, baseSkyExposure);
+                if (runtimeSkybox.HasProperty(SkyTintId)) runtimeSkybox.SetColor(SkyTintId, zenith);
+                if (runtimeSkybox.HasProperty(GroundColorId)) runtimeSkybox.SetColor(GroundColorId, ground);
+                if (runtimeSkybox.HasProperty(AtmosphereId)) runtimeSkybox.SetFloat(AtmosphereId, .68f + .65f * twilight + .5f * haze);
+            }
+            return zenith;
+        }
+
+        private static float ComputeStreetLampFactor(float hours, float weatherMin)
         {
             float timeFactor;
             if (hours >= 7.25f && hours <= 17.25f)
@@ -815,10 +901,6 @@ namespace TeslaRoadster.UI
                 timeFactor = 1.0f;
             }
 
-            float weatherMin = weather == AuroraGameSettings.WeatherMode.Storm ? 0.90f
-                : (weather == AuroraGameSettings.WeatherMode.Rain ? 0.75f
-                : (weather == AuroraGameSettings.WeatherMode.Foggy ? 0.65f : 0f));
-
             return Mathf.Clamp01(Mathf.Max(timeFactor, weatherMin));
         }
 
@@ -837,17 +919,16 @@ namespace TeslaRoadster.UI
             return Mathf.Clamp01(Mathf.Max(dawn, dusk));
         }
 
-        private void UpdateStormLightning(float dt)
+        private void UpdateStormLightning(float dt, bool showFlash)
         {
             if (lightningFlashTimer > 0f)
             {
                 lightningFlashTimer -= dt;
                 float u = 1f - Mathf.Clamp01(lightningFlashTimer / Mathf.Max(0.05f, lightningFlashDuration));
-                // Crisp double-pulse storm flash envelope
                 float pulse1 = Mathf.Exp(-Mathf.Pow((u - 0.18f) / 0.12f, 2f));
                 float pulse2 = Mathf.Exp(-Mathf.Pow((u - 0.62f) / 0.16f, 2f)) * 0.72f;
-                lightningIntensity = Mathf.Clamp01(Mathf.Max(pulse1, pulse2));
-                ApplyLightningOverlay(lightningIntensity);
+                lightningIntensity = Mathf.Clamp01(Mathf.Max(pulse1, pulse2)) * lightningStrength;
+                if (showFlash) ApplyLightningOverlay(lightningIntensity);
                 return;
             }
 
@@ -857,17 +938,23 @@ namespace TeslaRoadster.UI
                 ApplyLightningOverlay(0f);
             }
 
+            if (StormIntensity <= .52f) return;
             nextLightningTimer -= dt;
             if (nextLightningTimer <= 0f)
             {
-                lightningFlashDuration = UnityEngine.Random.Range(0.28f, 0.44f);
+                lightningFlashDuration = UnityEngine.Random.Range(.24f, .52f);
                 lightningFlashTimer = lightningFlashDuration;
-                nextLightningTimer = UnityEngine.Random.Range(4.2f, 8.8f);
+                nextLightningTimer = UnityEngine.Random.Range(10f, 23f);
                 Camera camera = Camera.main;
-                pendingThunderPosition = camera != null
-                    ? camera.transform.position + camera.transform.forward * 18f + camera.transform.right * 11f
-                    : transform.position;
-                pendingThunderDelay = UnityEngine.Random.Range(.55f, 1.85f);
+                Vector3 origin = camera != null ? camera.transform.position : transform.position;
+                float azimuth = UnityEngine.Random.Range(0f, 360f);
+                Vector3 heading = Quaternion.Euler(0f, azimuth, 0f) * Vector3.forward;
+                float horizontalDistance = UnityEngine.Random.Range(320f, 1270f);
+                Vector3 cloud = heading * horizontalDistance + Vector3.up * UnityEngine.Random.Range(140f, 330f);
+                lightningDirection = cloud.normalized;
+                lightningStrength = Mathf.Lerp(.28f, .92f, 1f - Mathf.InverseLerp(320f, 1350f, cloud.magnitude));
+                pendingThunderPosition = origin + lightningDirection * Mathf.Lerp(12f, 30f, horizontalDistance / 1270f);
+                pendingThunderDelay = AuroraWeatherState.ThunderDelay(cloud.magnitude);
             }
         }
 
@@ -877,63 +964,230 @@ namespace TeslaRoadster.UI
             Color flashCol = new Color(0.84f, 0.90f, 1.00f);
             if (sunLight != null)
             {
-                sunLight.intensity = baseSunIntensity + flash * 2.4f;
-                sunLight.color = Color.Lerp(baseSunColor, flashCol, flash * 0.85f);
+                sunLight.intensity = baseSunIntensity + flash * 1.45f;
+                sunLight.color = Color.Lerp(baseSunColor, flashCol, flash * .65f);
             }
-            if (runtimeSkybox != null && runtimeSkybox.HasProperty(ExposureId))
+            if (runtimeSkybox != null && customSky)
             {
-                runtimeSkybox.SetFloat(ExposureId, baseSkyExposure + flash * 1.15f);
+                runtimeSkybox.SetFloat(FlashId, flash);
+                runtimeSkybox.SetVector(FlashDirectionId, lightningDirection);
             }
-            RenderSettings.ambientSkyColor = Color.Lerp(baseAmbientSky, flashCol, flash * 0.65f);
+            else if (runtimeSkybox != null && runtimeSkybox.HasProperty(ExposureId))
+            {
+                runtimeSkybox.SetFloat(ExposureId, baseSkyExposure + flash * .82f);
+            }
+            RenderSettings.ambientSkyColor = Color.Lerp(baseAmbientSky, flashCol, flash * .38f);
+            Color rainFlash = Color.Lerp(baseRainTint, new Color(0.95f, 0.98f, 1.0f, 1f), flash * 0.65f);
+            rainFlash.a = 1f;
+            Shader.SetGlobalVector(GlobalRainLightId, rainFlash);
         }
 
-        // ---- Wet Road Runtime Material Cloning (Zero Disk Asset Mutation) ----
+        // ---- Unified Startup Scene Scan (Roads, Lamps, Flat Shadow Culling, Instancing) ----
 
-        private void EnsureRoadMaterialsScanned()
+        private void ScanSceneRenderersOnce()
         {
-            if (roadMaterialsScanned) return;
-            roadMaterialsScanned = true;
+            if (sceneRenderersScanned) return;
+            sceneRenderersScanned = true;
 
+            bool supportsInstancing = SystemInfo.supportsInstancing;
+
+            var seenLampRoots = new HashSet<Transform>();
+            var roadSlotScratch = new List<int>(4);
+            var lampSlotScratch = new List<int>(4);
             MeshRenderer[] renderers = FindObjectsByType<MeshRenderer>();
+
             for (int i = 0; i < renderers.Length; i++)
             {
                 MeshRenderer r = renderers[i];
                 if (r == null || r.gameObject.layer == AuroraGarageStage.PreviewLayer) continue;
 
                 Material[] mats = r.sharedMaterials;
-                if (mats == null) continue;
-                for (int slot = 0; slot < mats.Length; slot++)
+                if (mats != null && mats.Length > 0)
                 {
-                    Material mat = mats[slot];
-                    if (mat == null || !IsWettableRoadMaterial(mat.name)) continue;
+                    roadSlotScratch.Clear();
+                    lampSlotScratch.Clear();
+                    bool allFlatGround = true;
 
-                    if (!roadClones.TryGetValue(mat, out RoadRuntimeClone cloneInfo))
+                    for (int slot = 0; slot < mats.Length; slot++)
                     {
-                        Material clone = new Material(mat)
+                        Material mat = mats[slot];
+                        if (mat == null) continue;
+
+#if !UNITY_EDITOR
+                        if (supportsInstancing && !mat.enableInstancing && mat.shader != null &&
+                            string.Equals(mat.shader.name, "Standard", StringComparison.Ordinal))
                         {
-                            name = mat.name + " (Runtime Wet)",
-                            hideFlags = HideFlags.DontSave
-                        };
-                        cloneInfo = new RoadRuntimeClone
+                            mat.enableInstancing = true;
+                        }
+#endif
+                        string matName = mat.name;
+                        if (!IsFlatGroundShadowExemptMaterial(matName))
                         {
-                            clone = clone,
-                            hasColor = clone.HasProperty(ColorId),
-                            hasGlossiness = clone.HasProperty(GlossinessId),
-                            originalColor = clone.HasProperty(ColorId) ? clone.GetColor(ColorId) : Color.white,
-                            originalGlossiness = clone.HasProperty(GlossinessId) ? clone.GetFloat(GlossinessId) : 0.15f
-                        };
-                        roadClones.Add(mat, cloneInfo);
+                            allFlatGround = false;
+                        }
+
+                        if (IsWettableRoadMaterial(matName))
+                        {
+                            roadSlotScratch.Add(slot);
+                        }
+                        if (IsLampBulbMaterial(matName))
+                        {
+                            lampSlotScratch.Add(slot);
+                        }
                     }
 
-                    roadLinks.Add(new RoadMaterialLink
+                    // Disable shadow casting on flat 2D road paint, asphalt, sidewalks, lawns, and ocean plane
+                    if (allFlatGround && r.shadowCastingMode != ShadowCastingMode.Off)
                     {
-                        renderer = r,
-                        slotIndex = slot,
-                        originalMaterial = mat,
-                        runtimeMaterial = cloneInfo.clone
+                        r.shadowCastingMode = ShadowCastingMode.Off;
+                    }
+
+                    if (roadSlotScratch.Count > 0)
+                    {
+                        int n = roadSlotScratch.Count;
+                        var group = new RendererSwapGroup
+                        {
+                            renderer = r,
+                            slots = new int[n],
+                            originalMaterials = new Material[n],
+                            runtimeMaterials = new Material[n]
+                        };
+                        for (int k = 0; k < n; k++)
+                        {
+                            int slot = roadSlotScratch[k];
+                            Material mat = mats[slot];
+                            RoadRuntimeClone cloneInfo = GetOrCreateRoadClone(mat, supportsInstancing);
+                            group.slots[k] = slot;
+                            group.originalMaterials[k] = mat;
+                            group.runtimeMaterials[k] = cloneInfo.clone;
+                        }
+                        roadSwapGroups.Add(group);
+                    }
+
+                    if (lampSlotScratch.Count > 0 && r.GetComponentInParent<RoadsterColorCustomizer>() == null)
+                    {
+                        int n = lampSlotScratch.Count;
+                        var group = new RendererSwapGroup
+                        {
+                            renderer = r,
+                            slots = new int[n],
+                            originalMaterials = new Material[n],
+                            runtimeMaterials = new Material[n]
+                        };
+                        for (int k = 0; k < n; k++)
+                        {
+                            int slot = lampSlotScratch[k];
+                            Material mat = mats[slot];
+                            LampRuntimeClone cloneInfo = GetOrCreateLampClone(mat, supportsInstancing);
+                            group.slots[k] = slot;
+                            group.originalMaterials[k] = mat;
+                            group.runtimeMaterials[k] = cloneInfo.clone;
+                        }
+                        lampSwapGroups.Add(group);
+                    }
+                }
+
+                // Register every Street_Lamp head world position for real-time pooled SpotLights
+                if (TryFindStreetLampRoot(r.transform, out Transform lampRoot) && seenLampRoots.Add(lampRoot))
+                {
+                    Vector3 poleBase = lampRoot.position;
+                    Bounds wb = r.bounds;
+                    float lampHeight = wb.max.y - poleBase.y;
+                    float scale = lampHeight > 1.5f ? Mathf.Clamp(lampHeight / 6.265f, 0.5f, 2.5f) : 1.0f;
+
+                    Vector3 armDir = new Vector3(wb.center.x - poleBase.x, 0f, wb.center.z - poleBase.z);
+                    if (armDir.sqrMagnitude > 0.02f)
+                    {
+                        armDir.Normalize();
+                    }
+                    else
+                    {
+                        Vector3 fwd = Vector3.ProjectOnPlane(lampRoot.forward, Vector3.up);
+                        armDir = fwd.sqrMagnitude > 0.01f ? fwd.normalized : Vector3.zero;
+                    }
+
+                    Vector3 headPos = poleBase + armDir * (1.30f * scale) + Vector3.up * (6.09f * scale);
+                    streetLamps.Add(new StreetLampEntry
+                    {
+                        lightPos = headPos - Vector3.up * (0.14f * scale),
+                        haloPos = headPos - Vector3.up * (0.045f * scale),
+                        scale = scale
                     });
                 }
             }
+        }
+
+        private RoadRuntimeClone GetOrCreateRoadClone(Material mat, bool supportsInstancing)
+        {
+            if (roadClones.TryGetValue(mat, out RoadRuntimeClone existing)) return existing;
+
+            Material clone = new Material(mat)
+            {
+                name = mat.name + " (Runtime Wet)",
+                hideFlags = HideFlags.DontSave
+            };
+            if (supportsInstancing) clone.enableInstancing = true;
+
+            bool isPaved = !mat.name.StartsWith("Dirt", StringComparison.OrdinalIgnoreCase)
+                        && !mat.name.StartsWith("Shoulders", StringComparison.OrdinalIgnoreCase);
+
+            var info = new RoadRuntimeClone
+            {
+                clone = clone,
+                hasColor = clone.HasProperty(ColorId),
+                hasGlossiness = clone.HasProperty(GlossinessId),
+                originalColor = clone.HasProperty(ColorId) ? clone.GetColor(ColorId) : Color.white,
+                originalGlossiness = clone.HasProperty(GlossinessId) ? clone.GetFloat(GlossinessId) : 0.15f,
+                isPavedSurface = isPaved,
+                hadOriginalBump = clone.HasProperty(BumpMapId) && clone.GetTexture(BumpMapId) != null,
+                hadOriginalMetGloss = clone.HasProperty(MetallicGlossMapId) && clone.GetTexture(MetallicGlossMapId) != null
+            };
+            roadClones.Add(mat, info);
+            return info;
+        }
+
+        private LampRuntimeClone GetOrCreateLampClone(Material mat, bool supportsInstancing)
+        {
+            if (lampClones.TryGetValue(mat, out LampRuntimeClone existing)) return existing;
+
+            Material clone = new Material(mat)
+            {
+                name = mat.name + " (Runtime Lamp)",
+                hideFlags = HideFlags.DontSave
+            };
+            if (supportsInstancing) clone.enableInstancing = true;
+
+            var info = new LampRuntimeClone
+            {
+                clone = clone,
+                hasColor = clone.HasProperty(ColorId),
+                hasEmission = clone.HasProperty(EmissionColorId),
+                originalColor = clone.HasProperty(ColorId) ? clone.GetColor(ColorId) : Color.white
+            };
+            lampClones.Add(mat, info);
+            return info;
+        }
+
+        private static bool IsFlatGroundShadowExemptMaterial(string matName)
+        {
+            if (string.IsNullOrEmpty(matName)) return false;
+            return matName.StartsWith("WhitePaint", StringComparison.OrdinalIgnoreCase)
+                || matName.StartsWith("YellowPaint", StringComparison.OrdinalIgnoreCase)
+                || matName.StartsWith("DarkPaint", StringComparison.OrdinalIgnoreCase)
+                || matName.StartsWith("RaceRed", StringComparison.OrdinalIgnoreCase)
+                || matName.StartsWith("Asphalt", StringComparison.OrdinalIgnoreCase)
+                || matName.StartsWith("Sidewalk", StringComparison.OrdinalIgnoreCase)
+                || matName.StartsWith("TownPaving", StringComparison.OrdinalIgnoreCase)
+                || matName.StartsWith("Shoulders", StringComparison.OrdinalIgnoreCase)
+                || matName.StartsWith("Dirt", StringComparison.OrdinalIgnoreCase)
+                || matName.StartsWith("MedianLawn", StringComparison.OrdinalIgnoreCase)
+                || matName.StartsWith("ParkGrass", StringComparison.OrdinalIgnoreCase)
+                || matName.StartsWith("Coastal Water", StringComparison.OrdinalIgnoreCase)
+                || matName.StartsWith("CoastalWater", StringComparison.OrdinalIgnoreCase)
+                || matName.StartsWith("ParkingAccessible", StringComparison.OrdinalIgnoreCase)
+                || matName.StartsWith("WestParking", StringComparison.OrdinalIgnoreCase)
+                || matName.StartsWith("WestPromenade", StringComparison.OrdinalIgnoreCase)
+                || matName.StartsWith("WestWarmStone", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool IsWettableRoadMaterial(string matName)
@@ -958,13 +1212,13 @@ namespace TeslaRoadster.UI
                 appliedWetness = 0f;
                 if (roadsUsingClones)
                 {
-                    SwapRoadMaterials(useRuntimeClones: false);
+                    SwapMaterialGroups(roadSwapGroups, useRuntimeClones: false);
+                    roadsUsingClones = false;
                 }
                 return;
             }
 
-            EnsureRoadMaterialsScanned();
-            if (roadLinks.Count == 0)
+            if (roadSwapGroups.Count == 0)
             {
                 appliedWetness = wetness;
                 return;
@@ -972,45 +1226,154 @@ namespace TeslaRoadster.UI
 
             if (!roadsUsingClones)
             {
-                SwapRoadMaterials(useRuntimeClones: true);
+                SwapMaterialGroups(roadSwapGroups, useRuntimeClones: true);
+                roadsUsingClones = true;
             }
 
-            float darken = Mathf.Lerp(1.0f, 0.52f, wetness);
-            float wetGloss = Mathf.Lerp(0.18f, 0.82f, wetness);
+            EnsureWetRoadDetailTextures();
+
+            float pavedDarken = Mathf.Lerp(1.0f, 0.48f, wetness);
+            float dirtDarken = Mathf.Lerp(1.0f, 0.56f, wetness);
+            float pavedGloss = Mathf.Lerp(0.24f, 0.92f, wetness);
+            float dirtGloss = Mathf.Lerp(0.10f, 0.46f, wetness);
+            float wetBumpScale = Mathf.Lerp(0.28f, 0.12f, wetness); // Rain pools level out micro-roughness
+
             foreach (KeyValuePair<Material, RoadRuntimeClone> kv in roadClones)
             {
                 RoadRuntimeClone info = kv.Value;
                 if (info.clone == null) continue;
+
+                float darken = info.isPavedSurface ? pavedDarken : dirtDarken;
                 if (info.hasColor)
                 {
                     Color c = info.originalColor;
                     info.clone.SetColor(ColorId, new Color(c.r * darken, c.g * darken, c.b * (darken + 0.04f * wetness), c.a));
                 }
+
+                if (info.isPavedSurface && !info.appliedWetMaps)
+                {
+                    info.appliedWetMaps = true;
+                    if (!info.hadOriginalBump && wetAsphaltNormalTex != null && info.clone.HasProperty(BumpMapId))
+                    {
+                        info.clone.SetTexture(BumpMapId, wetAsphaltNormalTex);
+                        info.clone.EnableKeyword("_NORMALMAP");
+                    }
+                    if (!info.hadOriginalMetGloss && wetPuddleGlossTex != null && info.clone.HasProperty(MetallicGlossMapId))
+                    {
+                        info.clone.SetTexture(MetallicGlossMapId, wetPuddleGlossTex);
+                        info.clone.EnableKeyword("_METALLICGLOSSMAP");
+                    }
+                }
+
+                float targetGloss = info.isPavedSurface
+                    ? Mathf.Max(info.originalGlossiness, pavedGloss)
+                    : Mathf.Max(info.originalGlossiness, dirtGloss);
+
                 if (info.hasGlossiness)
                 {
-                    info.clone.SetFloat(GlossinessId, Mathf.Max(info.originalGlossiness, wetGloss));
+                    info.clone.SetFloat(GlossinessId, targetGloss);
+                }
+                if (info.isPavedSurface && !info.hadOriginalMetGloss && info.clone.HasProperty(GlossMapScaleId))
+                {
+                    info.clone.SetFloat(GlossMapScaleId, targetGloss);
+                }
+                if (info.isPavedSurface && !info.hadOriginalBump && info.clone.HasProperty(BumpScaleId))
+                {
+                    info.clone.SetFloat(BumpScaleId, wetBumpScale);
                 }
             }
 
             appliedWetness = wetness;
         }
 
-        private void SwapRoadMaterials(bool useRuntimeClones)
+        private void EnsureWetRoadDetailTextures()
         {
-            roadsUsingClones = useRuntimeClones;
-            // Group updates per renderer via sharedMaterials array copy
-            for (int i = 0; i < roadLinks.Count; i++)
+            if (wetAsphaltNormalTex != null && wetPuddleGlossTex != null) return;
+
+            const int size = 128;
+            wetAsphaltNormalTex = new Texture2D(size, size, TextureFormat.RGBA32, true, true)
             {
-                RoadMaterialLink link = roadLinks[i];
-                if (link.renderer == null) continue;
-                Material[] mats = link.renderer.sharedMaterials;
-                if (mats == null || link.slotIndex >= mats.Length) continue;
-                Material target = useRuntimeClones ? link.runtimeMaterial : link.originalMaterial;
-                if (target != null && mats[link.slotIndex] != target)
+                name = "Aurora Wet Asphalt MicroNormal",
+                hideFlags = HideFlags.DontSave,
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Trilinear,
+                anisoLevel = 8
+            };
+            wetPuddleGlossTex = new Texture2D(size, size, TextureFormat.RGBA32, true, true)
+            {
+                name = "Aurora Wet Puddle Roughness",
+                hideFlags = HideFlags.DontSave,
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Trilinear,
+                anisoLevel = 8
+            };
+
+            float[] heights = new float[size * size];
+            Color32[] glossPixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = x / (float)size;
+                float v = y / (float)size;
+                // Broad puddles (low frequency) + realistic asphalt aggregate grain (high frequency)
+                float puddle = TileCloudNoise(u, v, 3, 19) * 0.65f + TileCloudNoise(u, v, 6, 37) * 0.35f;
+                float puddleMask = Mathf.SmoothStep(0.36f, 0.72f, puddle);
+                float grain = TileCloudNoise(u, v, 24, 61) * 0.60f + TileCloudNoise(u, v, 48, 89) * 0.40f;
+                // Puddles flatten aggregate bumps and create mirror-smooth wet patches (alpha 0.56..0.98)
+                heights[y * size + x] = grain * (1f - puddleMask * 0.80f);
+                float smoothness = Mathf.Lerp(0.56f + grain * 0.14f, 0.98f, puddleMask);
+                byte a = (byte)Mathf.Clamp(Mathf.RoundToInt(smoothness * 255f), 0, 255);
+                // R=0 (non-metallic dielectric asphalt), A=smoothness mask for Standard _METALLICGLOSSMAP
+                glossPixels[y * size + x] = new Color32(0, 0, 0, a);
+            }
+
+            Color32[] normalPixels = new Color32[size * size];
+            const float strength = 2.6f;
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int xm = (x + size - 1) & (size - 1);
+                int xp = (x + 1) & (size - 1);
+                int ym = (y + size - 1) & (size - 1);
+                int yp = (y + 1) & (size - 1);
+                float dx = (heights[y * size + xp] - heights[y * size + xm]) * strength;
+                float dy = (heights[yp * size + x] - heights[ym * size + x]) * strength;
+                Vector3 n = new Vector3(-dx, -dy, 1f).normalized;
+                // Standard tangent-space normal packing (Unity unpacks RGB/AG cleanly on RGBA32 runtime textures)
+                byte nr = (byte)Mathf.Clamp(Mathf.RoundToInt((n.x * 0.5f + 0.5f) * 255f), 0, 255);
+                byte ng = (byte)Mathf.Clamp(Mathf.RoundToInt((n.y * 0.5f + 0.5f) * 255f), 0, 255);
+                byte nb = (byte)Mathf.Clamp(Mathf.RoundToInt((n.z * 0.5f + 0.5f) * 255f), 0, 255);
+                normalPixels[y * size + x] = new Color32(nr, ng, nb, nr);
+            }
+
+            wetAsphaltNormalTex.SetPixels32(normalPixels);
+            wetAsphaltNormalTex.Apply(true, true);
+            wetPuddleGlossTex.SetPixels32(glossPixels);
+            wetPuddleGlossTex.Apply(true, true);
+        }
+
+        private static void SwapMaterialGroups(List<RendererSwapGroup> groups, bool useRuntimeClones)
+        {
+            for (int i = 0; i < groups.Count; i++)
+            {
+                RendererSwapGroup group = groups[i];
+                if (group.renderer == null) continue;
+                Material[] mats = group.renderer.sharedMaterials;
+                if (mats == null) continue;
+                bool changed = false;
+                Material[] source = useRuntimeClones ? group.runtimeMaterials : group.originalMaterials;
+                for (int k = 0; k < group.slots.Length; k++)
                 {
-                    mats[link.slotIndex] = target;
-                    link.renderer.sharedMaterials = mats;
+                    int slot = group.slots[k];
+                    if (slot >= mats.Length) continue;
+                    Material target = source[k];
+                    if (target != null && mats[slot] != target)
+                    {
+                        mats[slot] = target;
+                        changed = true;
+                    }
                 }
+                if (changed) group.renderer.sharedMaterials = mats;
             }
         }
 
@@ -1018,101 +1381,22 @@ namespace TeslaRoadster.UI
         {
             if (roadsUsingClones)
             {
-                SwapRoadMaterials(useRuntimeClones: false);
+                SwapMaterialGroups(roadSwapGroups, useRuntimeClones: false);
+                roadsUsingClones = false;
             }
             foreach (KeyValuePair<Material, RoadRuntimeClone> kv in roadClones)
             {
                 if (kv.Value.clone != null) DisposeObject(kv.Value.clone);
             }
             roadClones.Clear();
-            roadLinks.Clear();
-            roadMaterialsScanned = false;
+            roadSwapGroups.Clear();
+            sceneRenderersScanned = false;
             appliedWetness = -1f;
+            if (wetAsphaltNormalTex != null) { DisposeObject(wetAsphaltNormalTex); wetAsphaltNormalTex = null; }
+            if (wetPuddleGlossTex != null) { DisposeObject(wetPuddleGlossTex); wetPuddleGlossTex = null; }
         }
 
         // ---- Dynamic Street Lamps & Stadium/City Night Illumination ----
-
-        private void EnsureStreetLampsScanned()
-        {
-            streetLampsScanned = true;
-            if (streetLamps.Count > 0 || lampMaterialLinks.Count > 0) return;
-
-            var seenLampRoots = new HashSet<Transform>();
-            MeshRenderer[] renderers = FindObjectsByType<MeshRenderer>();
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                MeshRenderer r = renderers[i];
-                if (r == null || r.gameObject.layer == AuroraGarageStage.PreviewLayer) continue;
-                if (r.GetComponentInParent<RoadsterColorCustomizer>() != null) continue;
-
-                // Collect emissive lamp bulb materials across Street_Lamp, West_Stadium floodlights,
-                // sports venues, harbour lighthouse, parks, bus shelters, and storefronts.
-                Material[] mats = r.sharedMaterials;
-                if (mats != null)
-                {
-                    for (int slot = 0; slot < mats.Length; slot++)
-                    {
-                        Material mat = mats[slot];
-                        if (mat == null || !IsLampBulbMaterial(mat.name)) continue;
-
-                        if (!lampClones.TryGetValue(mat, out LampRuntimeClone cloneInfo))
-                        {
-                            Material clone = new Material(mat)
-                            {
-                                name = mat.name + " (Runtime Lamp)",
-                                hideFlags = HideFlags.DontSave
-                            };
-                            cloneInfo = new LampRuntimeClone
-                            {
-                                clone = clone,
-                                hasColor = clone.HasProperty(ColorId),
-                                hasEmission = clone.HasProperty(EmissionColorId),
-                                originalColor = clone.HasProperty(ColorId) ? clone.GetColor(ColorId) : Color.white
-                            };
-                            lampClones.Add(mat, cloneInfo);
-                        }
-
-                        lampMaterialLinks.Add(new RoadMaterialLink
-                        {
-                            renderer = r,
-                            slotIndex = slot,
-                            originalMaterial = mat,
-                            runtimeMaterial = cloneInfo.clone
-                        });
-                    }
-                }
-
-                // Register every Street_Lamp head world position for real-time pooled SpotLights
-                if (TryFindStreetLampRoot(r.transform, out Transform lampRoot) && seenLampRoots.Add(lampRoot))
-                {
-                    Vector3 poleBase = lampRoot.position;
-                    Bounds wb = r.bounds;
-                    float lampHeight = wb.max.y - poleBase.y;
-                    float scale = lampHeight > 1.5f ? Mathf.Clamp(lampHeight / 6.265f, 0.5f, 2.5f) : 1.0f;
-
-                    // Street_Lamp arm reaches 1.30m forward from pole base at height 6.109m (aurora_props.py).
-                    // Renderer world bounds center shifts horizontally strictly along the arm direction.
-                    Vector3 armDir = new Vector3(wb.center.x - poleBase.x, 0f, wb.center.z - poleBase.z);
-                    if (armDir.sqrMagnitude > 0.02f)
-                    {
-                        armDir.Normalize();
-                    }
-                    else
-                    {
-                        Vector3 fwd = Vector3.ProjectOnPlane(lampRoot.forward, Vector3.up);
-                        armDir = fwd.sqrMagnitude > 0.01f ? fwd.normalized : Vector3.zero;
-                    }
-
-                    Vector3 headPos = poleBase + armDir * (1.30f * scale) + Vector3.up * (6.09f * scale);
-                    streetLamps.Add(new StreetLampEntry
-                    {
-                        lightPos = headPos - Vector3.up * (0.14f * scale),
-                        haloPos = headPos - Vector3.up * (0.045f * scale),
-                        scale = scale
-                    });
-                }
-            }
-        }
 
         private static bool TryFindStreetLampRoot(Transform t, out Transform lampRoot)
         {
@@ -1142,15 +1426,29 @@ namespace TeslaRoadster.UI
 
         private void ApplyLampEmission(float factor)
         {
-            if (lampMaterialLinks.Count == 0) return;
+            if (lampSwapGroups.Count == 0) return;
+
+            // Avoid swapping ~700 lamp renderers to runtime clones during clear daytime
+            if (factor <= 0.01f)
+            {
+                appliedLampFactor = 0f;
+                if (lampsUsingClones)
+                {
+                    SwapMaterialGroups(lampSwapGroups, useRuntimeClones: false);
+                    lampsUsingClones = false;
+                }
+                return;
+            }
+
             if (Mathf.Abs(factor - appliedLampFactor) < 0.004f && lampsUsingClones) return;
 
             if (!lampsUsingClones)
             {
-                SwapLampMaterials(useRuntimeClones: true);
+                SwapMaterialGroups(lampSwapGroups, useRuntimeClones: true);
+                lampsUsingClones = true;
             }
 
-            float emitStrength = Mathf.Lerp(0.12f, 3.8f, factor);
+            float emitStrength = Mathf.Lerp(0.18f, 3.8f, factor);
             Color emitLinear = StreetLampEmissiveTint.linear * emitStrength;
             Color litAlbedo = new Color(1.00f, 0.945f, 0.800f, 1f);
 
@@ -1159,7 +1457,7 @@ namespace TeslaRoadster.UI
                 LampRuntimeClone info = kv.Value;
                 if (info.clone == null) continue;
                 info.clone.EnableKeyword("_EMISSION");
-                info.clone.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                info.clone.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
                 if (info.hasEmission)
                 {
                     info.clone.SetColor(EmissionColorId, emitLinear);
@@ -1173,38 +1471,20 @@ namespace TeslaRoadster.UI
             appliedLampFactor = factor;
         }
 
-        private void SwapLampMaterials(bool useRuntimeClones)
-        {
-            lampsUsingClones = useRuntimeClones;
-            for (int i = 0; i < lampMaterialLinks.Count; i++)
-            {
-                RoadMaterialLink link = lampMaterialLinks[i];
-                if (link.renderer == null) continue;
-                Material[] mats = link.renderer.sharedMaterials;
-                if (mats == null || link.slotIndex >= mats.Length) continue;
-                Material target = useRuntimeClones ? link.runtimeMaterial : link.originalMaterial;
-                if (target != null && mats[link.slotIndex] != target)
-                {
-                    mats[link.slotIndex] = target;
-                    link.renderer.sharedMaterials = mats;
-                }
-            }
-        }
-
         private void RestoreLampMaterials()
         {
             if (lampsUsingClones)
             {
-                SwapLampMaterials(useRuntimeClones: false);
+                SwapMaterialGroups(lampSwapGroups, useRuntimeClones: false);
+                lampsUsingClones = false;
             }
             foreach (KeyValuePair<Material, LampRuntimeClone> kv in lampClones)
             {
                 if (kv.Value.clone != null) DisposeObject(kv.Value.clone);
             }
             lampClones.Clear();
-            lampMaterialLinks.Clear();
+            lampSwapGroups.Clear();
             streetLamps.Clear();
-            streetLampsScanned = false;
             appliedLampFactor = -1f;
         }
 
@@ -1250,7 +1530,6 @@ namespace TeslaRoadster.UI
                 spot.color = StreetLampSpotColor;
                 spot.intensity = 0f;
                 spot.shadows = LightShadows.None;
-                spot.renderMode = i < StreetLightForcePixelCount ? LightRenderMode.ForcePixel : LightRenderMode.Auto;
                 spot.enabled = false;
 
                 Transform haloTf = null;
@@ -1285,9 +1564,34 @@ namespace TeslaRoadster.UI
                     haloProps = haloBlock
                 };
             }
+            ApplyStreetLightRenderBudget();
         }
 
-        private void UpdateStreetLightPool(float dt, bool forceRepick)
+        private void ApplyStreetLightRenderBudget()
+        {
+            if (streetLightSlots == null) return;
+            int forcedLights = Mathf.Min(StreetLightForcePixelCount, Mathf.Max(2, QualitySettings.pixelLightCount / 2));
+            // Reserve realtime street-lamp shadow maps strictly for High/VeryHigh shadow presets (>= 3)
+            bool castShadows = AuroraGameSettings.HasInstance && AuroraGameSettings.Instance.ShadowQuality >= 3;
+            for (int i = 0; i < streetLightSlots.Length; i++)
+            {
+                Light spot = streetLightSlots[i].spot;
+                if (spot == null) continue;
+                LightRenderMode mode = i < forcedLights ? LightRenderMode.ForcePixel : LightRenderMode.Auto;
+                if (spot.renderMode != mode) spot.renderMode = mode;
+                LightShadows shadows = (castShadows && i < StreetLightShadowCount) ? LightShadows.Hard : LightShadows.None;
+                if (spot.shadows != shadows) spot.shadows = shadows;
+                if (shadows != LightShadows.None)
+                {
+                    spot.shadowStrength = 0.65f;
+                    spot.shadowBias = 0.04f;
+                    spot.shadowNormalBias = 0.35f;
+                    spot.shadowNearPlane = 0.4f;
+                }
+            }
+        }
+
+        private void UpdateStreetLightPool(Camera cam, float dt, bool forceRepick)
         {
             if (streetLightSlots == null || streetLamps.Count == 0) return;
 
@@ -1307,17 +1611,21 @@ namespace TeslaRoadster.UI
                 return;
             }
 
-            Camera cam = Camera.main;
+            Vector3 camPos;
+            Vector3 flatFwd;
             Vector3 anchor;
             if (cam != null)
             {
-                Vector3 flatFwd = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up);
+                camPos = cam.transform.position;
+                flatFwd = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up);
                 if (flatFwd.sqrMagnitude > 0.001f) flatFwd.Normalize();
                 else flatFwd = Vector3.forward;
-                anchor = cam.transform.position + flatFwd * 9f;
+                anchor = camPos + flatFwd * 16f;
             }
             else
             {
+                camPos = Vector3.zero;
+                flatFwd = Vector3.forward;
                 anchor = Vector3.zero;
             }
 
@@ -1327,7 +1635,7 @@ namespace TeslaRoadster.UI
             {
                 streetLightRepickTimer = StreetLightRepickInterval;
                 lastStreetLightAnchor = anchor;
-                SelectNearestStreetLamps(anchor);
+                SelectNearestStreetLamps(anchor, camPos, flatFwd);
             }
 
             int activeCount = 0;
@@ -1382,40 +1690,47 @@ namespace TeslaRoadster.UI
             streetLightsWereActive = activeCount > 0;
         }
 
-        private void SelectNearestStreetLamps(Vector3 anchor)
+        private void SelectNearestStreetLamps(Vector3 anchor, Vector3 camPos, Vector3 flatFwd)
         {
             float maxDistSq = StreetLightMaxDistance * StreetLightMaxDistance;
             int count = 0;
 
             for (int i = 0; i < streetLamps.Count; i++)
             {
-                Vector3 delta = streetLamps[i].lightPos - anchor;
+                Vector3 lampPos = streetLamps[i].lightPos;
+                Vector3 delta = lampPos - anchor;
                 float dSq = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
                 if (dSq > maxDistSq) continue;
+
+                // Prioritize lamps ahead of the camera so pooled lights illuminate the visible road ahead
+                float toX = lampPos.x - camPos.x;
+                float toZ = lampPos.z - camPos.z;
+                float forwardDot = toX * flatFwd.x + toZ * flatFwd.z;
+                float scoreSq = forwardDot < -6f ? dSq * 2.5f : dSq;
 
                 if (count < StreetLightPoolSize)
                 {
                     int pos = count;
-                    while (pos > 0 && dSq < selectedLampDistSq[pos - 1])
+                    while (pos > 0 && scoreSq < selectedLampScoreSq[pos - 1])
                     {
-                        selectedLampDistSq[pos] = selectedLampDistSq[pos - 1];
+                        selectedLampScoreSq[pos] = selectedLampScoreSq[pos - 1];
                         selectedLampIndices[pos] = selectedLampIndices[pos - 1];
                         pos--;
                     }
-                    selectedLampDistSq[pos] = dSq;
+                    selectedLampScoreSq[pos] = scoreSq;
                     selectedLampIndices[pos] = i;
                     count++;
                 }
-                else if (dSq < selectedLampDistSq[StreetLightPoolSize - 1])
+                else if (scoreSq < selectedLampScoreSq[StreetLightPoolSize - 1])
                 {
                     int pos = StreetLightPoolSize - 1;
-                    while (pos > 0 && dSq < selectedLampDistSq[pos - 1])
+                    while (pos > 0 && scoreSq < selectedLampScoreSq[pos - 1])
                     {
-                        selectedLampDistSq[pos] = selectedLampDistSq[pos - 1];
+                        selectedLampScoreSq[pos] = selectedLampScoreSq[pos - 1];
                         selectedLampIndices[pos] = selectedLampIndices[pos - 1];
                         pos--;
                     }
-                    selectedLampDistSq[pos] = dSq;
+                    selectedLampScoreSq[pos] = scoreSq;
                     selectedLampIndices[pos] = i;
                 }
             }
@@ -1494,7 +1809,7 @@ namespace TeslaRoadster.UI
             if (streetLightPoolRoot != null) { DisposeObject(streetLightPoolRoot.gameObject); streetLightPoolRoot = null; }
         }
 
-        // ---- 3D Rain Particle System (with Zero-Dependency Fallback) ----
+        // ---- 3D Rain Particle System (Direct Zero-GC Native API) ----
 
         private void BuildRainRig()
         {
@@ -1504,9 +1819,9 @@ namespace TeslaRoadster.UI
             rainRoot = rainGo.transform;
 
             rainStreakTexture = BuildRainStreakTexture();
-            // Sprites/Default is guaranteed in GraphicsSettings.m_AlwaysIncludedShaders,
-            // supports vertex colors + _MainTex alpha blending identically in Editor & Standalone.
-            Shader rainShader = Shader.Find("Sprites/Default")
+            Shader rainShader = Resources.Load<Shader>("Shaders/AuroraRainStreak")
+                ?? Shader.Find("Aurora/RainStreak")
+                ?? Shader.Find("Sprites/Default")
                 ?? Shader.Find("Legacy Shaders/Particles/Alpha Blended")
                 ?? Shader.Find("Particles/Standard Unlit")
                 ?? Shader.Find("UI/Default");
@@ -1532,290 +1847,131 @@ namespace TeslaRoadster.UI
                 rainMaterial.renderQueue = 3000;
             }
 
-            if (!TrySetupNativeParticleSystem(rainGo))
-            {
-                SetupFallbackRainMesh(rainGo);
-            }
-        }
-
-        private bool TrySetupNativeParticleSystem(GameObject rainGo)
-        {
-            try
-            {
-                psType = Type.GetType("UnityEngine.ParticleSystem, UnityEngine.ParticleSystemModule");
-                if (psType == null) return false;
-
-                Assembly psAsm = psType.Assembly;
-                minMaxCurveType = psAsm.GetType("UnityEngine.ParticleSystem+MinMaxCurve");
-                minMaxGradientType = psAsm.GetType("UnityEngine.ParticleSystem+MinMaxGradient");
-                Type simSpaceType = psAsm.GetType("UnityEngine.ParticleSystemSimulationSpace");
-                Type shapeEnumType = psAsm.GetType("UnityEngine.ParticleSystemShapeType");
-                Type stopBehaviorType = psAsm.GetType("UnityEngine.ParticleSystemStopBehavior");
-                Type rendererType = psAsm.GetType("UnityEngine.ParticleSystemRenderer");
-                Type renderModeType = psAsm.GetType("UnityEngine.ParticleSystemRenderMode");
-
-                if (minMaxCurveType == null || minMaxGradientType == null || simSpaceType == null ||
-                    shapeEnumType == null || stopBehaviorType == null)
-                {
-                    return false;
-                }
-
-                rainParticleSystem = rainGo.AddComponent(psType);
-                if (rainParticleSystem == null) return false;
-
-                psMainProp = psType.GetProperty("main");
-                psEmissionProp = psType.GetProperty("emission");
-                psShapeProp = psType.GetProperty("shape");
-                psVelProp = psType.GetProperty("velocityOverLifetime");
-                psPlayMethod = psType.GetMethod("Play", new[] { typeof(bool) });
-                psStopMethod = psType.GetMethod("Stop", new[] { typeof(bool), stopBehaviorType });
-                psSimulateMethod = psType.GetMethod("Simulate", new[] { typeof(float), typeof(bool), typeof(bool) });
-                stopAndClearEnum = Enum.Parse(stopBehaviorType, "StopEmittingAndClear");
-
-                // Configure MainModule
-                object main = psMainProp.GetValue(rainParticleSystem);
-                Type mainT = main.GetType();
-                mainT.GetProperty("loop").SetValue(main, true);
-                mainT.GetProperty("playOnAwake").SetValue(main, false);
-                mainT.GetProperty("simulationSpace").SetValue(main, Enum.Parse(simSpaceType, "World"));
-                mainT.GetProperty("maxParticles").SetValue(main, 2200);
-                mainT.GetProperty("startLifetime").SetValue(main, MakeMinMaxCurve(1.05f, 1.45f));
-                mainT.GetProperty("startSpeed").SetValue(main, MakeMinMaxCurve(18f, 24f));
-                mainT.GetProperty("startSize").SetValue(main, MakeMinMaxCurve(0.024f, 0.042f));
-                mainT.GetProperty("startColor").SetValue(main, MakeMinMaxGradient(new Color(0.84f, 0.91f, 1f, 0.52f)));
-                mainT.GetProperty("gravityModifier").SetValue(main, MakeMinMaxCurve(0.45f));
-
-                // Configure ShapeModule (wide overhead box shifted forward for clean near-lens clearance)
-                rainGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                object shape = psShapeProp.GetValue(rainParticleSystem);
-                Type shapeT = shape.GetType();
-                shapeT.GetProperty("enabled").SetValue(shape, true);
-                shapeT.GetProperty("shapeType").SetValue(shape, Enum.Parse(shapeEnumType, "Box"));
-                shapeT.GetProperty("scale").SetValue(shape, new Vector3(44f, 38f, 3f));
-
-                // Configure VelocityOverLifetimeModule (wind slant)
-                object vel = psVelProp.GetValue(rainParticleSystem);
-                Type velT = vel.GetType();
-                velT.GetProperty("enabled").SetValue(vel, true);
-                velT.GetProperty("space").SetValue(vel, Enum.Parse(simSpaceType, "World"));
-                velT.GetProperty("x").SetValue(vel, MakeMinMaxCurve(1.6f));
-                velT.GetProperty("y").SetValue(vel, MakeMinMaxCurve(-2.0f));
-                velT.GetProperty("z").SetValue(vel, MakeMinMaxCurve(0.8f));
-
-                // Configure EmissionModule (starts disabled until Rain/Storm)
-                object emission = psEmissionProp.GetValue(rainParticleSystem);
-                Type emissionT = emission.GetType();
-                emissionT.GetProperty("enabled").SetValue(emission, false);
-                emissionT.GetProperty("rateOverTime").SetValue(emission, MakeMinMaxCurve(0f));
-
-                // Configure ParticleSystemRenderer (slim stretched raindrop streaks, capped screen size)
-                if (rendererType != null && renderModeType != null)
-                {
-                    Component psRenderer = rainGo.GetComponent(rendererType);
-                    if (psRenderer != null)
-                    {
-                        rendererType.GetProperty("renderMode").SetValue(psRenderer, Enum.Parse(renderModeType, "Stretch"));
-                        rendererType.GetProperty("lengthScale").SetValue(psRenderer, 11.5f);
-                        rendererType.GetProperty("velocityScale").SetValue(psRenderer, 0.052f);
-                        PropertyInfo minSizeProp = rendererType.GetProperty("minParticleSize");
-                        PropertyInfo maxSizeProp = rendererType.GetProperty("maxParticleSize");
-                        if (minSizeProp != null) minSizeProp.SetValue(psRenderer, 0f);
-                        if (maxSizeProp != null) maxSizeProp.SetValue(psRenderer, 0.032f);
-                        if (psRenderer is Renderer r)
-                        {
-                            r.sharedMaterial = rainMaterial;
-                            r.shadowCastingMode = ShadowCastingMode.Off;
-                            r.receiveShadows = false;
-                        }
-                    }
-                }
-
-                psStopMethod.Invoke(rainParticleSystem, new[] { (object)true, stopAndClearEnum });
-                rainModuleAvailable = true;
-                return true;
-            }
-            catch (Exception)
+            rainParticleSystem = rainGo.AddComponent<ParticleSystem>();
+            if (rainParticleSystem == null)
             {
                 rainModuleAvailable = false;
-                rainParticleSystem = null;
-                return false;
-            }
-        }
-
-        private object MakeMinMaxCurve(float constant)
-        {
-            return Activator.CreateInstance(minMaxCurveType, new object[] { constant });
-        }
-
-        private object MakeMinMaxCurve(float min, float max)
-        {
-            return Activator.CreateInstance(minMaxCurveType, new object[] { min, max });
-        }
-
-        private object MakeMinMaxGradient(Color color)
-        {
-            return Activator.CreateInstance(minMaxGradientType, new object[] { color });
-        }
-
-        private void UpdateRainState(bool active, bool storm)
-        {
-            IsRainActive = active;
-
-            if (rainModuleAvailable && rainParticleSystem != null)
-            {
-                try
-                {
-                    object main = psMainProp.GetValue(rainParticleSystem);
-                    Type mainT = main.GetType();
-                    object emission = psEmissionProp.GetValue(rainParticleSystem);
-                    Type emissionT = emission.GetType();
-                    object vel = psVelProp.GetValue(rainParticleSystem);
-                    Type velT = vel.GetType();
-
-                    if (!active)
-                    {
-                        emissionT.GetProperty("enabled").SetValue(emission, false);
-                        emissionT.GetProperty("rateOverTime").SetValue(emission, MakeMinMaxCurve(0f));
-                        if (rainCurrentlyPlaying)
-                        {
-                            psStopMethod.Invoke(rainParticleSystem, new[] { (object)true, stopAndClearEnum });
-                            rainCurrentlyPlaying = false;
-                        }
-                        return;
-                    }
-
-                    // Position overhead & forward right away before prewarm/play
-                    Camera cam = Camera.main;
-                    if (cam != null && rainRoot != null)
-                    {
-                        Vector3 fwd = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up);
-                        if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
-                        rainRoot.position = cam.transform.position + fwd.normalized * 16f + Vector3.up * 16f;
-                    }
-
-                    if (!rainCurrentlyPlaying || rainConfiguredForStorm != storm)
-                    {
-                        rainConfiguredForStorm = storm;
-                        mainT.GetProperty("startSpeed").SetValue(main, MakeMinMaxCurve(storm ? 25f : 18f, storm ? 33f : 24f));
-                        mainT.GetProperty("startSize").SetValue(main, MakeMinMaxCurve(storm ? 0.030f : 0.024f, storm ? 0.052f : 0.042f));
-                        mainT.GetProperty("startColor").SetValue(main, MakeMinMaxGradient(
-                            storm ? new Color(0.80f, 0.88f, 0.98f, 0.64f) : new Color(0.86f, 0.92f, 1.00f, 0.50f)));
-
-                        velT.GetProperty("x").SetValue(vel, MakeMinMaxCurve(storm ? 7.5f : 1.8f));
-                        velT.GetProperty("y").SetValue(vel, MakeMinMaxCurve(storm ? -4.5f : -2.0f));
-                        velT.GetProperty("z").SetValue(vel, MakeMinMaxCurve(storm ? 4.2f : 0.9f));
-
-                        emissionT.GetProperty("enabled").SetValue(emission, true);
-                        emissionT.GetProperty("rateOverTime").SetValue(emission, MakeMinMaxCurve(storm ? 1550f : 820f));
-                    }
-
-                    if (!rainCurrentlyPlaying)
-                    {
-                        // Pre-warm briefly so streaks are visibly falling on the very first frame
-                        psSimulateMethod?.Invoke(rainParticleSystem, new object[] { 0.55f, true, false });
-                        psPlayMethod.Invoke(rainParticleSystem, new object[] { true });
-                        rainCurrentlyPlaying = true;
-                    }
-                }
-                catch (Exception)
-                {
-                    // Guard against unexpected reflection issues
-                }
                 return;
             }
 
-            if (fallbackRainRenderer != null)
+            var main = rainParticleSystem.main;
+            main.loop = true;
+            main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 1600;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.05f, 1.45f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(18f, 24f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.024f, 0.042f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.84f, 0.91f, 1f, 0.52f));
+            main.gravityModifier = 0.45f;
+
+            rainGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            var shape = rainParticleSystem.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(44f, 38f, 3f);
+
+            var vel = rainParticleSystem.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = 1.6f;
+            vel.y = -2.0f;
+            vel.z = 0.8f;
+
+            var coll = rainParticleSystem.collision;
+            coll.enabled = true;
+            coll.type = ParticleSystemCollisionType.World;
+            coll.mode = ParticleSystemCollisionMode.Collision3D;
+            coll.quality = ParticleSystemCollisionQuality.Medium;
+            coll.lifetimeLoss = 1.0f;
+            coll.bounce = 0f;
+            coll.dampen = 1f;
+            coll.radiusScale = 0.25f;
+            coll.enableDynamicColliders = false;
+
+            var emission = rainParticleSystem.emission;
+            emission.enabled = false;
+            emission.rateOverTime = 0f;
+
+            var psRenderer = rainGo.GetComponent<ParticleSystemRenderer>();
+            if (psRenderer != null)
             {
-                fallbackRainRenderer.enabled = active;
+                psRenderer.renderMode = ParticleSystemRenderMode.Stretch;
+                psRenderer.lengthScale = 11.5f;
+                psRenderer.velocityScale = 0.052f;
+                psRenderer.minParticleSize = 0f;
+                psRenderer.maxParticleSize = 0.032f;
+                psRenderer.sharedMaterial = rainMaterial;
+                psRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                psRenderer.receiveShadows = false;
             }
+
+            rainParticleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            rainModuleAvailable = true;
+            ApplyRainQualityBudget(AuroraGameSettings.HasInstance ? AuroraGameSettings.Instance : null);
         }
 
-        private void SetupFallbackRainMesh(GameObject rainGo)
+        private void ApplyRainQualityBudget(AuroraGameSettings settings)
         {
-            const int dropCount = 480;
-            fallbackDropPositions = new Vector3[dropCount];
-            fallbackDropSpeeds = new float[dropCount];
-            fallbackVerts = new Vector3[dropCount * 4];
-            var uvs = new Vector2[dropCount * 4];
-            var colors = new Color32[dropCount * 4];
-            var tris = new int[dropCount * 6];
+            if (rainParticleSystem == null) return;
+            int q = settings != null ? settings.EffectiveQualityPreset : 2;
+            if (q == configuredRainQuality) return;
+            configuredRainQuality = q;
 
-            var rng = new System.Random(2026);
-            for (int i = 0; i < dropCount; i++)
-            {
-                fallbackDropPositions[i] = new Vector3(
-                    (float)(rng.NextDouble() * 46.0 - 23.0),
-                    (float)(rng.NextDouble() * 24.0 - 6.0),
-                    (float)(rng.NextDouble() * 46.0 - 23.0));
-                fallbackDropSpeeds[i] = 19f + (float)rng.NextDouble() * 9f;
+            var main = rainParticleSystem.main;
+            main.maxParticles = q <= 0 ? 700 : (q == 1 ? 1100 : (q == 2 ? 1600 : 2200));
 
-                int vi = i * 4;
-                uvs[vi + 0] = new Vector2(0f, 0f);
-                uvs[vi + 1] = new Vector2(1f, 0f);
-                uvs[vi + 2] = new Vector2(1f, 1f);
-                uvs[vi + 3] = new Vector2(0f, 1f);
-                var c = new Color32(215, 232, 250, 145);
-                colors[vi + 0] = c;
-                colors[vi + 1] = c;
-                colors[vi + 2] = c;
-                colors[vi + 3] = c;
+            var coll = rainParticleSystem.collision;
+            // Skip expensive PhysX world raycasts on Low (overhead raycast + shader OBB cabin clip still protect interiors)
+            coll.enabled = q >= 1;
+            coll.quality = q <= 1 ? ParticleSystemCollisionQuality.Low : ParticleSystemCollisionQuality.Medium;
 
-                int ti = i * 6;
-                tris[ti + 0] = vi + 0;
-                tris[ti + 1] = vi + 2;
-                tris[ti + 2] = vi + 1;
-                tris[ti + 3] = vi + 0;
-                tris[ti + 4] = vi + 3;
-                tris[ti + 5] = vi + 2;
-            }
-
-            fallbackRainMesh = new Mesh
-            {
-                name = "Aurora Fallback Rain Mesh",
-                hideFlags = HideFlags.DontSave
-            };
-            fallbackRainMesh.MarkDynamic();
-            fallbackRainMesh.vertices = fallbackVerts;
-            fallbackRainMesh.uv = uvs;
-            fallbackRainMesh.colors32 = colors;
-            fallbackRainMesh.triangles = tris;
-            fallbackRainMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 80f);
-
-            fallbackRainFilter = rainGo.AddComponent<MeshFilter>();
-            fallbackRainFilter.sharedMesh = fallbackRainMesh;
-            fallbackRainRenderer = rainGo.AddComponent<MeshRenderer>();
-            fallbackRainRenderer.sharedMaterial = rainMaterial;
-            fallbackRainRenderer.shadowCastingMode = ShadowCastingMode.Off;
-            fallbackRainRenderer.receiveShadows = false;
-            fallbackRainRenderer.enabled = false;
+            // Force rate update on next UpdateRainState
+            configuredRainIntensity = -1f;
         }
 
-        private void UpdateFallbackRainMesh(float dt, bool storm)
+        private void UpdateRainState(float intensity)
         {
-            if (fallbackDropPositions == null || fallbackRainMesh == null) return;
-            Camera cam = Camera.main;
-            Vector3 right = cam != null ? cam.transform.right * (storm ? 0.022f : 0.018f) : Vector3.right * 0.02f;
-            Vector3 wind = storm ? new Vector3(7.5f, 0f, 4.0f) : new Vector3(1.5f, 0f, 0.8f);
-            float streakLen = storm ? 1.15f : 0.85f;
-            float speedMul = storm ? 1.32f : 1.0f;
+            IsRainActive = intensity > .015f;
+            if (!IsRainActive && !rainCurrentlyPlaying) return;
+            if (Mathf.Abs(configuredRainIntensity - intensity) < .023f &&
+                (configuredRainWind - rainWind).sqrMagnitude < .20f && rainCurrentlyPlaying == IsRainActive) return;
 
-            for (int i = 0; i < fallbackDropPositions.Length; i++)
+            configuredRainIntensity = intensity;
+            configuredRainWind = rainWind;
+            if (rainMaterial != null && rainMaterial.HasProperty(ColorId))
+                rainMaterial.SetColor(ColorId, new Color(.85f, .91f, 1f, Mathf.Sqrt(intensity)));
+            if (!rainModuleAvailable || rainParticleSystem == null) return;
+
+            var emission = rainParticleSystem.emission;
+            if (!IsRainActive)
             {
-                Vector3 p = fallbackDropPositions[i];
-                float vy = fallbackDropSpeeds[i] * speedMul;
-                p.x = Mathf.Repeat(p.x + wind.x * dt + 23f, 46f) - 23f;
-                p.y = Mathf.Repeat(p.y - vy * dt + 6f, 24f) - 6f;
-                p.z = Mathf.Repeat(p.z + wind.z * dt + 23f, 46f) - 23f;
-                fallbackDropPositions[i] = p;
-
-                Vector3 streakDir = new Vector3(-wind.x, vy, -wind.z).normalized * streakLen;
-                int vi = i * 4;
-                fallbackVerts[vi + 0] = p - right;
-                fallbackVerts[vi + 1] = p + right;
-                fallbackVerts[vi + 2] = p + streakDir + right;
-                fallbackVerts[vi + 3] = p + streakDir - right;
+                emission.enabled = false;
+                rainParticleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                rainCurrentlyPlaying = false;
+                return;
             }
-            fallbackRainMesh.vertices = fallbackVerts;
+
+            int q = configuredRainQuality >= 0 ? configuredRainQuality : 2;
+            float baseRate = q <= 0 ? 650f : (q == 1 ? 1050f : (q == 2 ? 1400f : 1750f));
+            emission.enabled = true;
+            emission.rateOverTime = baseRate * intensity;
+
+            var vel = rainParticleSystem.velocityOverLifetime;
+            vel.x = rainWind.x;
+            vel.z = rainWind.z;
+
+            if (rainCurrentlyPlaying) return;
+            Camera camera = Camera.main;
+            if (camera != null && rainRoot != null)
+            {
+                Vector3 heading = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up);
+                if (heading.sqrMagnitude < 0.01f) heading = Vector3.forward;
+                rainRoot.position = camera.transform.position + heading.normalized * 15f + Vector3.up * 19f;
+            }
+            rainParticleSystem.Simulate(.35f, true, false);
+            rainParticleSystem.Play(true);
+            rainCurrentlyPlaying = true;
         }
 
         private static Texture2D BuildRainStreakTexture()
@@ -1832,7 +1988,7 @@ namespace TeslaRoadster.UI
             Color[] pixels = new Color[w * h];
             for (int y = 0; y < h; y++)
             {
-                float v = (y + 0.5f) / h; // 0=bottom tip, 1=top tail
+                float v = (y + 0.5f) / h;
                 float verticalFade = Mathf.Sin(v * Mathf.PI);
                 verticalFade = Mathf.Pow(Mathf.Clamp01(verticalFade), 0.75f);
                 for (int x = 0; x < w; x++)
@@ -1850,11 +2006,62 @@ namespace TeslaRoadster.UI
 
         private void CleanupRainResources()
         {
-            if (fallbackRainMesh != null) { DisposeObject(fallbackRainMesh); fallbackRainMesh = null; }
+            Shader.SetGlobalFloat(RainClipActiveId, 0f);
+            Shader.SetGlobalVector(GlobalSunDirId, Vector4.zero);
+            Shader.SetGlobalVector(GlobalRainLightId, Vector4.zero);
+            rainImpacts?.Dispose();
+            rainImpacts = null;
+            if (cloudNoise != null) { DisposeObject(cloudNoise); cloudNoise = null; }
             if (rainMaterial != null) { DisposeObject(rainMaterial); rainMaterial = null; }
             if (rainStreakTexture != null) { DisposeObject(rainStreakTexture); rainStreakTexture = null; }
             if (rainRoot != null) { DisposeObject(rainRoot.gameObject); rainRoot = null; }
             rainParticleSystem = null;
+        }
+
+        private static Texture2D BuildCloudNoise()
+        {
+            const int size = 128;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, true, true)
+            {
+                name = "Aurora Seamless Cloud Noise",
+                hideFlags = HideFlags.DontSave,
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Trilinear
+            };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = x / (float)size, v = y / (float)size;
+                float broad = TileCloudNoise(u, v, 4, 11) * .53f + TileCloudNoise(u, v, 8, 23) * .25f +
+                    TileCloudNoise(u, v, 16, 41) * .14f + TileCloudNoise(u, v, 32, 71) * .08f;
+                float fine = TileCloudNoise(u, v, 7, 53) * .58f + TileCloudNoise(u, v, 14, 67) * .27f +
+                    TileCloudNoise(u, v, 28, 97) * .15f;
+                pixels[y * size + x] = new Color32((byte)(broad * 255f), (byte)(fine * 255f), 0, 255);
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(true, true);
+            return texture;
+        }
+
+        private static float TileCloudNoise(float u, float v, int period, int seed)
+        {
+            float x = u * period, y = v * period;
+            int ix = (int)x, iy = (int)y;
+            int nx = (ix + 1) % period, ny = (iy + 1) % period;
+            float s = Mathf.SmoothStep(0f, 1f, x - ix), t = Mathf.SmoothStep(0f, 1f, y - iy);
+            return Mathf.LerpUnclamped(Mathf.LerpUnclamped(CloudHash(ix, iy, seed), CloudHash(nx, iy, seed), s),
+                Mathf.LerpUnclamped(CloudHash(ix, ny, seed), CloudHash(nx, ny, seed), s), t);
+        }
+
+        private static float CloudHash(int x, int y, int seed)
+        {
+            unchecked
+            {
+                uint h = (uint)x * 1597334677u ^ (uint)y * 3812015801u ^ (uint)seed * 958282027u;
+                h = (h ^ (h >> 16)) * 2246822519u;
+                return ((h ^ (h >> 13)) & 65535u) / 65535f;
+            }
         }
 
         private static void DisposeObject(UnityEngine.Object obj)

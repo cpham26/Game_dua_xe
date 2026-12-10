@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TeslaRoadster.Vehicle;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
 namespace TeslaRoadster.UI
@@ -9,27 +10,92 @@ namespace TeslaRoadster.UI
     internal sealed class AuroraCarPreview : IDisposable
     {
         private const int Layer = 31;
+        private const int LayerMaskBit = 1 << Layer;
         private const float Aspect = 16f / 9f;
+
+        private static readonly Texture2D[] CachedFrames = new Texture2D[AuroraPlayerCars.All.Length];
+        private static readonly int[] CachedAppearanceKeys = new int[AuroraPlayerCars.All.Length];
+        private static bool quitHooked;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticCache()
+        {
+            ClearStaticCache();
+            quitHooked = false;
+        }
+
+        private static void ClearStaticCache()
+        {
+            for (int i = 0; i < CachedFrames.Length; i++)
+            {
+                if (CachedFrames[i] != null)
+                {
+                    if (Application.isPlaying) Object.Destroy(CachedFrames[i]);
+                    else Object.DestroyImmediate(CachedFrames[i]);
+                    CachedFrames[i] = null;
+                }
+                CachedAppearanceKeys[i] = 0;
+            }
+        }
+
+        private static int ComputeAppearanceKey(RoadsterColorCustomizer source, int index)
+        {
+            Color paint = source.ModelPreviewPaint(index);
+            Color rim = source.ModelPreviewWheelColor(index);
+            int finish = source.ModelPreviewFinish(index);
+            int hash = 17;
+            hash = hash * 31 + finish;
+            hash = hash * 31 + Mathf.RoundToInt(paint.r * 255f) + (Mathf.RoundToInt(paint.g * 255f) << 8) + (Mathf.RoundToInt(paint.b * 255f) << 16);
+            hash = hash * 31 + Mathf.RoundToInt(rim.r * 255f) + (Mathf.RoundToInt(rim.g * 255f) << 8) + (Mathf.RoundToInt(rim.b * 255f) << 16);
+            return hash == 0 ? 1 : hash;
+        }
+
         private readonly GameObject root;
         private readonly Camera camera;
         private readonly Transform[] models = new Transform[AuroraPlayerCars.All.Length];
-        private readonly RenderTexture[] frames = new RenderTexture[AuroraPlayerCars.All.Length];
+        private readonly Texture2D[] frames = new Texture2D[AuroraPlayerCars.All.Length];
         private readonly Color[] backgrounds = new Color[AuroraPlayerCars.All.Length];
+        private readonly int[] desiredKeys = new int[AuroraPlayerCars.All.Length];
         private readonly List<Material> materials = new List<Material>();
-        private int hovered = -1;
-        private int previouslyHovered = -1;
         private bool initialized;
         private bool disposed;
-        private float nextFrame;
+        private bool studioReleased;
 
         internal AuroraCarPreview(RoadsterColorCustomizer source)
         {
+            if (!quitHooked)
+            {
+                quitHooked = true;
+                Application.quitting -= ClearStaticCache;
+                Application.quitting += ClearStaticCache;
+            }
+
+            bool allCached = true;
+            for (int i = 0; i < models.Length; i++)
+            {
+                desiredKeys[i] = ComputeAppearanceKey(source, i);
+                if (CachedFrames[i] != null && CachedAppearanceKeys[i] == desiredKeys[i])
+                {
+                    frames[i] = CachedFrames[i];
+                }
+                else
+                {
+                    allCached = false;
+                }
+            }
+            if (allCached)
+            {
+                initialized = true;
+                studioReleased = true;
+                return;
+            }
+
             root = new GameObject("Aurora Car Card Studio") { hideFlags = HideFlags.HideAndDontSave };
             root.transform.position = new Vector3(0f, -3500f, 0f);
             camera = Child(root.transform, "Card Camera").gameObject.AddComponent<Camera>();
             camera.enabled = false;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.cullingMask = 1 << Layer;
+            camera.cullingMask = LayerMaskBit;
             camera.orthographic = true;
             camera.aspect = Aspect;
             camera.nearClipPlane = .05f;
@@ -47,15 +113,14 @@ namespace TeslaRoadster.UI
             Material rear = Finish("Card taillight", new Color(.78f, .025f, .05f), .21f, .74f);
             Material tire = Finish("Card rubber", new Color(.043f, .046f, .053f), 0f, .22f);
             Material rotor = Finish("Card rotor", new Color(.26f, .28f, .32f), .52f, .52f);
-            Material platformMaterial = Finish("Card plinth", new Color(.095f, .126f, .156f), .16f, .44f);
             for (int i = 0; i < models.Length; i++)
             {
+                if (frames[i] != null) continue;
                 AuroraPlayerCar model = AuroraPlayerCars.Get(i);
                 Mesh[] parts = source.ModelParts(i);
                 if (parts.Length == 0 || parts[0] == null) continue;
-                Transform platform = Child(root.transform, model.Name);
-                Transform car = Child(platform, "Car");
-                models[i] = platform;
+                Transform car = Child(root.transform, model.Name);
+                models[i] = car;
 
                 int finish = source.ModelPreviewFinish(i);
                 Material paint = Finish(model.Name + " paint", source.ModelPreviewPaint(i),
@@ -84,74 +149,62 @@ namespace TeslaRoadster.UI
                         renderer.sharedMaterial = rotor;
                 }
 
-                var pedestal = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                pedestal.name = "Display Plinth";
-                pedestal.layer = Layer;
-                pedestal.transform.SetParent(platform, false);
-                pedestal.transform.localPosition = new Vector3(0f, -.10f, 0f);
-                pedestal.transform.localScale = new Vector3(model.Size.z * 1.22f, .097f, model.Size.z * 1.22f);
-                pedestal.GetComponent<Collider>().enabled = false;
-                pedestal.GetComponent<MeshRenderer>().sharedMaterial = platformMaterial;
-                platform.gameObject.SetActive(false);
-
-                var frame = new RenderTexture(512, 288, 24, RenderTextureFormat.ARGB32)
-                {
-                    name = model.Name + " 3D Card",
-                    hideFlags = HideFlags.DontSave,
-                    antiAliasing = 2,
-                    filterMode = FilterMode.Bilinear
-                };
-                frame.Create();
-                frames[i] = frame;
+                car.gameObject.SetActive(false);
             }
         }
 
         internal Texture Frame(int index) => !disposed && initialized && index >= 0 && index < frames.Length ? frames[index] : null;
 
-        internal void Focus(int index) => hovered = index >= 0 && index < models.Length ? index : -1;
-
         internal void Render()
         {
-            if (disposed || camera == null || root == null) return;
-            if (!initialized)
+            if (disposed || initialized || camera == null || root == null) return;
+            initialized = true;
+            try
             {
-                for (int i = 0; i < models.Length; i++) RenderModel(i, 0f);
-                initialized = true;
+                AuroraCardCapture.ExecuteIsolated(root.transform, LayerMaskBit, () =>
+                {
+                    for (int i = 0; i < models.Length; i++)
+                    {
+                        if (frames[i] == null) RenderModel(i);
+                    }
+                });
             }
-            if (previouslyHovered >= 0 && previouslyHovered != hovered) RenderModel(previouslyHovered, 0f);
-            previouslyHovered = hovered;
-            if (hovered < 0 || Time.unscaledTime < nextFrame) return;
-            nextFrame = Time.unscaledTime + 1f / 24f;
-            RenderModel(hovered, 12f * Mathf.Sin(Time.unscaledTime * 1.35f));
+            finally { ReleaseStudio(); }
         }
 
-        private void RenderModel(int index, float yaw)
+        private void RenderModel(int index)
         {
             Transform model = models[index];
-            if (model == null || frames[index] == null) return;
+            if (model == null) return;
             AuroraPlayerCar profile = AuroraPlayerCars.Get(index);
             model.gameObject.SetActive(true);
             var target = Vector3.up * (profile.Size.y * .45f);
-            Vector3 offset = Quaternion.Euler(0f, -38f + yaw, 0f) * new Vector3(0f, 3.1f, 8.6f);
+            Vector3 offset = Quaternion.Euler(0f, -49f, 0f) * new Vector3(0f, 2.25f, 8.6f);
             camera.transform.localPosition = target + offset;
             camera.transform.localRotation = Quaternion.LookRotation(-offset);
-            camera.orthographicSize = Mathf.Max(profile.Size.z / Aspect * .69f, profile.Size.y * .73f);
+            camera.orthographicSize = Mathf.Max(profile.Size.z / Aspect * .60f, profile.Size.y * .68f);
             camera.backgroundColor = backgrounds[index];
-            camera.targetTexture = frames[index];
             try
             {
-                camera.Render();
+                Texture2D photo = AuroraCardCapture.Take(camera, profile.Name + " Card Photo", 576, 324);
+                frames[index] = photo;
+                if (CachedFrames[index] != null && CachedFrames[index] != photo)
+                {
+                    if (Application.isPlaying) Object.Destroy(CachedFrames[index]);
+                    else Object.DestroyImmediate(CachedFrames[index]);
+                }
+                CachedFrames[index] = photo;
+                CachedAppearanceKeys[index] = desiredKeys[index];
             }
             finally
             {
-                camera.targetTexture = null;
                 model.gameObject.SetActive(false);
             }
         }
 
         private Material Finish(string name, Color color, float metallic, float smoothness)
         {
-            var material = new Material(Shader.Find("Standard")) { name = name, color = color };
+            var material = new Material(Shader.Find("Standard")) { name = name, color = color, hideFlags = HideFlags.DontSave };
             material.SetFloat("_Metallic", metallic);
             material.SetFloat("_Glossiness", smoothness);
             materials.Add(material);
@@ -173,23 +226,115 @@ namespace TeslaRoadster.UI
             light.type = LightType.Directional;
             light.color = tint;
             light.intensity = strength;
-            light.cullingMask = 1 << Layer;
+            light.cullingMask = LayerMaskBit;
         }
 
         public void Dispose()
         {
             if (disposed) return;
             disposed = true;
-            if (root != null) root.SetActive(false);
-            if (camera != null) camera.targetTexture = null;
-            foreach (RenderTexture frame in frames)
+            if (frames != null)
             {
-                if (frame == null) continue;
-                frame.Release();
-                Object.Destroy(frame);
+                for (int i = 0; i < frames.Length; i++)
+                {
+                    Texture2D frame = frames[i];
+                    if (frame != null && (i >= CachedFrames.Length || !ReferenceEquals(frame, CachedFrames[i])))
+                        Object.Destroy(frame);
+                }
             }
-            foreach (Material material in materials) Object.Destroy(material);
-            Object.Destroy(root);
+            ReleaseStudio();
+        }
+
+        private void ReleaseStudio()
+        {
+            if (studioReleased) return;
+            studioReleased = true;
+            if (root != null)
+            {
+                root.SetActive(false);
+                Object.Destroy(root);
+            }
+            if (materials != null)
+            {
+                foreach (Material material in materials) Object.Destroy(material);
+                materials.Clear();
+            }
+        }
+    }
+
+    internal static class AuroraCardCapture
+    {
+        internal static void ExecuteIsolated(Transform studioRoot, int layerBit, Action renderAction)
+        {
+            bool fog = RenderSettings.fog;
+            AmbientMode ambientMode = RenderSettings.ambientMode;
+            Color ambient = RenderSettings.ambientLight;
+            float ambientIntensity = RenderSettings.ambientIntensity;
+            Light[] lights = Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude);
+            var savedMasks = new int[lights.Length];
+            var masked = new bool[lights.Length];
+            try
+            {
+                for (int i = 0; i < lights.Length; i++)
+                {
+                    Light light = lights[i];
+                    if (light == null || (studioRoot != null && light.transform.IsChildOf(studioRoot))) continue;
+                    savedMasks[i] = light.cullingMask;
+                    if ((savedMasks[i] & layerBit) != 0)
+                    {
+                        light.cullingMask = savedMasks[i] & ~layerBit;
+                        masked[i] = true;
+                    }
+                }
+                RenderSettings.fog = false;
+                RenderSettings.ambientMode = AmbientMode.Flat;
+                RenderSettings.ambientLight = new Color(.32f, .37f, .45f);
+                RenderSettings.ambientIntensity = 1f;
+                renderAction?.Invoke();
+            }
+            finally
+            {
+                RenderSettings.fog = fog;
+                RenderSettings.ambientMode = ambientMode;
+                RenderSettings.ambientLight = ambient;
+                RenderSettings.ambientIntensity = ambientIntensity;
+                for (int i = 0; i < lights.Length; i++)
+                    if (masked[i] && lights[i] != null) lights[i].cullingMask = savedMasks[i];
+            }
+        }
+
+        internal static Texture2D Take(Camera camera, string name, int width, int height)
+        {
+            RenderTexture target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
+            RenderTexture previous = RenderTexture.active;
+            Texture2D photo = null;
+            try
+            {
+                camera.targetTexture = target;
+                camera.Render();
+                RenderTexture.active = target;
+                photo = new Texture2D(width, height, TextureFormat.RGB24, false)
+                {
+                    name = name,
+                    hideFlags = HideFlags.DontSave,
+                    filterMode = FilterMode.Bilinear,
+                    wrapMode = TextureWrapMode.Clamp
+                };
+                photo.ReadPixels(new Rect(0f, 0f, width, height), 0, 0, false);
+                photo.Apply(false, true);
+                return photo;
+            }
+            catch
+            {
+                if (photo != null) Object.Destroy(photo);
+                throw;
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+            }
         }
     }
 }

@@ -763,15 +763,15 @@ namespace TeslaRoadster.EditorTools
 
             // Last-control bounds derived independently from each tab's Draw*Tab row increments.
             // The viewport is capped by the modal's 570 px height (384 px after header/footer).
-            float[] lastControlBottom = { 459f, 347f, 324f, 330f, 537f, 322f };
+            float[] lastControlBottom = { 762f, 453f, 519f, 869f, 709f, 372f };
             float modalHeight = 570f;
             float viewportHeight = modalHeight - 120f - 58f - 8f;
             for (int tab = 0; tab < lastControlBottom.Length; tab++)
             {
                 float estimated = Convert.ToSingle(estimate.Invoke(null, new object[] { tab }));
                 float scrollContentHeight = Mathf.Max(viewportHeight, estimated);
-                bool fits = scrollContentHeight >= lastControlBottom[tab] - 1f;
-                Check(fits, "Settings tab " + tab + " content-height estimate covers hard-coded last-control bound (estimated=" + estimated + ", required=" + lastControlBottom[tab] + ")");
+                bool fits = scrollContentHeight >= lastControlBottom[tab] && scrollContentHeight <= lastControlBottom[tab] + 32f;
+                Check(fits, "Settings tab " + tab + " scroll area reaches the last control with at most 32 px of bottom space (content=" + scrollContentHeight + ", last=" + lastControlBottom[tab] + ")");
             }
         }
 
@@ -817,14 +817,12 @@ namespace TeslaRoadster.EditorTools
         {
             MethodInfo layout = FindMethod(typeof(AuroraIslandCamera), "GetControlHintsRect", 5);
             MethodInfo measure = FindMethod(typeof(AuroraIslandCamera), "MeasureControlHints", 2);
-            Type navigationHudType = typeof(AuroraIslandCamera).Assembly.GetType("TeslaRoadster.UI.AuroraNavigationHud");
-            MethodInfo minimapLayout = FindMethod(navigationHudType, "GetMinimapRect", 2);
             BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
             FieldInfo padXField = typeof(AuroraIslandCamera).GetField("ControlHintsPadX", flags);
             FieldInfo padYField = typeof(AuroraIslandCamera).GetField("ControlHintsPadY", flags);
             FieldInfo scrollbarField = typeof(AuroraIslandCamera).GetField("ControlHintsScrollbarWidth", flags);
             FieldInfo hintsField = typeof(AuroraIslandCamera).GetField("ControlHints", flags);
-            bool available = layout != null && measure != null && minimapLayout != null && padXField != null && padYField != null && scrollbarField != null && hintsField != null;
+            bool available = layout != null && measure != null && padXField != null && padYField != null && scrollbarField != null && hintsField != null;
             Check(available, "Production control-hint layout/measurement helpers and padding are available");
             if (!available) return;
             Array hints = hintsField.GetValue(null) as Array;
@@ -849,10 +847,12 @@ namespace TeslaRoadster.EditorTools
                         float sh = resolutions[r, 1] / AuroraLiquidGlass.Scale;
                         // Supply the current OnGUI reserved HUD regions. Wrapping, panel sizing and
                         // scroll-content height are calculated by the actual production helpers.
-                        const float speedoWidth = 320f, speedoHeight = 153f, margin = 16f, gap = 12f;
-                        float bottom = sh - margin;
-                        Rect minimap = (Rect)minimapLayout.Invoke(null, new object[] { sw, bottom });
-                        Rect speedometer = new Rect(sw - speedoWidth - margin, bottom - speedoHeight, speedoWidth, speedoHeight);
+                        const float gap = 12f;
+                        var top = AuroraIslandCamera.ComputeDriveTopHudLayout(sw, sh, AuroraPlayMode.FreeRoam,
+                            true, false, false, 0, false, false);
+                        var lower = AuroraIslandCamera.ComputeDriveLowerHudLayout(sw, sh, top, 0);
+                        Rect minimap = lower.Minimap, speedometer = lower.Speedometer;
+                        float bottom = minimap.yMax;
                         float left = minimap.xMax + gap, right = speedometer.x - gap;
                         object[] args = { left, bottom, right, Mathf.Min(minimap.height, speedometer.height), 0f };
                         Rect rect = (Rect)layout.Invoke(null, args);

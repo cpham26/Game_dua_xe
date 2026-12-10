@@ -58,6 +58,7 @@ namespace TeslaRoadster.EditorTools
         private const string Root = AuroraAirportImporter.Folder;
         private const string Prefabs = Root + "/Prefabs";
         private const string Materials = Root + "/Materials";
+#pragma warning disable CS0649 // Populated via UnityEngine.JsonUtility.FromJson
         [Serializable] private sealed class MaterialSpec
         {
             public string name, color, texture;
@@ -74,6 +75,7 @@ namespace TeslaRoadster.EditorTools
             public MaterialSpec[] materials;
             public Placement[] placements, parked_aircraft;
         }
+#pragma warning restore CS0649
 
         [MenuItem("Aurora/Airport/Build prepared prefabs and preview scene")]
         public static void BuildPreparedAssets()
@@ -123,6 +125,7 @@ namespace TeslaRoadster.EditorTools
                 var importer = (ModelImporter)AssetImporter.GetAtPath(path);
                 foreach (var source in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Material>())
                 {
+                    if (AuroraEnvironmentArt.IsRealismMaterial(source)) continue;
                     string name = source.name;
                     int suffix = name.IndexOf('.');
                     if (suffix >= 0) name = name.Substring(0, suffix);
@@ -307,6 +310,7 @@ namespace TeslaRoadster.EditorTools
                 var slots = renderer.sharedMaterials;
                 for (int i=0;i<slots.Length;i++)
                 {
+                    if (AuroraEnvironmentArt.IsRealismMaterial(slots[i])) continue;
                     if (!slots[i]) throw new InvalidOperationException("Null source material on "+renderer.name);
                     string name = slots[i].name.Split('.')[0];
                     var material = AssetDatabase.LoadAssetAtPath<Material>(Materials+"/"+name+".mat");

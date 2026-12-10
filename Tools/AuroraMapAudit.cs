@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -16,6 +17,50 @@ namespace TeslaRoadster.EditorTools
     {
         private static readonly List<string> Lines = new List<string>();
         private static int failures;
+
+        public static void RunExportBatch()
+        {
+            Lines.Clear();
+            failures = 0;
+            try
+            {
+                string marker = Path.Combine(AuroraWindowsExporter.ProjectRoot, "AuroraFullAudit.fixture");
+                if (!File.Exists(marker)) throw new InvalidOperationException("Run the export audit only in a disposable fixture.");
+
+                bool rejectsAssets = false;
+                try { AuroraWindowsExporter.CreateOutputDirectory(Application.dataPath); }
+                catch (InvalidOperationException) { rejectsAssets = true; }
+                Check(rejectsAssets, "The exporter rejects an output path inside Assets");
+
+                string probe = Path.Combine(AuroraWindowsExporter.DefaultOutputParent, "FolderAllocationProbe");
+                string first = AuroraWindowsExporter.CreateOutputDirectory(probe);
+                string second = AuroraWindowsExporter.CreateOutputDirectory(probe);
+                Check(first != second && Directory.Exists(first) && Directory.Exists(second),
+                    "Multiple exports keep separate output directories");
+
+                BuildReport report = AuroraWindowsExporter.Build(AuroraWindowsExporter.DefaultOutputParent, out string folder);
+                Check(report.summary.result == BuildResult.Succeeded && report.summary.totalErrors == 0,
+                    "Release export: " + report.summary.result + "; errors: " + report.summary.totalErrors);
+                Lines.Add("Build warnings: " + report.summary.totalWarnings);
+                Check((report.summary.options & BuildOptions.Development) == 0, "The exporter produces a release player");
+                string executable = Path.Combine(folder, AuroraWindowsExporter.ExecutableName);
+                string data = Path.Combine(folder, Path.GetFileNameWithoutExtension(executable) + "_Data");
+                Check(File.Exists(executable) && File.Exists(Path.Combine(folder, "UnityPlayer.dll")) && Directory.Exists(data),
+                    "The executable, UnityPlayer.dll, and game data are packaged together");
+                Texture2D artwork = AssetDatabase.LoadAssetAtPath<Texture2D>(AuroraWindowsExporter.IconPath);
+                Texture2D[] windowsIcons = PlayerSettings.GetIcons(NamedBuildTarget.Standalone, IconKind.Application);
+                Check(artwork != null && artwork.width == artwork.height && windowsIcons.Length > 0 &&
+                    windowsIcons.All(icon => icon == artwork), "The exporter assigns the square Aurora artwork to every Windows application icon size");
+                Lines.Add("Executable: " + executable);
+            }
+            catch (Exception error)
+            {
+                Check(false, "Windows export exception: " + error);
+            }
+            Lines.Insert(0, "Outcome: " + (failures == 0 ? "PASS" : "FAIL"));
+            File.WriteAllLines("AuroraExportAudit.txt", Lines);
+            EditorApplication.Exit(failures == 0 ? 0 : 1);
+        }
 
         public static void RunBuildBatch()
         {
@@ -120,6 +165,9 @@ namespace TeslaRoadster.EditorTools
                         TerrainCollider terrainCollider = terrain.GetComponent<TerrainCollider>();
                         Check(terrainCollider != null && terrainCollider.enabled && terrainCollider.terrainData == terrain.terrainData,
                             "Terrain has an enabled collider matching its height data");
+                        Check(terrain.drawHeightmap && terrain.drawInstanced && terrain.materialTemplate != null &&
+                            terrain.materialTemplate.enableInstancing,
+                            "Terrain and its material declare the instanced renderer before building a player");
                     }
                 }
             }
@@ -499,7 +547,7 @@ namespace TeslaRoadster.EditorTools
                     RaycastHit hit = hits[i];
                     if (hit.point.y < point.y + .009f || !(hit.collider is TerrainCollider || hit.collider is MeshCollider)) continue;
                     buried++;
-                    Detail(buried, $"Covered road paint: {PathOf(paint.transform)} at {point}, under {hit.collider.name}");
+                    Detail(buried, $"Covered road paint: {PathOf(paint.transform)} at {point}, paintY={point.y:F3}, surfaceY={hit.point.y:F3}, rise={hit.point.y - point.y:F3} m, under {hit.collider.name}");
                     break;
                 }
             }

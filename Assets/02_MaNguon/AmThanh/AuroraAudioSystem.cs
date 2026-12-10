@@ -24,6 +24,12 @@ namespace TeslaRoadster.UI
             Checkpoint, Finish, Impact, HardLanding
         }
 
+        private enum ExtraClipId
+        {
+            FootstepAsphalt, FootstepDirt, DoorOpen, DoorClose,
+            AsphaltRoll, DirtRoll, WetSpray, TireScrub
+        }
+
         private static readonly float[,] MusicChords =
         {
             { 55f, 220f, 261.63f, 329.63f, 493.88f }, // Am(add9)
@@ -54,25 +60,41 @@ namespace TeslaRoadster.UI
         private readonly List<AudioSource> destroyedSources = new List<AudioSource>();
         private readonly List<AudioListener> destroyedListeners = new List<AudioListener>();
         private readonly AudioClip[] clips = new AudioClip[(int)ClipId.HardLanding + 1];
+        private readonly AudioClip[] extraClips = new AudioClip[(int)ExtraClipId.TireScrub + 1];
         private readonly AudioSource[] effectsVoices = new AudioSource[EffectsVoiceCount];
         private readonly AudioSource[] uiVoices = new AudioSource[4];
         private AudioSource oceanSource;
         private AudioSource windSource;
         private AudioSource rainSource;
         private AudioSource musicSource;
+        private AudioSource roadRollSource;
+        private AudioSource surfaceOverlaySource;
+        private AudioSource tireSkidSource;
         private AudioListener ownedListener;
+        private AudioLowPassFilter ownedLowPassFilter;
         private int effectsCursor;
         private int uiCursor;
         private bool applicationPaused;
         private bool worldPaused;
         private bool backgroundLoopsNeedRestart;
         private bool initialized;
+        private bool volumesDirty = true;
+        private bool cockpitMuffled;
+        private float currentCutoffHz = 22000f;
+        private float currentMuffleGain = 1f;
+        private float nextPreviewBlipTime;
         private Camera listenerCamera;
         private float nextListenerScanTime;
         private float ambienceMusic = .16f;
         private float ambienceOcean;
         private float ambienceWind;
         private float ambienceRain;
+        private float speedWindBoost;
+        private float roadRollLevel;
+        private float surfaceOverlayLevel;
+        private float tireSkidLevel;
+        private float lastRoadUpdateUnscaledTime = -10f;
+        private bool surfaceOverlayIsWet;
 
         public static AuroraAudioSystem Instance
         {
@@ -206,11 +228,13 @@ namespace TeslaRoadster.UI
 
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
         {
+            nextListenerScanTime = 0f;
             RefreshAudioListener();
         }
 
         private void HandleSettingsChanged()
         {
+            volumesDirty = true;
             ApplyVolumes();
         }
 
@@ -219,8 +243,23 @@ namespace TeslaRoadster.UI
             if (!initialized || shuttingDown) return;
             UpdatePauseState();
             RefreshAudioListener();
-            UpdateIslandAmbience(Time.unscaledDeltaTime);
-            ApplyVolumes();
+        }
+
+        private void LateUpdate()
+        {
+            if (!initialized || shuttingDown) return;
+            float dt = Time.unscaledDeltaTime;
+            UpdateCockpitMuffling(dt);
+            UpdateIslandAmbience(dt);
+            UpdateRoadAudioDecay(dt);
+            if (volumesDirty)
+            {
+                ApplyVolumes();
+            }
+            else
+            {
+                SyncContinuousLoopVolumes();
+            }
         }
 
         private void UpdatePauseState()
@@ -265,7 +304,7 @@ namespace TeslaRoadster.UI
                 }
             }
             if (Time.unscaledTime < nextListenerScanTime && main == listenerCamera) return;
-            nextListenerScanTime = Time.unscaledTime + .5f;
+            nextListenerScanTime = Time.unscaledTime + 4.0f;
             PruneDestroyedObjects();
             if (ownedListener != null && (main == null || ownedListener.gameObject != main.gameObject))
             {
@@ -311,6 +350,26 @@ namespace TeslaRoadster.UI
                 if (listener.enabled) listener.enabled = false;
             }
             if (selected != null && !selected.enabled) selected.enabled = true;
+
+            SyncLowPassFilterHost(selected);
+        }
+
+        private void SyncLowPassFilterHost(AudioListener selected)
+        {
+            if (ownedLowPassFilter != null && (selected == null || ownedLowPassFilter.gameObject != selected.gameObject))
+            {
+                ownedLowPassFilter.enabled = false;
+                SafeDestroy(ownedLowPassFilter);
+                ownedLowPassFilter = null;
+            }
+            if (selected != null && ownedLowPassFilter == null && selected.GetComponent<AudioLowPassFilter>() == null)
+            {
+                ownedLowPassFilter = selected.gameObject.AddComponent<AudioLowPassFilter>();
+                ownedLowPassFilter.hideFlags = HideFlags.DontSave;
+                ownedLowPassFilter.cutoffFrequency = currentCutoffHz;
+                ownedLowPassFilter.lowpassResonanceQ = 1.0f;
+                ownedLowPassFilter.enabled = currentCutoffHz < 21500f;
+            }
         }
 
         private void PruneDestroyedObjects()
@@ -335,6 +394,15 @@ namespace TeslaRoadster.UI
 
         private void RestoreAudioListeners(bool destroyOwned = true)
         {
+            if (ownedLowPassFilter != null)
+            {
+                ownedLowPassFilter.enabled = false;
+                if (destroyOwned)
+                {
+                    SafeDestroy(ownedLowPassFilter);
+                    ownedLowPassFilter = null;
+                }
+            }
             if (ownedListener != null)
             {
                 ownedListener.enabled = false;
@@ -375,6 +443,111 @@ namespace TeslaRoadster.UI
                 };
                 clips[i] = CreateClip(id, seconds);
             }
+            for (int i = 0; i < extraClips.Length; i++)
+            {
+                ExtraClipId extraId = (ExtraClipId)i;
+                float seconds = extraId switch
+                {
+                    ExtraClipId.FootstepAsphalt => .14f,
+                    ExtraClipId.FootstepDirt => .18f,
+                    ExtraClipId.DoorOpen => .22f,
+                    ExtraClipId.DoorClose => .24f,
+                    ExtraClipId.TireScrub => 1.2f,
+                    _ => 1.6f
+                };
+                extraClips[i] = CreateExtraClip(extraId, seconds);
+            }
+        }
+
+        private static AudioClip CreateExtraClip(ExtraClipId id, float seconds)
+        {
+            int count = Mathf.Max(64, Mathf.CeilToInt(SampleRate * seconds));
+            var samples = new float[count];
+            uint seed = 0x517CC1B7u ^ ((uint)id + 17u) * 0x9E3779B9u;
+            float lowNoise = 0f, midNoise = 0f, bandPrev = 0f;
+            bool looped = id is ExtraClipId.AsphaltRoll or ExtraClipId.DirtRoll or ExtraClipId.WetSpray or ExtraClipId.TireScrub;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float white = NextNoise(ref seed);
+                lowNoise += (white - lowNoise) * .06f;
+                midNoise += (white - midNoise) * .32f;
+                float mid = midNoise - lowNoise;
+                float high = white - midNoise;
+                bandPrev += (mid - bandPrev) * .22f;
+                float value;
+
+                switch (id)
+                {
+                    case ExtraClipId.FootstepAsphalt:
+                    {
+                        float attack = Mathf.Clamp01(t / .003f);
+                        float tap = Oscillate(155f * t + .2f * (1f - Mathf.Exp(-38f * t))) * .28f * Mathf.Exp(-42f * t);
+                        float heel = (mid * .42f + high * .18f) * Mathf.Exp(-55f * t);
+                        value = attack * (tap + heel);
+                        break;
+                    }
+                    case ExtraClipId.FootstepDirt:
+                    {
+                        float attack = Mathf.Clamp01(t / .006f);
+                        float crunch = (mid * .46f + high * .24f) * (.55f + .45f * Oscillate(36f * t)) * Mathf.Exp(-26f * t);
+                        float thump = lowNoise * .35f * Mathf.Exp(-24f * t);
+                        value = attack * (crunch + thump);
+                        break;
+                    }
+                    case ExtraClipId.DoorOpen:
+                    {
+                        float latch = Tone(t, .042f, 520f, .24f, .003f) + Tone(t - .022f, .052f, 340f, .20f, .004f);
+                        float swing = Mathf.Clamp01(t / .015f) * mid * .18f * Mathf.Exp(-14f * t);
+                        value = latch + swing;
+                        break;
+                    }
+                    case ExtraClipId.DoorClose:
+                    {
+                        float attack = Mathf.Clamp01(t / .003f);
+                        float thud = Oscillate(62f * t + .55f * (1f - Mathf.Exp(-34f * t))) * .56f * Mathf.Exp(-21f * t);
+                        float latch = Tone(t - .014f, .045f, 410f, .16f, .003f);
+                        value = attack * (thud + lowNoise * .48f * Mathf.Exp(-18f * t) + latch);
+                        break;
+                    }
+                    case ExtraClipId.AsphaltRoll:
+                        value = lowNoise * .36f + bandPrev * .24f + mid * .055f;
+                        break;
+                    case ExtraClipId.DirtRoll:
+                        value = lowNoise * .30f + mid * .26f * (.72f + .28f * Oscillate(19f * t)) + high * .12f;
+                        break;
+                    case ExtraClipId.WetSpray:
+                        value = mid * .22f + high * .24f + lowNoise * .08f;
+                        break;
+                    case ExtraClipId.TireScrub:
+                    {
+                        float squeal = .22f * Oscillate(t * 790f + .35f * Oscillate(t * 9f))
+                            + .14f * Oscillate(t * 1185f + .25f * Oscillate(t * 13f))
+                            + .08f * Oscillate(t * 1580f);
+                        value = squeal * .62f + mid * .26f + high * .08f;
+                        break;
+                    }
+                    default:
+                        value = 0f;
+                        break;
+                }
+                samples[i] = Mathf.Clamp(value, -0.95f, 0.95f);
+            }
+
+            if (looped)
+                samples = MakeSeamlessLoop(samples, Mathf.RoundToInt(SampleRate * .14f));
+            else
+            {
+                int releaseSamples = Mathf.Min(count / 2, Mathf.RoundToInt(SampleRate * .008f));
+                for (int i = 0; i < releaseSamples; i++)
+                    samples[count - 1 - i] *= Mathf.SmoothStep(0f, 1f, i / (float)(releaseSamples - 1));
+            }
+
+            AudioClip clip = AudioClip.Create("Aurora FX " + id, samples.Length, 1, SampleRate, false);
+            clip.hideFlags = HideFlags.DontSave;
+            clip.SetData(samples, 0);
+            return clip;
         }
 
         private static AudioClip CreateClip(ClipId id, float seconds)
@@ -408,14 +581,27 @@ namespace TeslaRoadster.UI
                 {
                     case ClipId.EngineA:
                     case ClipId.EngineB:
+                    {
+                        float cycles = t * engineHz;
+                        float evWhine = id == ClipId.EngineB
+                            ? .016f * Oscillate(cycles * 12f + .07f) + .009f * Oscillate(cycles * 18f + .13f)
+                            : .012f * Oscillate(cycles * 12f + .05f) + .007f * Oscillate(cycles * 16f + .11f);
+                        value = fundamental * Oscillate(cycles) + secondHarmonic * Oscillate(cycles * 2f + .03f)
+                            + thirdHarmonic * Oscillate(cycles * 3f + .11f) + fourthHarmonic * Oscillate(cycles * 4f + .17f)
+                            + sixthHarmonic * Oscillate(cycles * 6f + .21f) + ninthHarmonic * Oscillate(cycles * 9f + .19f)
+                            + evWhine;
+                        break;
+                    }
                     case ClipId.EngineJeep:
                     case ClipId.EngineBuggy:
                     case ClipId.EngineMonster:
                     {
                         float cycles = t * engineHz;
+                        float icePulse = .045f * Oscillate(cycles * 5f + .09f) + .026f * Oscillate(cycles * 7f + .15f);
                         value = fundamental * Oscillate(cycles) + secondHarmonic * Oscillate(cycles * 2f + .03f)
                             + thirdHarmonic * Oscillate(cycles * 3f + .11f) + fourthHarmonic * Oscillate(cycles * 4f + .17f)
-                            + sixthHarmonic * Oscillate(cycles * 6f + .21f) + ninthHarmonic * Oscillate(cycles * 9f + .19f);
+                            + sixthHarmonic * Oscillate(cycles * 6f + .21f) + ninthHarmonic * Oscillate(cycles * 9f + .19f)
+                            + icePulse;
                         break;
                     }
                     case ClipId.Nitro:
@@ -597,6 +783,12 @@ namespace TeslaRoadster.UI
             windSource = CreateSource(gameObject, "Island Breeze", ClipId.Wind, true, false, world: true, bus: AudioBus.Ambience);
             rainSource = CreateSource(gameObject, "Island Rain", ClipId.Rain, true, false, world: true, bus: AudioBus.Ambience);
             musicSource = CreateSource(gameObject, "Aurora Original Score", ClipId.Music, true, false, world: true, bus: AudioBus.Music);
+            musicSource.bypassListenerEffects = true;
+
+            roadRollSource = CreateExtraLoopSource("Vehicle Surface Roll", ExtraClipId.AsphaltRoll, AudioBus.Effects);
+            surfaceOverlaySource = CreateExtraLoopSource("Vehicle Surface Detail", ExtraClipId.DirtRoll, AudioBus.Effects);
+            tireSkidSource = CreateExtraLoopSource("Vehicle Tire Scrub", ExtraClipId.TireScrub, AudioBus.Effects);
+
             oceanSource.Play();
             windSource.Play();
             rainSource.Play();
@@ -612,8 +804,18 @@ namespace TeslaRoadster.UI
             {
                 uiVoices[i] = CreatePooledVoice("UI Effect Voice " + (i + 1), world: false);
                 uiVoices[i].ignoreListenerPause = true;
+                uiVoices[i].bypassListenerEffects = true;
                 Prewarm(uiVoices[i]);
             }
+        }
+
+        private AudioSource CreateExtraLoopSource(string sourceName, ExtraClipId extraId, AudioBus bus)
+        {
+            AudioSource source = CreateSource(gameObject, sourceName, null, true, false, world: true, bus: bus);
+            source.clip = extraClips[(int)extraId];
+            sourceBaseGains[source] = 0f;
+            source.volume = 0f;
+            return source;
         }
 
         private AudioSource CreatePooledVoice(string sourceName, bool world)
@@ -742,6 +944,9 @@ namespace TeslaRoadster.UI
         public void PlayIndicator(Vector3 position) => PlayOneShot(ClipId.Indicator, position, spatial: true, volume: .42f, world: true);
         public void PlayLightSwitch(Vector3 position) => PlayOneShot(ClipId.LightSwitch, position, spatial: true, volume: .48f, world: true);
         public void PlayHorn(Vector3 position) => PlayOneShot(ClipId.Horn, position, spatial: true, volume: .72f, world: true);
+        public void PlayNpcHorn(Vector3 position, float pitch = 1f, float volume = .48f) =>
+            PlayOneShot(ClipId.Horn, position, spatial: true, volume: Mathf.Clamp(volume, .15f, .65f),
+                pitch: Mathf.Clamp(pitch, .65f, 1.45f), world: true);
         public void PlayNitroIgnite(Vector3 position) => PlayOneShot(ClipId.NitroIgnite, position, spatial: true, volume: .57f, world: true);
         public void PlayNitroRelease(Vector3 position) => PlayOneShot(ClipId.NitroRelease, position, spatial: true, volume: .41f, world: true);
 
@@ -761,9 +966,103 @@ namespace TeslaRoadster.UI
                 pitch: Mathf.Lerp(1.08f, .80f, severity), world: true);
         }
 
-        private void PlayOneShot(ClipId id, Vector3 position = default, bool spatial = false, float volume = 1f, float pitch = 1f, bool world = false)
+        public void PlayFootstep(Vector3 position, bool onDirt, bool sprinting)
+        {
+            AudioClip clip = extraClips[(int)(onDirt ? ExtraClipId.FootstepDirt : ExtraClipId.FootstepAsphalt)];
+            float vol = sprinting ? .44f : .26f;
+            float pitch = UnityEngine.Random.Range(sprinting ? .96f : .88f, sprinting ? 1.16f : 1.06f);
+            PlayOneShotClip(clip, position, spatial: true, volume: vol, pitch: pitch, world: true);
+        }
+
+        public void PlayDoorLatch(Vector3 position, bool opening)
+        {
+            AudioClip clip = extraClips[(int)(opening ? ExtraClipId.DoorOpen : ExtraClipId.DoorClose)];
+            PlayOneShotClip(clip, position, spatial: true, volume: opening ? .48f : .64f,
+                pitch: opening ? 1.04f : .96f, world: true);
+        }
+
+        public void SetCockpitMuffling(bool muffled)
+        {
+            cockpitMuffled = muffled;
+        }
+
+        public void UpdateRoadAndTireAudio(float speedMs, float slip, bool onDirt, bool wet, bool grounded, bool braking, bool active)
+        {
+            if (!initialized || shuttingDown) return;
+            lastRoadUpdateUnscaledTime = Time.unscaledTime;
+            float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0f, .1f);
+
+            float groundSpeed01 = active && grounded ? Mathf.Clamp01((speedMs - 1.2f) / 48f) : 0f;
+            float targetRoad = groundSpeed01 > 0f ? (.025f + groundSpeed01 * .135f) * (onDirt ? .65f : 1f) : 0f;
+            float targetSurface = groundSpeed01 > 0f && (onDirt || wet)
+                ? groundSpeed01 * (onDirt ? .16f : .14f) : 0f;
+            float scrubInput = active && grounded && speedMs > 2.2f
+                ? Mathf.Clamp01((slip - .18f) * 1.65f + (braking && speedMs > 8f ? .24f : 0f))
+                : 0f;
+            float targetSkid = scrubInput * (onDirt ? .06f : wet ? .09f : .15f);
+            float targetSpeedWind = active ? Mathf.Clamp01((speedMs - 18f) / 62f) * .16f : 0f;
+
+            roadRollLevel = Mathf.MoveTowards(roadRollLevel, targetRoad, dt * 1.4f);
+            surfaceOverlayLevel = Mathf.MoveTowards(surfaceOverlayLevel, targetSurface, dt * 1.5f);
+            tireSkidLevel = Mathf.MoveTowards(tireSkidLevel, targetSkid, dt * 2.4f);
+            speedWindBoost = Mathf.MoveTowards(speedWindBoost, targetSpeedWind, dt * .8f);
+
+            if (surfaceOverlaySource != null && (onDirt || wet))
+            {
+                bool wantWet = !onDirt && wet;
+                if (wantWet != surfaceOverlayIsWet)
+                {
+                    surfaceOverlayIsWet = wantWet;
+                    AudioClip targetClip = extraClips[(int)(wantWet ? ExtraClipId.WetSpray : ExtraClipId.DirtRoll)];
+                    if (surfaceOverlaySource.clip != targetClip)
+                    {
+                        bool playing = surfaceOverlaySource.isPlaying;
+                        surfaceOverlaySource.Stop();
+                        surfaceOverlaySource.clip = targetClip;
+                        if (playing && !worldPaused) surfaceOverlaySource.Play();
+                    }
+                }
+            }
+
+            if (roadRollSource != null) roadRollSource.pitch = Mathf.Lerp(.78f, 1.36f, groundSpeed01);
+            if (surfaceOverlaySource != null) surfaceOverlaySource.pitch = Mathf.Lerp(.85f, 1.32f, groundSpeed01);
+            if (tireSkidSource != null) tireSkidSource.pitch = Mathf.Lerp(.92f, 1.18f, Mathf.Clamp01(slip));
+
+            SyncRoadLoopPlayback(roadRollSource, roadRollLevel);
+            SyncRoadLoopPlayback(surfaceOverlaySource, surfaceOverlayLevel);
+            SyncRoadLoopPlayback(tireSkidSource, tireSkidLevel);
+        }
+
+        internal void PlayAudioPreviewBlip(float busGain01)
         {
             if (!initialized || !isActiveAndEnabled || shuttingDown) return;
+            if (Time.unscaledTime < nextPreviewBlipTime) return;
+            nextPreviewBlipTime = Time.unscaledTime + .11f;
+            if (uiVoices.Length == 0) return;
+            int idx = uiCursor++ % uiVoices.Length;
+            if (idx < 0) idx += uiVoices.Length;
+            AudioSource source = uiVoices[idx];
+            if (source == null) return;
+            float scaled = Mathf.Clamp01(busGain01);
+            source.Stop();
+            source.clip = GetClip(ClipId.UiClick);
+            source.loop = false;
+            source.spatialBlend = 0f;
+            source.pitch = Mathf.Lerp(.86f, 1.14f, scaled);
+            source.ignoreListenerPause = true;
+            source.bypassListenerEffects = true;
+            sourceBaseGains[source] = .48f * scaled;
+            sourceBuses[source] = AudioBus.Effects;
+            source.volume = .48f * MasterLevel * scaled;
+            source.Play();
+        }
+
+        private void PlayOneShot(ClipId id, Vector3 position = default, bool spatial = false, float volume = 1f, float pitch = 1f, bool world = false) =>
+            PlayOneShotClip(GetClip(id), position, spatial, volume, pitch, world);
+
+        private void PlayOneShotClip(AudioClip clip, Vector3 position = default, bool spatial = false, float volume = 1f, float pitch = 1f, bool world = false)
+        {
+            if (!initialized || !isActiveAndEnabled || shuttingDown || clip == null) return;
             if (world)
             {
                 UpdatePauseState();
@@ -771,21 +1070,43 @@ namespace TeslaRoadster.UI
             }
             AudioSource[] pool = world ? effectsVoices : uiVoices;
             if (pool.Length == 0) return;
-            AudioSource source = world ? effectsVoices[effectsCursor++ % effectsVoices.Length] : uiVoices[uiCursor++ % uiVoices.Length];
+            int cursor = world ? effectsCursor++ : uiCursor++;
+            int preferred = cursor % pool.Length;
+            if (preferred < 0) preferred += pool.Length;
+            AudioSource source = pool[preferred];
+            if (source != null && source.isPlaying)
+            {
+                for (int offset = 1; offset < pool.Length; offset++)
+                {
+                    int candidateIndex = (preferred + offset) % pool.Length;
+                    AudioSource candidate = pool[candidateIndex];
+                    if (candidate != null && !candidate.isPlaying)
+                    {
+                        pool[preferred] = candidate;
+                        pool[candidateIndex] = source;
+                        source = candidate;
+                        break;
+                    }
+                }
+            }
             if (source == null) return;
             source.Stop();
-            source.clip = GetClip(id);
+            source.clip = clip;
             source.loop = false;
             source.spatialBlend = spatial ? 1f : 0f;
             source.transform.position = position;
             source.pitch = pitch;
             SetSourceGain(source, volume, AudioBus.Effects);
-            if (!world) source.ignoreListenerPause = true;
+            if (!world)
+            {
+                source.ignoreListenerPause = true;
+                source.bypassListenerEffects = true;
+            }
             source.Play();
         }
 
-        private float MasterLevel => Mathf.Clamp01(AuroraGameSettings.Instance != null ? AuroraGameSettings.Instance.MasterVolume : .85f);
-        private float EffectsLevel => MasterLevel * Mathf.Clamp01(AuroraGameSettings.Instance != null ? AuroraGameSettings.Instance.EffectsVolume : .85f);
+        private float MasterLevel => Mathf.Clamp01(AuroraGameSettings.Instance != null ? AuroraGameSettings.Instance.MasterVolume : 1f);
+        private float EffectsLevel => MasterLevel * Mathf.Clamp01(AuroraGameSettings.Instance != null ? AuroraGameSettings.Instance.EffectsVolume : .80f);
         private float GetBusLevel(AudioBus bus)
         {
             AuroraGameSettings settings = AuroraGameSettings.Instance;
@@ -801,36 +1122,122 @@ namespace TeslaRoadster.UI
 
         private void ApplyVolumes()
         {
+            volumesDirty = false;
+            if (musicSource != null) sourceBaseGains[musicSource] = ambienceMusic;
+            if (oceanSource != null) sourceBaseGains[oceanSource] = ambienceOcean * currentMuffleGain;
+            if (windSource != null) sourceBaseGains[windSource] = (ambienceWind + speedWindBoost) * currentMuffleGain;
+            if (rainSource != null) sourceBaseGains[rainSource] = ambienceRain * Mathf.Lerp(.72f, 1f, currentMuffleGain);
+            if (roadRollSource != null) sourceBaseGains[roadRollSource] = roadRollLevel;
+            if (surfaceOverlaySource != null) sourceBaseGains[surfaceOverlaySource] = surfaceOverlayLevel;
+            if (tireSkidSource != null) sourceBaseGains[tireSkidSource] = tireSkidLevel;
+
             foreach (KeyValuePair<AudioSource, float> item in sourceBaseGains)
             {
                 AudioSource source = item.Key;
                 if (source != null && sourceBuses.TryGetValue(source, out AudioBus bus))
                     source.volume = item.Value * GetBusLevel(bus);
             }
-            if (musicSource != null) SetSourceGain(musicSource, ambienceMusic, AudioBus.Music);
-            if (oceanSource != null) SetSourceGain(oceanSource, ambienceOcean, AudioBus.Ambience);
-            if (windSource != null) SetSourceGain(windSource, ambienceWind, AudioBus.Ambience);
-            if (rainSource != null) SetSourceGain(rainSource, ambienceRain, AudioBus.Ambience);
+        }
+
+        private void SyncContinuousLoopVolumes()
+        {
+            float ambBus = GetBusLevel(AudioBus.Ambience);
+            float fxBus = GetBusLevel(AudioBus.Effects);
+            UpdateSingleSourceGain(oceanSource, ambienceOcean * currentMuffleGain, ambBus);
+            UpdateSingleSourceGain(windSource, (ambienceWind + speedWindBoost) * currentMuffleGain, ambBus);
+            UpdateSingleSourceGain(rainSource, ambienceRain * Mathf.Lerp(.72f, 1f, currentMuffleGain), ambBus);
+            UpdateSingleSourceGain(roadRollSource, roadRollLevel, fxBus);
+            UpdateSingleSourceGain(surfaceOverlaySource, surfaceOverlayLevel, fxBus);
+            UpdateSingleSourceGain(tireSkidSource, tireSkidLevel, fxBus);
+        }
+
+        private void UpdateSingleSourceGain(AudioSource source, float baseGain, float busLevel)
+        {
+            if (source == null) return;
+            baseGain = Mathf.Clamp01(baseGain);
+            sourceBaseGains[source] = baseGain;
+            float vol = baseGain * busLevel;
+            if (Mathf.Abs(source.volume - vol) > 1e-5f) source.volume = vol;
+        }
+
+        private void SyncRoadLoopPlayback(AudioSource source, float level)
+        {
+            if (source == null) return;
+            if (worldPaused || level <= .0015f)
+            {
+                if (!worldPaused && source.isPlaying) source.Stop();
+            }
+            else if (!source.isPlaying && source.enabled && source.gameObject.activeInHierarchy)
+            {
+                source.Play();
+            }
+        }
+
+        private void UpdateCockpitMuffling(float deltaTime)
+        {
+            bool allowMuffle = AuroraGameSettings.Instance == null || AuroraGameSettings.Instance.CabinAudioMuffling;
+            bool wantMuffle = cockpitMuffled && allowMuffle;
+            float dt = Mathf.Clamp(deltaTime, 0f, .1f);
+            float targetCutoff = wantMuffle ? 1450f : 22000f;
+            float targetGain = wantMuffle ? .62f : 1f;
+            float damp = 1f - Mathf.Exp(-10f * dt);
+            currentCutoffHz = Mathf.Lerp(currentCutoffHz, targetCutoff, damp);
+            currentMuffleGain = Mathf.Lerp(currentMuffleGain, targetGain, damp);
+            if (ownedLowPassFilter != null)
+            {
+                bool filterActive = currentCutoffHz < 21500f;
+                if (ownedLowPassFilter.enabled != filterActive) ownedLowPassFilter.enabled = filterActive;
+                if (filterActive) ownedLowPassFilter.cutoffFrequency = currentCutoffHz;
+            }
+        }
+
+        private void UpdateRoadAudioDecay(float deltaTime)
+        {
+            if (Time.unscaledTime - lastRoadUpdateUnscaledTime < .15f) return;
+            if (roadRollLevel <= 0f && surfaceOverlayLevel <= 0f && tireSkidLevel <= 0f && speedWindBoost <= 0f) return;
+            float dt = Mathf.Clamp(deltaTime, 0f, .1f);
+            roadRollLevel = Mathf.MoveTowards(roadRollLevel, 0f, dt * 1.8f);
+            surfaceOverlayLevel = Mathf.MoveTowards(surfaceOverlayLevel, 0f, dt * 1.8f);
+            tireSkidLevel = Mathf.MoveTowards(tireSkidLevel, 0f, dt * 2.5f);
+            speedWindBoost = Mathf.MoveTowards(speedWindBoost, 0f, dt * 1.2f);
+            SyncRoadLoopPlayback(roadRollSource, roadRollLevel);
+            SyncRoadLoopPlayback(surfaceOverlaySource, surfaceOverlayLevel);
+            SyncRoadLoopPlayback(tireSkidSource, tireSkidLevel);
         }
 
         private void UpdateIslandAmbience(float deltaTime)
         {
             AuroraEnvironmentController environment = AuroraEnvironmentController.Current;
-            AuroraGameSettings settings = AuroraGameSettings.Instance;
             bool inIsland = environment != null;
-            AuroraGameSettings.WeatherMode weather = settings != null ? settings.Weather : AuroraGameSettings.WeatherMode.Clear;
-            bool rain = inIsland && (weather == AuroraGameSettings.WeatherMode.Rain || weather == AuroraGameSettings.WeatherMode.Storm);
+            float rain = inIsland ? environment.RainIntensity : 0f;
+            float storm = inIsland ? environment.StormIntensity : 0f;
+            float dt = Mathf.Max(0f, deltaTime);
 
-            ambienceOcean = Mathf.MoveTowards(ambienceOcean, inIsland ? (rain ? .055f : .10f) : 0f, Mathf.Max(0f, deltaTime) * .28f);
-            ambienceWind = Mathf.MoveTowards(ambienceWind, inIsland ? (weather == AuroraGameSettings.WeatherMode.Storm ? .30f : .17f) : 0f, Mathf.Max(0f, deltaTime) * .35f);
-            ambienceRain = Mathf.MoveTowards(ambienceRain, rain ? (weather == AuroraGameSettings.WeatherMode.Storm ? .38f : .24f) : 0f, Mathf.Max(0f, deltaTime) * .42f);
+            float coastFactor = 1f;
+            if (inIsland && listenerCamera != null)
+            {
+                Vector3 pos = listenerCamera.transform.position;
+                float altFade = 1f - Mathf.InverseLerp(18f, 85f, pos.y) * .80f;
+                float nx = (pos.x - 190f * Mathf.Sin(pos.z / 1800f)) / 4870f;
+                float nz = pos.z / 7770f;
+                float radial = Mathf.Sqrt(nx * nx + nz * nz);
+                float shoreProximity = Mathf.Lerp(.38f, 1f, Mathf.InverseLerp(.35f, .92f, radial));
+                coastFactor = Mathf.Clamp(altFade * shoreProximity, .16f, 1f);
+            }
+
+            ambienceOcean = Mathf.MoveTowards(ambienceOcean, inIsland ? Mathf.Lerp(.10f, .052f, rain) * coastFactor : 0f, dt * .28f);
+            ambienceWind = Mathf.MoveTowards(ambienceWind, inIsland ? .14f + .07f * rain + .10f * storm : 0f, dt * .35f);
+            ambienceRain = Mathf.MoveTowards(ambienceRain, rain * .38f, dt * .42f);
         }
 
         private void Cleanup()
         {
-            if (!initialized && clips[0] == null && listenersToRestore.Count == 0) return;
+            if (!initialized && clips[0] == null && extraClips[0] == null && listenersToRestore.Count == 0 && ownedLowPassFilter == null) return;
             initialized = false;
             worldPaused = true;
+            cockpitMuffled = false;
+            currentCutoffHz = 22000f;
+            currentMuffleGain = 1f;
             RestoreAudioListeners();
             foreach (AudioSource source in ownedSources)
             {
@@ -845,11 +1252,24 @@ namespace TeslaRoadster.UI
             worldSources.Clear();
             sourceBuses.Clear();
             sourceBaseGains.Clear();
+            oceanSource = null;
+            windSource = null;
+            rainSource = null;
             musicSource = null;
+            roadRollSource = null;
+            surfaceOverlaySource = null;
+            tireSkidSource = null;
+            Array.Clear(effectsVoices, 0, effectsVoices.Length);
+            Array.Clear(uiVoices, 0, uiVoices.Length);
             for (int i = 0; i < clips.Length; i++)
             {
                 if (clips[i] != null) SafeDestroy(clips[i]);
                 clips[i] = null;
+            }
+            for (int i = 0; i < extraClips.Length; i++)
+            {
+                if (extraClips[i] != null) SafeDestroy(extraClips[i]);
+                extraClips[i] = null;
             }
         }
 
@@ -1035,8 +1455,6 @@ namespace TeslaRoadster.UI
                 motor.clip = audio.GetMotorClip(model);
                 lastModel = model;
             }
-            if (!motor.isPlaying) motor.Play();
-            if (!boost.isPlaying) boost.Play();
 
             bool driving = vehicle.isActiveAndEnabled && !vehicle.IsShowcaseParked && !body.isKinematic;
             float speed01 = driving ? Mathf.Clamp01(vehicle.SpeedKmh / Mathf.Max(1f, vehicle.ModelTopSpeedKmh)) : 0f;
@@ -1052,12 +1470,42 @@ namespace TeslaRoadster.UI
             motorLevel = Mathf.MoveTowards(motorLevel, targetMotor, dt * 1.2f);
             boostLevel = Mathf.MoveTowards(boostLevel, targetBoost, dt * 1.6f);
 
-            float motorPitch = Mathf.Lerp(.81f, 1.85f, speed01) + throttle * .15f;
-            motor.pitch = Mathf.MoveTowards(motor.pitch, motorPitch, dt * 2.2f);
+            float motorPitch;
+            if (model >= 2)
+            {
+                // Simulated 5-speed transmission cadence for off-road ICE vehicles.
+                float gearSpan = speed01 * 4.6f;
+                int gearIndex = Mathf.Clamp(Mathf.FloorToInt(gearSpan), 0, 4);
+                float gearPhase = gearSpan - gearIndex;
+                motorPitch = Mathf.Lerp(.78f + gearIndex * .11f, 1.48f + gearIndex * .08f, gearPhase) + throttle * .16f;
+            }
+            else
+            {
+                motorPitch = Mathf.Lerp(.81f, 1.92f, speed01) + throttle * .15f;
+            }
+            motor.pitch = Mathf.MoveTowards(motor.pitch, motorPitch, dt * (model >= 2 ? 3.2f : 2.2f));
             boost.pitch = Mathf.Lerp(.94f, 1.14f, speed01);
 
             audio.SetEngineSourceGain(motor, motorLevel);
             audio.SetEffectsSourceGain(boost, boostLevel);
+
+            if (driving || motorLevel > .0005f)
+            {
+                if (!motor.isPlaying) motor.Play();
+            }
+            else if (motor.isPlaying)
+            {
+                motor.Stop();
+            }
+
+            if (nitroActive || boostLevel > .0005f)
+            {
+                if (!boost.isPlaying) boost.Play();
+            }
+            else if (boost.isPlaying)
+            {
+                boost.Stop();
+            }
 
             bool left = driving && vehicle.LeftSignalLit;
             bool right = driving && vehicle.RightSignalLit;

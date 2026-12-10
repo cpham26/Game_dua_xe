@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$UnityEditor = 'C:\Program Files\Unity\Hub\Editor\6000.6.5f1\Editor\Unity.exe',
+    [string]$UnityEditor,
     [string]$FixtureDirectory,
     [ValidateSet('d3d11', 'd3d12')]
     [string]$GraphicsApi = 'd3d11',
@@ -10,6 +10,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $source = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+if (!$UnityEditor) {
+    $versionFile = Join-Path $source 'ProjectSettings\ProjectVersion.txt'
+    $version = ((Get-Content -LiteralPath $versionFile | Select-String '^m_EditorVersion:').Line -split ': ', 2)[1].Trim()
+    $UnityEditor = Join-Path $env:ProgramFiles "Unity\Hub\Editor\$version\Editor\Unity.exe"
+}
 function Get-ProductionScriptManifest([string]$ProjectDirectory) {
     @(Get-ChildItem -LiteralPath (Join-Path $ProjectDirectory 'Assets') -Filter '*.cs' -File -Recurse |
         Sort-Object FullName | ForEach-Object {
@@ -27,9 +32,10 @@ if (!(Test-Path -LiteralPath $UnityEditor -PathType Leaf)) {
 }
 
 if (!$FixtureDirectory) {
-    $temporaryRoot = Join-Path $env:LOCALAPPDATA 'Temp\opencode'
+    $tempRoot = if (![string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { Join-Path $env:LOCALAPPDATA 'Temp' } else { [IO.Path]::GetTempPath() }
+    $temporaryRoot = Join-Path $tempRoot 'opencode'
     if (!(Test-Path -LiteralPath $temporaryRoot -PathType Container)) {
-        throw "Expected isolated fixture root is unavailable: $temporaryRoot"
+        New-Item -Path $temporaryRoot -ItemType Directory -Force | Out-Null
     }
     $FixtureDirectory = Join-Path $temporaryRoot ('Aurora-Audio-Regression-' + [guid]::NewGuid().ToString('N'))
 }

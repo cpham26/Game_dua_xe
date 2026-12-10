@@ -28,4 +28,4 @@ Bộ sáu model này đã được cài vào game. Ảnh chụp trực tiếp t�
 
 ![Ba tay đua trong cabin](Cockpit-And-Hands.png)
 
-Ảnh gốc nằm trong `Before/`, `After/` và `PlayMode/`. [Ảnh góc nhìn thứ nhất](After/FinalVerified-Driver-FirstPerson-HeadHidden.png) kiểm tra việc giữ thân/tay và ẩn đầu.
+Ảnh gốc sau khi cập nhật nằm trong `After/` và `PlayMode/`. `Before/` giữ các góc chụp riêng và báo cáo của bản cũ. Các ảnh đã ghép vào bảng đối chiếu có thể lấy lại từ `Before/` ở commit `92e5c49`. [Ảnh góc nhìn thứ nhất](After/FinalVerified-Driver-FirstPerson-HeadHidden.png) kiểm tra việc giữ thân/tay và ẩn đầu.

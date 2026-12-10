@@ -132,9 +132,22 @@ Shader "Aurora/LiquidGlassUI"
 
                 if (_HasBackdrop > 0.5)
                 {
-                    half3 cleanBg = tex2D(_CleanBackdropTex, saturate(screenUV - refraction)).rgb;
-                    half3 blurBg = tex2D(_BackdropTex, saturate(screenUV - refraction * 0.43)).rgb;
-                    half3 bg = lerp(cleanBg, blurBg, saturate(_SpecParams.x + bevel * .20));
+                    float blurMix = saturate(_SpecParams.x + bevel * .20);
+                    half3 bg;
+                    if (_SpecParams.x <= 0.005)
+                    {
+                        bg = tex2D(_CleanBackdropTex, saturate(screenUV - refraction)).rgb;
+                    }
+                    else if (_SpecParams.x >= 0.995)
+                    {
+                        bg = tex2D(_BackdropTex, saturate(screenUV - refraction * 0.43)).rgb;
+                    }
+                    else
+                    {
+                        half3 cleanBg = tex2D(_CleanBackdropTex, saturate(screenUV - refraction)).rgb;
+                        half3 blurBg = tex2D(_BackdropTex, saturate(screenUV - refraction * 0.43)).rgb;
+                        bg = lerp(cleanBg, blurBg, blurMix);
+                    }
 
                     // Composite frosted glass in perceptual sRGB space so transparent white tint
                     // does not turn into chalky gray in Linear color space projects.

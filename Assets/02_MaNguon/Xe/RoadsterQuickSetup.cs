@@ -8,11 +8,6 @@ namespace TeslaRoadster.Vehicle
         public const string MONOCOQUE_CHASSIS_NAME = "Monocoque_Chassis_V6";
 
         private static Material sharedCarbonMat;
-        private static Material sharedShifterBezelMat;
-        private static Material sharedShifterSlotMat;
-        private static Material sharedShifterChromeMat;
-        private static Material sharedShifterKnobMat;
-        private static Material sharedShifterLedMat;
         private static Mesh cachedMonocoqueMesh;
 
         public static void SafeDestroy(UnityEngine.Object obj)
@@ -33,7 +28,6 @@ namespace TeslaRoadster.Vehicle
             Transform cockpit = carRoot.Find("Tesla_Cockpit_Interior");
             if (cockpit == null) return true;
             if (cockpit.Find(MONOCOQUE_CHASSIS_NAME) == null) return true;
-            if (cockpit.Find("Tesla_Gear_Shifter") == null) return true;
             if (cockpit.Find(RoadsterCabinDetail.DetailRootName) == null) return true;
             return false;
         }
@@ -50,7 +44,7 @@ namespace TeslaRoadster.Vehicle
             Transform existing = carRoot.Find("Tesla_Cockpit_Interior");
             if (existing != null)
             {
-                CreateOrGetGearShifter(existing);
+                HideLegacyGearShifter(existing);
                 if (existing.Find(MONOCOQUE_CHASSIS_NAME) == null)
                 {
                     if (cachedMonocoqueMesh == null) cachedMonocoqueMesh = BuildMonocoqueChassisMesh();
@@ -72,8 +66,8 @@ namespace TeslaRoadster.Vehicle
             Shader stdShader = Shader.Find("Standard");
             if (sharedCarbonMat == null)
             {
-                Shader carbonShader = Shader.Find("Metropolis/WheelPBR") ?? stdShader;
-                sharedCarbonMat = new Material(carbonShader) { name = "Mat_MonocoqueCarbon" };
+                Shader carbonShader = Resources.Load<Shader>("Shaders/MetropolisWheelPBR") ?? Shader.Find("Metropolis/WheelPBR") ?? stdShader;
+                sharedCarbonMat = new Material(carbonShader) { name = "Mat_MonocoqueCarbon", hideFlags = HideFlags.DontSave };
                 sharedCarbonMat.color = new Color(0.105f, 0.108f, 0.118f);
                 sharedCarbonMat.SetColor("_Color", new Color(0.105f, 0.108f, 0.118f));
                 sharedCarbonMat.SetFloat("_Metallic", 0.22f);
@@ -81,8 +75,6 @@ namespace TeslaRoadster.Vehicle
             }
             Material matCarbon = sharedCarbonMat;
             RoadsterCabinDetail.ConfigureCarbonMaterial(matCarbon);
-            // The shifter pivot stays separate from the generated cockpit trim.
-            CreateOrGetGearShifter(interiorObj.transform, stdShader);
 
             // Đèn chiếu sáng nội thất.
             GameObject fillLightObj = new GameObject("Cabin_Interior_FillLight");
@@ -109,125 +101,17 @@ namespace TeslaRoadster.Vehicle
 
             MeshRenderer mr = monocoqueObj.AddComponent<MeshRenderer>();
             mr.sharedMaterial = matCarbon;
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided;
             mr.receiveShadows = true;
 
             RoadsterCabinDetail.EnsureDetails(carRoot);
         }
 
-        /// <summary>
-        /// Tạo hoặc lấy trục xoay Cần Số 3D trong buồng lái trên bệ tỳ tay trung tâm.
-        /// </summary>
-        public static Transform CreateOrGetGearShifter(Transform interiorRoot, Shader stdShader = null)
+        private static void HideLegacyGearShifter(Transform interiorRoot)
         {
-            if (interiorRoot == null) return null;
-            Transform existing = interiorRoot.Find("Tesla_Gear_Shifter");
-            if (existing != null)
-            {
-                Transform pivot = existing.Find("Shifter_Pivot");
-                if (pivot != null) return pivot;
-                SafeDestroy(existing.gameObject);
-            }
-
-            Shader sh = null;
-            if (sharedShifterBezelMat == null)
-            {
-                sh = stdShader ?? Shader.Find("Standard") ?? Shader.Find("Diffuse");
-                sharedShifterBezelMat = new Material(sh) { name = "Mat_ShifterBezel" };
-                sharedShifterBezelMat.color = new Color(0.22f, 0.24f, 0.28f);
-                sharedShifterBezelMat.SetFloat("_Metallic", 0.88f);
-                sharedShifterBezelMat.SetFloat("_Glossiness", 0.82f);
-            }
-            if (sharedShifterSlotMat == null)
-            {
-                if (sh == null) sh = stdShader ?? Shader.Find("Standard") ?? Shader.Find("Diffuse");
-                sharedShifterSlotMat = new Material(sh) { name = "Mat_ShifterSlot" };
-                sharedShifterSlotMat.color = new Color(0.03f, 0.035f, 0.045f);
-                sharedShifterSlotMat.SetFloat("_Metallic", 0.15f);
-                sharedShifterSlotMat.SetFloat("_Glossiness", 0.40f);
-            }
-            if (sharedShifterChromeMat == null)
-            {
-                if (sh == null) sh = stdShader ?? Shader.Find("Standard") ?? Shader.Find("Diffuse");
-                sharedShifterChromeMat = new Material(sh) { name = "Mat_ShifterChrome" };
-                sharedShifterChromeMat.color = new Color(0.84f, 0.87f, 0.92f);
-                sharedShifterChromeMat.SetFloat("_Metallic", 0.94f);
-                sharedShifterChromeMat.SetFloat("_Glossiness", 0.90f);
-            }
-            if (sharedShifterKnobMat == null)
-            {
-                if (sh == null) sh = stdShader ?? Shader.Find("Standard") ?? Shader.Find("Diffuse");
-                sharedShifterKnobMat = new Material(sh) { name = "Mat_ShifterGrip" };
-                sharedShifterKnobMat.color = new Color(0.09f, 0.095f, 0.11f);
-                sharedShifterKnobMat.SetFloat("_Metallic", 0.28f);
-                sharedShifterKnobMat.SetFloat("_Glossiness", 0.72f);
-            }
-            if (sharedShifterLedMat == null)
-            {
-                if (sh == null) sh = stdShader ?? Shader.Find("Standard") ?? Shader.Find("Diffuse");
-                sharedShifterLedMat = new Material(sh) { name = "Mat_ShifterLed" };
-                sharedShifterLedMat.color = new Color(0.08f, 0.86f, 1.0f);
-                sharedShifterLedMat.EnableKeyword("_EMISSION");
-                sharedShifterLedMat.SetColor("_EmissionColor", new Color(0.10f, 0.90f, 1.0f) * 1.6f);
-            }
-
-            Material matBezel = sharedShifterBezelMat;
-            Material matSlot = sharedShifterSlotMat;
-            Material matChrome = sharedShifterChromeMat;
-            Material matKnob = sharedShifterKnobMat;
-            Material matLed = sharedShifterLedMat;
-
-            GameObject shifterRoot = new GameObject("Tesla_Gear_Shifter");
-            shifterRoot.transform.SetParent(interiorRoot, false);
-            shifterRoot.transform.localPosition = new Vector3(0f, 0.532f, 0.34f);
-            shifterRoot.transform.localRotation = Quaternion.identity;
-
-            CreateCockpitPrimitive(shifterRoot.transform, "Shifter_BaseGate", PrimitiveType.Cube,
-                new Vector3(0f, 0f, 0f), Quaternion.identity, new Vector3(0.092f, 0.016f, 0.178f), matBezel);
-            CreateCockpitPrimitive(shifterRoot.transform, "Shifter_GateSlot", PrimitiveType.Cube,
-                new Vector3(0f, 0.004f, 0f), Quaternion.identity, new Vector3(0.024f, 0.014f, 0.138f), matSlot);
-            CreateCockpitPrimitive(shifterRoot.transform, "Shifter_LED_Indicator", PrimitiveType.Cube,
-                new Vector3(-0.028f, 0.0085f, 0f), Quaternion.identity, new Vector3(0.006f, 0.004f, 0.120f), matLed);
-
-            GameObject pivotObj = new GameObject("Shifter_Pivot");
-            pivotObj.transform.SetParent(shifterRoot.transform, false);
-            pivotObj.transform.localPosition = new Vector3(0f, 0.008f, 0f);
-            pivotObj.transform.localRotation = Quaternion.Euler(-22f, 0f, 0f); // Mặc định số P
-
-            CreateCockpitPrimitive(pivotObj.transform, "Shifter_Stem", PrimitiveType.Cylinder,
-                new Vector3(0f, 0.056f, 0f), Quaternion.identity, new Vector3(0.015f, 0.056f, 0.015f), matChrome);
-            CreateCockpitPrimitive(pivotObj.transform, "Shifter_GripKnob", PrimitiveType.Cube,
-                new Vector3(0f, 0.118f, 0f), Quaternion.identity, new Vector3(0.060f, 0.036f, 0.044f), matKnob);
-            CreateCockpitPrimitive(pivotObj.transform, "Shifter_GripAccent", PrimitiveType.Cube,
-                new Vector3(0f, 0.130f, 0.015f), Quaternion.identity, new Vector3(0.044f, 0.006f, 0.010f), matLed);
-
-            return pivotObj.transform;
-        }
-
-        private static GameObject CreateCockpitPrimitive(
-            Transform parent,
-            string name,
-            PrimitiveType primitiveType,
-            Vector3 localPos,
-            Quaternion localRot,
-            Vector3 localScale,
-            Material mat)
-        {
-            GameObject obj = GameObject.CreatePrimitive(primitiveType);
-            obj.name = name;
-            obj.transform.SetParent(parent, false);
-            obj.transform.localPosition = localPos;
-            obj.transform.localRotation = localRot;
-            obj.transform.localScale = localScale;
-            Renderer rend = obj.GetComponent<Renderer>();
-            if (rend != null) rend.sharedMaterial = mat;
-            Collider collider = obj.GetComponent<Collider>();
-            if (collider != null)
-            {
-                collider.enabled = false;
-                SafeDestroy(collider);
-            }
-            return obj;
+            if (interiorRoot == null) return;
+            Transform legacy = interiorRoot.Find("Tesla_Gear_Shifter");
+            if (legacy != null) legacy.gameObject.SetActive(false);
         }
 
         private static Mesh BuildMonocoqueChassisMesh()
@@ -329,7 +213,7 @@ namespace TeslaRoadster.Vehicle
             AppendWheelArchHood(verts, uvs, tris, -1f, -1.478f, 0.350f, 0.355f, 0.46f, 0.78f); // Bánh sau trái (RL)
             AppendWheelArchHood(verts, uvs, tris,  1f, -1.478f, 0.350f, 0.355f, 0.46f, 0.78f); // Bánh sau phải (RR)
 
-            Mesh mesh = new Mesh { name = "Tesla_Monocoque_1Piece_4WheelCutouts" };
+            Mesh mesh = new Mesh { name = "Tesla_Monocoque_1Piece_4WheelCutouts", hideFlags = HideFlags.DontSave };
             mesh.SetVertices(verts);
             mesh.SetUVs(0, uvs);
             mesh.SetTriangles(tris, 0);

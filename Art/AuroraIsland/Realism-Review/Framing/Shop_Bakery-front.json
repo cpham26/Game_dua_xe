@@ -1,0 +1,11 @@
+{
+  "id": "Shop_Bakery",
+  "view": "front",
+  "all_bbox_corners_in_frame": true,
+  "projected_bounds": [
+    0.20427124202251434,
+    0.07172168046236038,
+    0.7661951780319214,
+    0.8500241041183472
+  ]
+}

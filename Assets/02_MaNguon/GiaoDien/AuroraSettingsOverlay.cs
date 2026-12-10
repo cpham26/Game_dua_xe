@@ -5,7 +5,7 @@ namespace TeslaRoadster.UI
 {
     /// <summary>
     /// Persistent Liquid Glass floating FPS & performance telemetry pill +
-    /// full 5-tab live Settings Modal (Escape to toggle, F3 to toggle FPS pill).
+    /// full 6-tab live Settings Modal (Escape to toggle, F3 to toggle FPS pill).
     /// Renders at GUI.depth = -100 above all scene HUDs inside DontDestroyOnLoad
     /// during Play Mode so MainScene keeps its exact 3 persistent root objects
     /// and Unity cleans it up on Play Mode exit.
@@ -23,14 +23,35 @@ namespace TeslaRoadster.UI
             "Âm thanh"
         };
 
+        private static readonly string[] CompactTabLabels =
+        {
+            "Đồ họa",
+            "AA & Sáng",
+            "Thời tiết",
+            "Lái xe",
+            "HUD & FPS",
+            "Âm thanh"
+        };
+
         private static readonly string[] QualityLabels = { "Thấp", "Trung bình", "Cao", "Rất cao", "Siêu cao", "Tùy chỉnh" };
         private static readonly string[] ShadowLabels = { "Tắt", "Thấp", "TB", "Cao", "Siêu nét" };
         private static readonly string[] TerrainLabels = { "Thấp", "Trung bình", "Cao" };
+        private static readonly string[] ReflectionLabels = { "Thấp", "Vừa", "Cao" };
+        private static readonly string[] OcclusionLabels = { "Tắt", "Vừa", "Cao" };
+        private static readonly string[] WaterDetailLabels = { "Thấp", "Tiêu chuẩn", "Siêu cao" };
+        private static readonly string[] TrafficDensityLabels = { "Thưa", "Vừa", "Đông" };
+        private static readonly string[] PedestrianDensityLabels = { "Thưa", "Vừa", "Đông" };
+        private static readonly string[] WildlifeDensityLabels = { "Tắt", "Thưa", "Vừa", "Đông" };
+        private static readonly string[] ExtraGreeneryLabels = { "Tắt", "Vừa", "Dày" };
         private static readonly string[] FpsCapLabels = { "Không GH", "30", "60", "90", "120", "144" };
         private static readonly string[] DisplayModeLabels = { "Toàn màn viền mỏng", "Toàn màn hình", "Cửa sổ" };
         private static readonly string[] WeatherLabels = { "Quang đãng", "Nhiều mây", "Sương mù", "Mưa rào", "Mưa bão" };
+        private static readonly string[] DayLengthLabels = { "1 giờ", "2 giờ", "4 giờ", "24 giờ" };
         private static readonly string[] CameraLabels = { "Trong xe", "Trước đầu xe", "Phía sau xe" };
+        private static readonly string[] PhotoResolutionLabels = { "Màn hình", "1920×1080", "3840×2160" };
         private static readonly string[] SpeedUnitLabels = { "km/h", "mph" };
+        private static readonly string[] HudModeLabels = { "Đầy đủ", "Tối giản", "Ẩn HUD" };
+        private static readonly string[] SideMirrorLabels = { "Tắt", "Chỉ trong xe", "Luôn bật" };
         private static readonly string[] FpsCornerLabels = { "Trên phải", "Trên trái", "Dưới phải", "Dưới trái" };
         private static readonly string[] GlassPresetLabels = { "Trong veo", "Pha lê", "Kính mờ", "Blur sâu" };
         private static readonly string[] GlassStyleLabels = { "Pha lê", "Sương sáng", "Khói tối" };
@@ -62,6 +83,9 @@ namespace TeslaRoadster.UI
         private float displayMs = 16.6f;
         private float displayOnePercentLow = 60f;
         private float telemetryRefreshTimer;
+        private string cachedFpsSimple = "60 FPS";
+        private string cachedFpsDetailed = "60 FPS  ·  16.6 ms  ·  1% 60";
+        private static GUIStyle wrappedMutedStyle;
 
         private Vector2 contentScroll;
 
@@ -75,6 +99,7 @@ namespace TeslaRoadster.UI
             previousTimeScale = 1f;
             activeTab = 0;
             shuttingDown = false;
+            wrappedMutedStyle = null;
         }
 
 #if UNITY_EDITOR
@@ -109,6 +134,7 @@ namespace TeslaRoadster.UI
             DestroyAllNonPersistent<AuroraGameSettings>();
             DestroyAllNonPersistent<AuroraEnvironmentController>();
             DestroyAllNonPersistent<AuroraGarageStage>();
+            DestroyAllNonPersistent<AuroraAudioSystem>();
         }
 
         private static void DestroyAllNonPersistent<T>() where T : MonoBehaviour
@@ -147,6 +173,7 @@ namespace TeslaRoadster.UI
         public static void Open(int tabIndex = 0)
         {
             if (!Application.isPlaying || shuttingDown) return;
+            AuroraPhotoMode.ExitActive();
             if (Ensure() == null || !instance.isActiveAndEnabled) return;
             if (!isOpen)
             {
@@ -214,6 +241,10 @@ namespace TeslaRoadster.UI
 
             SampleTelemetry();
 
+            // Photo Mode owns Escape. This is checked before the settings toggle so
+            // script execution order cannot open Settings on the same frame as exit.
+            if (Input.GetKeyDown(KeyCode.Escape) && AuroraPhotoMode.HandleEscape()) return;
+
             if (Input.GetKeyDown(KeyCode.Escape) && AuroraGameModeController.Current?.IsRaceResultsOpen != true)
             {
                 if (isOpen)
@@ -237,7 +268,7 @@ namespace TeslaRoadster.UI
                 if (settings != null)
                 {
                     settings.ShowFps = !settings.ShowFps;
-                    settings.ApplyAndSave();
+                    settings.ApplyLightPreference();
                 }
             }
         }
@@ -271,12 +302,18 @@ namespace TeslaRoadster.UI
                 int p99Index = Mathf.Clamp(Mathf.CeilToInt(sampleCount * 0.99f) - 1, 0, sampleCount - 1);
                 float worstDt = Mathf.Max(0.0004f, sortBuffer[p99Index]);
                 displayOnePercentLow = Mathf.Min(displayFps, 1f / worstDt);
+
+                int roundedFps = Mathf.RoundToInt(displayFps);
+                int roundedLow = Mathf.RoundToInt(displayOnePercentLow);
+                cachedFpsSimple = $"{roundedFps} FPS";
+                cachedFpsDetailed = $"{roundedFps} FPS  ·  {displayMs:0.0} ms  ·  1% {roundedLow}";
             }
         }
 
         private void OnGUI()
         {
             if (!Application.isPlaying || shuttingDown) return;
+            if (AuroraPhotoMode.IsAnyActive) return;
 
             // Keep GUI.depth at -100 (do NOT reset in finally — Unity reads GUI.depth
             // after OnGUI returns to sort IMGUI draw order across behaviours).
@@ -324,9 +361,7 @@ namespace TeslaRoadster.UI
 
             AuroraLiquidGlass.DrawStatusDot(new Rect(pillRect.x + 11f, pillRect.y + (pillH - 9f) * 0.5f, 9f, 9f), dotColor);
 
-            string text = detailed
-                ? $"{Mathf.RoundToInt(displayFps)} FPS  ·  {displayMs:0.0} ms  ·  1% {Mathf.RoundToInt(displayOnePercentLow)}"
-                : $"{Mathf.RoundToInt(displayFps)} FPS";
+            string text = detailed ? cachedFpsDetailed : cachedFpsSimple;
 
             Rect textRect = new Rect(pillRect.x + 26f, pillRect.y, pillRect.width - 34f, pillH);
             GUIStyle style = AuroraLiquidGlass.BadgeStyle;
@@ -358,8 +393,10 @@ namespace TeslaRoadster.UI
                 AuroraLiquidGlass.DrawBackdropDim(fullScreen, backdrop == null ? 1f : .38f);
             }
 
-            float modalW = Mathf.Clamp(sw - 36f, 440f, 780f);
-            float modalH = Mathf.Clamp(sh - 36f, 360f, 570f);
+            float modalW = Mathf.Min(780f, Mathf.Max(312f, sw - 24f));
+            float modalH = Mathf.Min(570f, Mathf.Max(260f, sh - 24f));
+            modalW = Mathf.Min(modalW, Mathf.Max(260f, sw - 8f));
+            modalH = Mathf.Min(modalH, Mathf.Max(220f, sh - 8f));
             Rect modalRect = new Rect((sw - modalW) * 0.5f, (sh - modalH) * 0.5f, modalW, modalH);
 
             // Close when clicking the dim backdrop outside the modal
@@ -373,36 +410,48 @@ namespace TeslaRoadster.UI
 
             AuroraLiquidGlass.DrawGlassPanel(modalRect, 20f, 1.08f, highlighted: true);
 
-            const float pad = 20f;
-            float innerW = modalRect.width - pad * 2f;
+            float pad = modalW < 440f ? 12f : 20f;
+            float innerW = Mathf.Max(220f, modalRect.width - pad * 2f);
+            bool compact = modalH < 340f;
 
             // Header
-            Rect titleRect = new Rect(modalRect.x + pad, modalRect.y + 14f, innerW - 122f, 26f);
-            Rect subtitleRect = new Rect(modalRect.x + pad, modalRect.y + 39f, innerW - 122f, 18f);
+            float closeW = modalW < 420f ? 84f : 108f;
+            float headerTop = compact ? 8f : 14f;
+            Rect titleRect = new Rect(modalRect.x + pad, modalRect.y + headerTop, Mathf.Max(80f, innerW - closeW - 10f), 24f);
             AuroraLiquidGlass.DrawShadowedLabel(titleRect, "CÀI ĐẶT HỆ THỐNG", AuroraLiquidGlass.TitleStyle);
-            AuroraLiquidGlass.DrawShadowedLabel(subtitleRect, "Đã tạm dừng · Thay đổi được tự động lưu", AuroraLiquidGlass.SubtitleStyle);
+            if (!compact)
+            {
+                Rect subtitleRect = new Rect(modalRect.x + pad, modalRect.y + 39f, Mathf.Max(80f, innerW - closeW - 10f), 18f);
+                AuroraLiquidGlass.DrawShadowedLabel(subtitleRect, "Đã tạm dừng · Thay đổi được tự động lưu", AuroraLiquidGlass.SubtitleStyle);
+            }
 
-            Rect closeBtn = new Rect(modalRect.xMax - pad - 108f, modalRect.y + 16f, 108f, 34f);
-            if (AuroraLiquidGlass.GlassButton(closeBtn, "Đóng (Esc)"))
+            Rect closeBtn = new Rect(modalRect.xMax - pad - closeW, modalRect.y + (compact ? 6f : 16f), closeW, compact ? 28f : 34f);
+            if (AuroraLiquidGlass.GlassButton(closeBtn, modalW < 420f ? "Đóng" : "Đóng (Esc)"))
             {
                 Close();
                 return;
             }
 
             // Tab bar
-            Rect tabBar = new Rect(modalRect.x + pad, modalRect.y + 66f, innerW, 36f);
-            int nextTab = AuroraLiquidGlass.GlassSegmented(tabBar, TabLabels, activeTab);
+            float tabY = compact ? 40f : 66f;
+            float tabH = compact ? 30f : 36f;
+            Rect tabBar = new Rect(modalRect.x + pad, modalRect.y + tabY, innerW, tabH);
+            string[] visibleTabLabels = innerW < 520f ? CompactTabLabels : TabLabels;
+            int nextTab = AuroraLiquidGlass.GlassSegmented(tabBar, visibleTabLabels, activeTab);
             if (nextTab != activeTab)
             {
                 activeTab = nextTab;
                 contentScroll = Vector2.zero;
             }
 
-            AuroraLiquidGlass.DrawGlassDivider(new Rect(modalRect.x + pad, modalRect.y + 110f, innerW, 2f));
+            float dividerY = tabY + tabH + (compact ? 5f : 8f);
+            AuroraLiquidGlass.DrawGlassDivider(new Rect(modalRect.x + pad, modalRect.y + dividerY, innerW, 2f));
 
             // Scrollable tab content
-            float footerH = 58f;
-            Rect viewRect = new Rect(modalRect.x + pad, modalRect.y + 120f, innerW, modalRect.height - 120f - footerH - 8f);
+            float footerH = compact ? 46f : 58f;
+            float viewTop = dividerY + (compact ? 6f : 10f);
+            Rect viewRect = new Rect(modalRect.x + pad, modalRect.y + viewTop, innerW,
+                Mathf.Max(60f, modalRect.height - viewTop - footerH - 8f));
             float contentHeight = EstimateTabContentHeight(activeTab);
             float contentW = contentHeight > viewRect.height ? (viewRect.width - 18f) : viewRect.width;
             Rect contentRect = new Rect(0f, 0f, contentW, Mathf.Max(viewRect.height, contentHeight));
@@ -428,21 +477,22 @@ namespace TeslaRoadster.UI
             // Footer
             AuroraLiquidGlass.DrawGlassDivider(new Rect(modalRect.x + pad, modalRect.yMax - footerH - 2f, innerW, 2f));
 
-            float footerY = modalRect.yMax - footerH + 10f;
+            float footerBtnH = compact ? 30f : 36f;
+            float footerY = modalRect.yMax - footerH + (footerH - footerBtnH) * 0.5f;
             float actionWidth = Mathf.Min(134f, innerW * .30f);
-            Rect resetBtn = new Rect(modalRect.x + pad, footerY, Mathf.Min(178f, innerW * .42f), 36f);
-            if (AuroraLiquidGlass.GlassButton(resetBtn, "Khôi phục mặc định"))
+            Rect resetBtn = new Rect(modalRect.x + pad, footerY, Mathf.Min(178f, innerW * .42f), footerBtnH);
+            if (AuroraLiquidGlass.GlassButton(resetBtn, modalW < 420f ? "Mặc định" : "Khôi phục mặc định"))
             {
                 settings.ResetToDefaults();
             }
 
-            Rect doneBtn = new Rect(modalRect.xMax - pad - actionWidth, footerY, actionWidth, 36f);
+            Rect doneBtn = new Rect(modalRect.xMax - pad - actionWidth, footerY, actionWidth, footerBtnH);
             float hintRight = doneBtn.x - 8f;
             var game = AuroraGameModeController.Current;
             if (game != null && !AuroraGameModeController.IsInLobbyOrMenu)
             {
                 float lobbyWidth = Mathf.Min(134f, innerW * .24f);
-                Rect lobbyBtn = new Rect(doneBtn.x - 8f - lobbyWidth, footerY, lobbyWidth, 36f);
+                Rect lobbyBtn = new Rect(doneBtn.x - 8f - lobbyWidth, footerY, lobbyWidth, footerBtnH);
                 hintRight = lobbyBtn.x - 8f;
                 if (AuroraLiquidGlass.GlassButton(lobbyBtn, "Về sảnh"))
                 {
@@ -455,7 +505,7 @@ namespace TeslaRoadster.UI
             float hintWidth = hintRight - resetBtn.xMax - 8f;
             if (hintWidth >= 170f)
             {
-                Rect hintRect = new Rect(resetBtn.xMax + 8f, footerY, hintWidth, 36f);
+                Rect hintRect = new Rect(resetBtn.xMax + 8f, footerY, hintWidth, footerBtnH);
                 GUIStyle muted = AuroraLiquidGlass.MutedStyle;
                 TextAnchor prevAlignment = muted.alignment;
                 muted.alignment = TextAnchor.MiddleCenter;
@@ -475,17 +525,30 @@ namespace TeslaRoadster.UI
             }
         }
 
+        private static GUIStyle GetWrappedMutedStyle()
+        {
+            if (wrappedMutedStyle == null)
+            {
+                wrappedMutedStyle = new GUIStyle(AuroraLiquidGlass.MutedStyle)
+                {
+                    wordWrap = true,
+                    alignment = TextAnchor.UpperLeft
+                };
+            }
+            return wrappedMutedStyle;
+        }
+
         private static float EstimateTabContentHeight(int tab)
         {
             switch (tab)
             {
-                case 0: return 462f;
-                case 1: return 388f;
-                case 2: return 372f;
-                case 3: return 384f;
-                case 4: return 544f;
-                case 5: return 322f;
-                default: return 380f;
+                case 0: return 998f;
+                case 1: return 534f;
+                case 2: return 534f;
+                case 3: return 884f;
+                case 4: return 724f;
+                case 5: return 388f;
+                default: return 388f;
             }
         }
 
@@ -496,11 +559,11 @@ namespace TeslaRoadster.UI
 
             // Quality preset
             DrawRowHeading(w, ref y, "Chất lượng đồ họa tổng thể");
-            int nextPreset = AuroraLiquidGlass.GlassSegmented(new Rect(0f, y, w, 32f), QualityLabels, s.QualityPreset);
-            if (nextPreset != s.QualityPreset)
+            int nextPreset = AuroraLiquidGlass.GlassSegmented(new Rect(0f, y, w, 32f), QualityLabels, s.QualityPreset, out bool presetClicked);
+            if (presetClicked)
             {
                 if (nextPreset < 5) s.ApplyQualityPreset(nextPreset);
-                else { s.QualityPreset = 5; changed = true; }
+                else if (nextPreset != s.QualityPreset) { s.QualityPreset = 5; changed = true; }
             }
             y += 42f;
 
@@ -537,6 +600,17 @@ namespace TeslaRoadster.UI
             }
             y += 54f;
 
+            // Render scale
+            float nextRenderScale = AuroraLiquidGlass.GlassSlider(
+                new Rect(0f, y, w, 48f), "Tỷ lệ phân giải kết xuất (Render Scale)", s.RenderScale, 0.70f, 1.00f, $"{Mathf.RoundToInt(s.RenderScale * 100f)}%");
+            if (Mathf.Abs(nextRenderScale - s.RenderScale) > 0.005f)
+            {
+                s.RenderScale = Mathf.Round(nextRenderScale * 20f) / 20f;
+                s.QualityPreset = 5;
+                changed = true;
+            }
+            y += 54f;
+
             // Terrain detail
             DrawRowHeading(w, ref y, "Chi tiết địa hình");
             int nextTerrain = AuroraLiquidGlass.GlassSegmented(new Rect(0f, y, w, 30f), TerrainLabels, s.TerrainDetail);
@@ -546,6 +620,70 @@ namespace TeslaRoadster.UI
                 s.QualityPreset = 5;
                 changed = true;
             }
+            y += 40f;
+
+            DrawRowHeading(w, ref y, "Chi tiết mặt nước");
+            int waterDetail = AuroraLiquidGlass.GlassSegmented(new Rect(0f, y, w, 30f), WaterDetailLabels, (int)s.WaterDetail);
+            if (waterDetail != (int)s.WaterDetail)
+            {
+                s.WaterDetail = (AuroraGameSettings.WaterDetailMode)waterDetail;
+                s.QualityPreset = 5;
+                changed = true;
+            }
+            y += 40f;
+
+            // Reflection quality
+            DrawRowHeading(w, ref y, "Chất lượng phản chiếu xe");
+            int nextRefl = AuroraLiquidGlass.GlassSegmented(new Rect(0f, y, w, 30f), ReflectionLabels, s.ReflectionQuality);
+            if (nextRefl != s.ReflectionQuality)
+            {
+                s.ReflectionQuality = nextRefl;
+                s.QualityPreset = 5;
+                changed = true;
+            }
+            y += 40f;
+
+            // Vehicle tire effects
+            bool nextTireFx = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 34f), "Vệt lốp, bụi đất & nước bắn", s.VehicleTireEffects);
+            if (nextTireFx != s.VehicleTireEffects)
+            {
+                s.VehicleTireEffects = nextTireFx;
+                s.QualityPreset = 5;
+                changed = true;
+            }
+            y += 40f;
+
+            bool nextCharacter = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 34f), "Bám chân & chuyển động nhân vật", s.NaturalCharacterMotion);
+            if (nextCharacter != s.NaturalCharacterMotion) { s.NaturalCharacterMotion = nextCharacter; changed = true; }
+            y += 42f;
+            bool nextFootsteps = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 34f), "Bụi & nước bắn theo bước chân", s.FootstepEffects);
+            if (nextFootsteps != s.FootstepEffects) { s.FootstepEffects = nextFootsteps; s.QualityPreset = 5; changed = true; }
+            y += 42f;
+
+            // Traffic density
+            DrawRowHeading(w, ref y, "Mật độ xe cộ trên đảo");
+            int nextTraffic = AuroraLiquidGlass.GlassSegmented(new Rect(0f, y, w, 30f), TrafficDensityLabels, s.TrafficDensity);
+            if (nextTraffic >= 0 && nextTraffic != s.TrafficDensity)
+            {
+                s.TrafficDensity = nextTraffic;
+                s.QualityPreset = 5;
+                changed = true;
+            }
+            y += 40f;
+
+            DrawRowHeading(w, ref y, "Mật độ người dân trên đảo");
+            int density = AuroraLiquidGlass.GlassSegmented(new Rect(0f, y, w, 30f), PedestrianDensityLabels, s.PedestrianDensity);
+            if (density >= 0 && density != s.PedestrianDensity) { s.PedestrianDensity = density; s.QualityPreset = 5; changed = true; }
+            y += 40f;
+
+            DrawRowHeading(w, ref y, "Động vật trên đảo");
+            int wildlife = AuroraLiquidGlass.GlassSegmented(new Rect(0f, y, w, 30f), WildlifeDensityLabels, s.WildlifeDensity);
+            if (wildlife >= 0 && wildlife != s.WildlifeDensity) { s.WildlifeDensity = wildlife; s.QualityPreset = 5; changed = true; }
+            y += 40f;
+
+            DrawRowHeading(w, ref y, "Cây xanh & cảnh quan bổ sung");
+            int greenery = AuroraLiquidGlass.GlassSegmented(new Rect(0f, y, w, 30f), ExtraGreeneryLabels, s.ExtraGreeneryDensity);
+            if (greenery >= 0 && greenery != s.ExtraGreeneryDensity) { s.ExtraGreeneryDensity = greenery; s.QualityPreset = 5; changed = true; }
             y += 40f;
 
             // VSync
@@ -566,7 +704,14 @@ namespace TeslaRoadster.UI
                 s.TargetFps = AuroraGameSettings.TargetFpsOptions[nextFpsIdx];
                 changed = true;
             }
-            y += 40f;
+            y += 34f;
+            if (s.VSync)
+            {
+                AuroraLiquidGlass.DrawShadowedLabel(new Rect(6f, y, w - 12f, 20f),
+                    "V-Sync đang bật và sẽ ưu tiên tần số quét màn hình thay vì giới hạn FPS.",
+                    AuroraLiquidGlass.MutedStyle);
+            }
+            y += 26f;
 
             // Display mode
             DrawRowHeading(w, ref y, "Chế độ hiển thị màn hình");
@@ -614,6 +759,26 @@ namespace TeslaRoadster.UI
 
             AuroraLiquidGlass.DrawGlassDivider(new Rect(0f, y, w, 2f));
             y += 10f;
+
+            bool nextBloom = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 34f), "Hiệu ứng quầng sáng (Bloom)", s.BloomEnabled);
+            if (nextBloom != s.BloomEnabled) { s.BloomEnabled = nextBloom; s.QualityPreset = 5; changed = true; }
+            y += 42f;
+
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(0f, y, w, 24f), "Bóng tiếp xúc & chiều sâu (SSAO)", AuroraLiquidGlass.MutedStyle);
+            y += 26f;
+            int nextAo = AuroraLiquidGlass.GlassSegmented(new Rect(0f, y, w, 30f), OcclusionLabels, s.AmbientOcclusionQuality);
+            if (nextAo != s.AmbientOcclusionQuality) { s.AmbientOcclusionQuality = nextAo; s.QualityPreset = 5; changed = true; }
+            y += 40f;
+
+            float nextSharpen = AuroraLiquidGlass.GlassSlider(
+                new Rect(0f, y, w, 48f), "Độ sắc nét hình ảnh (Sharpen)", s.SharpenStrength, 0f, 1f, $"{Mathf.RoundToInt(s.SharpenStrength * 100f)}%");
+            if (Mathf.Abs(nextSharpen - s.SharpenStrength) > 0.005f)
+            {
+                s.SharpenStrength = Mathf.Round(nextSharpen * 20f) / 20f;
+                s.QualityPreset = 5;
+                changed = true;
+            }
+            y += 54f;
 
             // Brightness
             float nextBright = AuroraLiquidGlass.GlassSlider(
@@ -672,7 +837,8 @@ namespace TeslaRoadster.UI
             y += 48f;
 
             float nextHours = AuroraLiquidGlass.GlassSlider(
-                new Rect(0f, y, w, 48f), "Giờ trong ngày (00:00 – 24:00)", s.TimeOfDayHours, 0f, 23.95f, AuroraGameSettings.FormatTimeHours(s.TimeOfDayHours));
+                new Rect(0f, y, w, 48f), "Giờ trong ngày (00:00 – 23:59)", s.TimeOfDayHours, 0f, 24f - 1f / 60f,
+                AuroraGameSettings.FormatTimeHours(s.TimeOfDayHours));
             if (Mathf.Abs(nextHours - s.TimeOfDayHours) > 0.02f)
             {
                 s.TimeOfDayHours = nextHours;
@@ -682,20 +848,34 @@ namespace TeslaRoadster.UI
 
             bool nextCycle = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 36f), "Chu kỳ ngày đêm tự động", s.DynamicTimeCycle);
             if (nextCycle != s.DynamicTimeCycle) { s.DynamicTimeCycle = nextCycle; changed = true; }
-            y += 48f;
+            y += 44f;
+
+            DrawRowHeading(w, ref y, "Thời gian thực cho một ngày trong game");
+            int nextDayLength = AuroraLiquidGlass.GlassSegmented(new Rect(0f, y, w, 34f), DayLengthLabels, s.DayLengthIndex);
+            if (nextDayLength >= 0 && nextDayLength != s.DayLengthIndex) { s.DayLengthIndex = nextDayLength; changed = true; }
+            y += 42f;
+
+            bool flashes = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 36f), "Ánh chớp khi có giông", s.WeatherFlashes);
+            if (flashes != s.WeatherFlashes) { s.WeatherFlashes = flashes; changed = true; }
+            y += 42f;
+
+            bool windshield = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 36f), "Hạt mưa trên kính lái", s.WindshieldRain);
+            if (windshield != s.WindshieldRain) { s.WindshieldRain = windshield; changed = true; }
+            y += 42f;
+
+            bool autoLights = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 36f), "Tự động bật đèn xe khi trời tối hoặc mưa", s.AutoHeadlights);
+            if (autoLights != s.AutoHeadlights) { s.AutoHeadlights = autoLights; changed = true; }
+            y += 44f;
 
             // Atmospheric info card
-            AuroraLiquidGlass.DrawGlassPanel(new Rect(0f, y, w, 74f), 12f, 0.85f);
-            float gripPct = s.Weather == AuroraGameSettings.WeatherMode.Storm ? 78f
-                : (s.Weather == AuroraGameSettings.WeatherMode.Rain ? 86f : 100f);
-            bool autoLights = s.TimeOfDayHours < 6.6f || s.TimeOfDayHours >= 18.2f
-                || s.Weather == AuroraGameSettings.WeatherMode.Foggy
-                || s.Weather == AuroraGameSettings.WeatherMode.Rain
-                || s.Weather == AuroraGameSettings.WeatherMode.Storm;
+            AuroraLiquidGlass.DrawGlassPanel(new Rect(0f, y, w, 80f), 12f, 0.85f);
+            AuroraEnvironmentController environment = AuroraEnvironmentController.Current;
+            float gripPct = (environment != null ? environment.WetGripMultiplier : 1f) * 100f;
+            bool autoLightOn = environment != null && environment.ShouldAutoHeadlights;
             string line1 = $"Điều kiện hiện tại: {AuroraGameSettings.GetWeatherDisplayName(s.Weather)} · {AuroraGameSettings.FormatTimeHours(s.TimeOfDayHours)}";
-            string line2 = $"Độ bám mặt đường: {gripPct:0}%  ·  Đèn pha & đèn đường: {(autoLights ? "Tự động Bật" : "Ban ngày")}";
-            AuroraLiquidGlass.DrawShadowedLabel(new Rect(14f, y + 12f, w - 28f, 24f), line1, AuroraLiquidGlass.HeaderStyle);
-            AuroraLiquidGlass.DrawShadowedLabel(new Rect(14f, y + 38f, w - 28f, 22f), line2, AuroraLiquidGlass.MutedStyle);
+            string line2 = $"Độ bám mặt đường: {gripPct:0}%  ·  Đèn pha & đèn đường: {(autoLightOn ? "Tự động Bật" : "Ban ngày")}";
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(14f, y + 10f, w - 28f, 22f), line1, AuroraLiquidGlass.HeaderStyle);
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(14f, y + 36f, w - 28f, 38f), line2, GetWrappedMutedStyle());
 
             return changed;
         }
@@ -733,12 +913,78 @@ namespace TeslaRoadster.UI
             }
             y += 56f;
 
-            bool nextTc = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 36f), "Kiểm soát lực kéo & ổn định thân xe (ESP)", s.TractionControl);
+            float nextWalk = AuroraLiquidGlass.GlassSlider(new Rect(0f, y, w, 48f), "Độ nhạy camera đi bộ",
+                s.WalkCameraSensitivity, .5f, 2f, $"{Mathf.RoundToInt(s.WalkCameraSensitivity * 100f)}%");
+            if (Mathf.Abs(nextWalk - s.WalkCameraSensitivity) > .008f)
+            {
+                s.WalkCameraSensitivity = Mathf.Round(nextWalk * 20f) / 20f;
+                changed = true;
+            }
+            y += 56f;
+
+            bool nextWalkLook = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 36f), "Xoay camera khi rê chuột lúc đi bộ", s.WalkFreeMouseLook);
+            if (nextWalkLook != s.WalkFreeMouseLook) { s.WalkFreeMouseLook = nextWalkLook; changed = true; }
+            y += 42f;
+
+            bool nextAbs = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 36f), "Chống bó cứng phanh (ABS)", s.AbsEnabled);
+            if (nextAbs != s.AbsEnabled) { s.AbsEnabled = nextAbs; changed = true; }
+            y += 42f;
+
+            bool nextTc = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 36f), "Kiểm soát lực kéo (TCS) & cân bằng (ESP)", s.TractionControl);
             if (nextTc != s.TractionControl) { s.TractionControl = nextTc; changed = true; }
+            y += 42f;
+
+            bool nextAutoCenter = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 36f), "Tự căn giữa camera sau khi xoay chuột", s.AutoCenterCamera);
+            if (nextAutoCenter != s.AutoCenterCamera) { s.AutoCenterCamera = nextAutoCenter; changed = true; }
+            y += 42f;
+
+            bool reverseOrbit = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 36f), "Đảo chiều kéo ngang khi xoay quanh xe", s.ReverseVehicleOrbitHorizontal);
+            if (reverseOrbit != s.ReverseVehicleOrbitHorizontal) { s.ReverseVehicleOrbitHorizontal = reverseOrbit; changed = true; }
+            y += 42f;
+
+            bool nextHeadMotion = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 36f), "Chuyển động đầu theo lực G trong xe", s.CockpitHeadMotion);
+            if (nextHeadMotion != s.CockpitHeadMotion) { s.CockpitHeadMotion = nextHeadMotion; changed = true; }
             y += 42f;
 
             bool nextShake = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 36f), "Rung camera cảm giác tốc độ cao", s.CameraShake);
             if (nextShake != s.CameraShake) { s.CameraShake = nextShake; changed = true; }
+            y += 44f;
+
+            AuroraLiquidGlass.DrawGlassDivider(new Rect(0f, y, w, 2f));
+            y += 12f;
+            DrawRowHeading(w, ref y, "Flycam chụp ảnh (P trong chế độ Tự do)");
+            int nextPhotoResolution = AuroraLiquidGlass.GlassSegmented(new Rect(0f, y, w, 32f), PhotoResolutionLabels, (int)s.PhotoResolution);
+            if (nextPhotoResolution != (int)s.PhotoResolution)
+            {
+                s.PhotoResolution = (AuroraGameSettings.PhotoCaptureResolution)nextPhotoResolution;
+                changed = true;
+            }
+            y += 44f;
+
+            float nextPhotoSensitivity = AuroraLiquidGlass.GlassSlider(new Rect(0f, y, w, 48f),
+                "Độ nhạy camera chụp ảnh", s.PhotoCameraSensitivity, .25f, 3f,
+                $"{Mathf.RoundToInt(s.PhotoCameraSensitivity * 100f)}%");
+            if (Mathf.Abs(nextPhotoSensitivity - s.PhotoCameraSensitivity) > .01f)
+            {
+                s.PhotoCameraSensitivity = Mathf.Round(nextPhotoSensitivity * 20f) / 20f;
+                changed = true;
+            }
+            y += 54f;
+            float nextFlightSpeed = AuroraLiquidGlass.GlassSlider(new Rect(0f, y, w, 48f),
+                "Tốc độ bay flycam", s.PhotoFlightSpeed, 1f, 30f, $"{Mathf.RoundToInt(s.PhotoFlightSpeed)} m/s");
+            if (Mathf.Abs(nextFlightSpeed - s.PhotoFlightSpeed) > .1f)
+            {
+                s.PhotoFlightSpeed = Mathf.Round(nextFlightSpeed);
+                changed = true;
+            }
+            y += 54f;
+            bool nextPhotoInvert = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 36f),
+                "Đảo trục Y khi nhìn trong chế độ chụp ảnh", s.PhotoInvertY);
+            if (nextPhotoInvert != s.PhotoInvertY) { s.PhotoInvertY = nextPhotoInvert; changed = true; }
+            y += 42f;
+            bool nextPhotoGrid = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 36f),
+                "Hiển thị lưới bố cục 3×3", s.PhotoCompositionGrid);
+            if (nextPhotoGrid != s.PhotoCompositionGrid) { s.PhotoCompositionGrid = nextPhotoGrid; changed = true; }
 
             return changed;
         }
@@ -748,11 +994,25 @@ namespace TeslaRoadster.UI
             bool changed = false;
             float y = 4f;
 
+            DrawRowHeading(w, ref y, "Chế độ hiển thị HUD khi lái");
+            int nextHudMode = AuroraLiquidGlass.GlassSegmented(new Rect(0f, y, w, 32f), HudModeLabels, (int)s.HudMode);
+            if (nextHudMode != (int)s.HudMode) { s.HudMode = (AuroraGameSettings.HudDisplayMode)nextHudMode; changed = true; }
+            y += 42f;
+
+            DrawRowHeading(w, ref y, "Gương chiếu hậu");
+            int nextMirrors = AuroraLiquidGlass.GlassSegmented(new Rect(0f, y, w, 32f), SideMirrorLabels, (int)s.SideMirrorMode);
+            if (nextMirrors != (int)s.SideMirrorMode) { s.SideMirrorMode = (AuroraGameSettings.SideMirrorDisplayMode)nextMirrors; changed = true; }
+            y += 42f;
+
+            bool nextMinimapRotate = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 36f), "Bản đồ nhỏ xoay theo hướng xe", s.MinimapRotateWithCar);
+            if (nextMinimapRotate != s.MinimapRotateWithCar) { s.MinimapRotateWithCar = nextMinimapRotate; changed = true; }
+            y += 42f;
+
             DrawRowHeading(w, ref y, "Hiệu ứng kính lỏng (Trong suốt → Blur)");
             int activePreset = -1;
             if (s.GlassTransparency >= 0.90f && s.GlassBlur <= 0.08f) activePreset = 0;
-            else if (Mathf.Abs(s.GlassTransparency - 0.82f) < 0.07f && Mathf.Abs(s.GlassBlur - 0.35f) < 0.16f) activePreset = 1;
-            else if (Mathf.Abs(s.GlassTransparency - 0.72f) < 0.07f && Mathf.Abs(s.GlassBlur - 0.68f) < 0.14f) activePreset = 2;
+            else if (Mathf.Abs(s.GlassTransparency - 0.82f) < 0.06f && Mathf.Abs(s.GlassBlur - 0.48f) < 0.08f) activePreset = 1;
+            else if (Mathf.Abs(s.GlassTransparency - 0.72f) < 0.07f && Mathf.Abs(s.GlassBlur - 0.68f) < 0.12f) activePreset = 2;
             else if (s.GlassBlur >= 0.90f) activePreset = 3;
 
             int nextPreset = AuroraLiquidGlass.GlassSegmented(new Rect(0f, y, w, 32f), GlassPresetLabels, activePreset);
@@ -761,7 +1021,7 @@ namespace TeslaRoadster.UI
                 switch (nextPreset)
                 {
                     case 0: s.GlassTransparency = 0.94f; s.GlassBlur = 0.00f; break;
-                    case 1: s.GlassTransparency = 0.82f; s.GlassBlur = 0.35f; break;
+                    case 1: s.GlassTransparency = 0.82f; s.GlassBlur = 0.48f; break;
                     case 2: s.GlassTransparency = 0.72f; s.GlassBlur = 0.68f; break;
                     case 3: s.GlassTransparency = 0.64f; s.GlassBlur = 1.00f; break;
                 }
@@ -821,26 +1081,31 @@ namespace TeslaRoadster.UI
             bool changed = false;
             float y = 4f;
 
-            changed |= DrawAudioSlider(w, ref y, "Âm lượng tổng", s.MasterVolume, value => s.MasterVolume = value);
-            changed |= DrawAudioSlider(w, ref y, "Nhạc", s.MusicVolume, value => s.MusicVolume = value);
-            changed |= DrawAudioSlider(w, ref y, "Hiệu ứng", s.EffectsVolume, value => s.EffectsVolume = value);
-            changed |= DrawAudioSlider(w, ref y, "Động cơ", s.EngineVolume, value => s.EngineVolume = value);
-            changed |= DrawAudioSlider(w, ref y, "Môi trường", s.AmbienceVolume, value => s.AmbienceVolume = value);
+            changed |= DrawAudioSlider(w, ref y, "Âm lượng tổng", s.MasterVolume, value => s.MasterVolume = value, isMaster: true);
+            changed |= DrawAudioSlider(w, ref y, "Nhạc", s.MusicVolume, value => s.MusicVolume = value, isMaster: false);
+            changed |= DrawAudioSlider(w, ref y, "Hiệu ứng", s.EffectsVolume, value => s.EffectsVolume = value, isMaster: false);
+            changed |= DrawAudioSlider(w, ref y, "Động cơ", s.EngineVolume, value => s.EngineVolume = value, isMaster: false);
+            changed |= DrawAudioSlider(w, ref y, "Môi trường", s.AmbienceVolume, value => s.AmbienceVolume = value, isMaster: false);
 
-            AuroraLiquidGlass.DrawGlassPanel(new Rect(0f, y + 2f, w, 46f), 12f, 0.85f);
-            AuroraLiquidGlass.DrawShadowedLabel(new Rect(13f, y + 2f, w - 26f, 46f),
-                "Âm thanh được tổng hợp trực tiếp trong trò chơi; thiết lập được lưu tự động.",
-                AuroraLiquidGlass.MutedStyle);
+            bool nextMuffle = AuroraLiquidGlass.GlassToggle(new Rect(0f, y, w, 36f), "Cách âm khoang lái khi nhìn trong xe", s.CabinAudioMuffling);
+            if (nextMuffle != s.CabinAudioMuffling) { s.CabinAudioMuffling = nextMuffle; changed = true; }
+            y += 42f;
+
+            AuroraLiquidGlass.DrawGlassPanel(new Rect(0f, y + 2f, w, 54f), 12f, 0.85f);
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(13f, y + 10f, w - 26f, 42f),
+                "Âm thanh được tổng hợp trực tiếp trong trò chơi; kéo thanh trượt để nghe mức âm lượng mẫu và tự động lưu.",
+                GetWrappedMutedStyle());
             return changed;
         }
 
-        private static bool DrawAudioSlider(float w, ref float y, string label, float current, Action<float> apply)
+        private static bool DrawAudioSlider(float w, ref float y, string label, float current, Action<float> apply, bool isMaster)
         {
             float requested = AuroraLiquidGlass.GlassSlider(
                 new Rect(0f, y, w, 48f), label, current, 0f, 1f, GetAudioVolumeLabel(current));
             y += 54f;
             if (!TryGetAudioSliderChange(current, requested, out float next)) return false;
             apply(next);
+            AuroraAudioSystem.Current?.PlayAudioPreviewBlip(isMaster ? 1f : next);
             return true;
         }
 

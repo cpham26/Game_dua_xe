@@ -6,29 +6,79 @@ namespace TeslaRoadster.UI
     internal sealed class AuroraDriverPreview : System.IDisposable
     {
         private const int Layer = 31;
+        private const int LayerMaskBit = 1 << Layer;
+
+        private static Texture2D[] cachedPortraits;
+        private static bool quitHooked;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticCache()
+        {
+            ClearStaticCache();
+            quitHooked = false;
+        }
+
+        private static void ClearStaticCache()
+        {
+            if (cachedPortraits == null) return;
+            for (int i = 0; i < cachedPortraits.Length; i++)
+            {
+                if (cachedPortraits[i] != null)
+                {
+                    if (Application.isPlaying) Object.Destroy(cachedPortraits[i]);
+                    else Object.DestroyImmediate(cachedPortraits[i]);
+                    cachedPortraits[i] = null;
+                }
+            }
+            cachedPortraits = null;
+        }
+
         private readonly GameObject root;
         private readonly Camera camera;
         private readonly Transform[] models;
-        private readonly RenderTexture[] portraits;
-        private readonly Material plinthMaterial;
-        private float nextFrame;
+        private readonly Texture2D[] portraits;
+        private bool initialized;
         private bool disposed;
+        private bool studioReleased;
 
         public AuroraDriverPreview()
         {
+            if (!quitHooked)
+            {
+                quitHooked = true;
+                Application.quitting -= ClearStaticCache;
+                Application.quitting += ClearStaticCache;
+            }
+
+            int count = AuroraDriverRoster.Drivers.Length;
+            portraits = new Texture2D[count];
+            if (cachedPortraits != null && cachedPortraits.Length == count)
+            {
+                bool allValid = true;
+                for (int i = 0; i < count; i++)
+                {
+                    if (cachedPortraits[i] == null) { allValid = false; break; }
+                    portraits[i] = cachedPortraits[i];
+                }
+                if (allValid)
+                {
+                    initialized = true;
+                    studioReleased = true;
+                    return;
+                }
+            }
+
             root = new GameObject("Driver Card Studio") { hideFlags = HideFlags.HideAndDontSave };
             root.transform.position = new Vector3(0f, -3500f, 0f);
-            plinthMaterial = new Material(Shader.Find("Standard")) { color = new Color(.091f, .15f, .19f) };
 
             var lens = new GameObject("Card Camera");
             lens.transform.SetParent(root.transform, false);
             camera = lens.AddComponent<Camera>();
             camera.enabled = false;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.cullingMask = 1 << Layer;
+            camera.cullingMask = LayerMaskBit;
             camera.orthographic = true;
-            camera.orthographicSize = 1.01f;
-            camera.aspect = 320f / 448f;
+            camera.aspect = 4f / 5f;
             camera.nearClipPlane = .05f;
             camera.farClipPlane = 8f;
             camera.allowHDR = false;
@@ -37,37 +87,20 @@ namespace TeslaRoadster.UI
             AddLight("Key", new Vector3(22f, -23f, 0f), new Color(1f, .92f, .81f), 1.3f);
             AddLight("Fill", new Vector3(30f, 155f, 0f), new Color(.63f, .81f, 1f), .8f);
 
-            int count = AuroraDriverRoster.Drivers.Length;
             models = new Transform[count];
-            portraits = new RenderTexture[count];
             for (int i = 0; i < count; i++)
             {
                 var asset = AuroraDriverRoster.LoadModel(i);
                 if (asset == null) continue;
                 var actor = Object.Instantiate(asset, root.transform, false);
-                actor.transform.localPosition = Vector3.right * 5f * i;
-                actor.transform.localRotation = Quaternion.Euler(0f, -16f, 0f) * actor.transform.localRotation;
+                actor.transform.localRotation = Quaternion.Euler(0f, -12f, 0f) * actor.transform.localRotation;
                 foreach (Transform part in actor.GetComponentsInChildren<Transform>(true)) part.gameObject.layer = Layer;
                 foreach (var skin in actor.GetComponentsInChildren<SkinnedMeshRenderer>())
                     skin.updateWhenOffscreen = true;
                 _ = new AuroraTravellerVisuals(actor.transform, actor.transform, true);
                 models[i] = actor.transform;
 
-                var plinth = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                plinth.name = "Card Plinth";
-                plinth.layer = Layer;
-                plinth.GetComponent<Collider>().enabled = false;
-                plinth.transform.SetParent(root.transform, false);
-                plinth.transform.localPosition = actor.transform.localPosition - Vector3.up * .045f;
-                plinth.transform.localScale = new Vector3(.59f, .045f, .59f);
-                plinth.GetComponent<Renderer>().sharedMaterial = plinthMaterial;
-
-                portraits[i] = new RenderTexture(320, 448, 24, RenderTextureFormat.ARGB32)
-                {
-                    name = "Portrait " + AuroraDriverRoster.Drivers[i].Name,
-                    hideFlags = HideFlags.DontSave,
-                    filterMode = FilterMode.Bilinear
-                };
+                actor.SetActive(false);
             }
         }
 
@@ -75,21 +108,38 @@ namespace TeslaRoadster.UI
 
         public void Render()
         {
-            if (disposed || camera == null || root == null || Time.unscaledTime < nextFrame) return;
-            nextFrame = Time.unscaledTime + 1f / 18f;
-            for (int i = 0; i < models.Length; i++)
+            if (disposed || initialized || camera == null || root == null) return;
+            initialized = true;
+            try
             {
-                Transform model = models[i];
-                if (model == null) continue;
-                model.localRotation = Quaternion.Euler(0f, -14f + Mathf.Sin(Time.unscaledTime * .85f + .8f * i) * 16f, 0f);
-                Vector3 center = model.position + Vector3.up * .86f;
-                camera.transform.SetPositionAndRotation(center + Vector3.forward * 3.2f + Vector3.up * .08f,
-                    Quaternion.LookRotation(-Vector3.forward * 3.2f - Vector3.up * .08f));
-                camera.backgroundColor = Color.Lerp(new Color(.045f, .062f, .095f), AuroraDriverRoster.Drivers[i].Accent, .12f);
-                camera.targetTexture = portraits[i];
-                camera.Render();
+                AuroraCardCapture.ExecuteIsolated(root.transform, LayerMaskBit, () =>
+                {
+                    if (cachedPortraits == null || cachedPortraits.Length != portraits.Length)
+                        cachedPortraits = new Texture2D[portraits.Length];
+                    for (int i = 0; i < models.Length; i++)
+                    {
+                        CapturePortrait(i);
+                        cachedPortraits[i] = portraits[i];
+                    }
+                });
             }
-            camera.targetTexture = null;
+            finally { ReleaseStudio(); }
+        }
+
+        private void CapturePortrait(int index)
+        {
+            Transform model = models[index];
+            if (model == null) return;
+            model.gameObject.SetActive(true);
+            var bounds = new Bounds(model.position + Vector3.up * .87f, new Vector3(.36f, 1.74f, .30f));
+            foreach (SkinnedMeshRenderer skin in model.GetComponentsInChildren<SkinnedMeshRenderer>()) bounds.Encapsulate(skin.bounds);
+            Vector3 center = new Vector3(bounds.center.x, Mathf.Lerp(bounds.min.y, bounds.max.y, .71f), bounds.center.z);
+            camera.transform.SetPositionAndRotation(center + Vector3.forward * 3.2f, Quaternion.LookRotation(Vector3.back));
+            camera.orthographicSize = bounds.size.y * .34f;
+            AuroraDriverRoster.Driver entry = AuroraDriverRoster.Drivers[index];
+            camera.backgroundColor = Color.Lerp(new Color(.052f, .07f, .103f), entry.Accent, .14f);
+            try { portraits[index] = AuroraCardCapture.Take(camera, entry.Name + " Card Photo", 320, 400); }
+            finally { model.gameObject.SetActive(false); }
         }
 
         private void AddLight(string name, Vector3 angles, Color tint, float strength)
@@ -101,22 +151,31 @@ namespace TeslaRoadster.UI
             light.type = LightType.Directional;
             light.color = tint;
             light.intensity = strength;
-            light.cullingMask = 1 << Layer;
+            light.cullingMask = LayerMaskBit;
         }
 
         public void Dispose()
         {
             if (disposed) return;
             disposed = true;
-            if (root != null) root.SetActive(false);
-            if (camera != null) camera.targetTexture = null;
-            foreach (RenderTexture portrait in portraits)
+            if (portraits != null)
             {
-                if (portrait == null) continue;
-                portrait.Release();
-                Object.Destroy(portrait);
+                for (int i = 0; i < portraits.Length; i++)
+                {
+                    Texture2D portrait = portraits[i];
+                    bool isCached = cachedPortraits != null && i < cachedPortraits.Length && ReferenceEquals(portrait, cachedPortraits[i]);
+                    if (portrait != null && !isCached) Object.Destroy(portrait);
+                }
             }
-            Object.Destroy(plinthMaterial);
+            ReleaseStudio();
+        }
+
+        private void ReleaseStudio()
+        {
+            if (studioReleased) return;
+            studioReleased = true;
+            if (root == null) return;
+            root.SetActive(false);
             Object.Destroy(root);
         }
     }

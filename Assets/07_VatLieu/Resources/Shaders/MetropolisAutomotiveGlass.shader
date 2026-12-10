@@ -11,6 +11,8 @@ Shader "Metropolis/AutomotiveGlass"
         _Reflectivity ("Environmental Reflection", Range(0, 1.0)) = 0.85
         _InteriorClarity ("Interior Clarity (Inside-Out)", Range(0.80, 0.99)) = 0.93
         _ExteriorOpacity ("Exterior coating opacity", Range(0, 1)) = 0
+        _CabinBoxCenter ("Cabin Box Center", Vector) = (0.0, 0.74, -0.22, 0.0)
+        _CabinBoxHalf ("Cabin Box Half Extents", Vector) = (0.82, 0.42, 1.34, 0.0)
     }
     SubShader
     {
@@ -33,6 +35,8 @@ Shader "Metropolis/AutomotiveGlass"
             #include "UnityCG.cginc"
             half _ExteriorOpacity;
             float _RoadsterCockpitView;
+            float4 _CabinBoxCenter;
+            float4 _CabinBoxHalf;
             struct depthInput { float4 vertex : POSITION; };
             struct depthOutput { float4 position : SV_POSITION; float outside : TEXCOORD0; };
             depthOutput depthVert(depthInput v)
@@ -40,7 +44,7 @@ Shader "Metropolis/AutomotiveGlass"
                 depthOutput o;
                 o.position = UnityObjectToClipPos(v.vertex);
                 float3 camera = mul(unity_WorldToObject, float4(_WorldSpaceCameraPos, 1)).xyz;
-                float3 distance = abs(camera - float3(0, .74, -.22)) - float3(.82, .42, 1.34);
+                float3 distance = abs(camera - _CabinBoxCenter.xyz) - _CabinBoxHalf.xyz;
                 o.outside = max(distance.x, max(distance.y, distance.z));
                 return o;
             }
@@ -75,9 +79,11 @@ Shader "Metropolis/AutomotiveGlass"
             half _FresnelPower;
             half _FresnelScale;
             half _Reflectivity;
-        half _InteriorClarity;
-        half _ExteriorOpacity;
+            half _InteriorClarity;
+            half _ExteriorOpacity;
             float _RoadsterCockpitView;
+            float4 _CabinBoxCenter;
+            float4 _CabinBoxHalf;
 
             struct appdata
             {
@@ -111,9 +117,7 @@ Shader "Metropolis/AutomotiveGlass"
 
                 // Tu dong nhan dien khi Camera nam trong buong lai (hoat dong ca Game View & Scene View)
                 float3 camObj = mul(unity_WorldToObject, float4(_WorldSpaceCameraPos, 1.0)).xyz;
-                float3 boxCenter = float3(0.0, 0.74, -0.22);
-                float3 boxHalf   = float3(0.82, 0.42, 1.34);
-                float3 dBox = abs(camObj - boxCenter) - boxHalf;
+                float3 dBox = abs(camObj - _CabinBoxCenter.xyz) - _CabinBoxHalf.xyz;
                 float maxDist = max(dBox.x, max(dBox.y, dBox.z));
                 float camInCabin = 1.0 - smoothstep(-0.04, 0.06, maxDist);
 

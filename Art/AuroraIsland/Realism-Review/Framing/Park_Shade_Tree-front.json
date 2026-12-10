@@ -1,0 +1,11 @@
+{
+  "id": "Park_Shade_Tree",
+  "view": "front",
+  "all_bbox_corners_in_frame": true,
+  "projected_bounds": [
+    0.16518142819404602,
+    0.07228174805641174,
+    0.8064584732055664,
+    0.8324129581451416
+  ]
+}

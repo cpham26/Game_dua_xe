@@ -375,6 +375,13 @@ internal static class AuroraNavigationAuditRegression
 
 namespace UnityEngine
 {
+    public enum RuntimeInitializeLoadType { SubsystemRegistration }
+    [AttributeUsage(AttributeTargets.Method)]
+    public sealed class RuntimeInitializeOnLoadMethodAttribute : Attribute
+    {
+        public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType loadType) { }
+    }
+
     public struct Vector2
     {
         public float x, y;
@@ -437,6 +444,7 @@ namespace UnityEngine
         public static float Pow(float a, float b) => MathF.Pow(a, b);
         public static float Atan2(float a, float b) => MathF.Atan2(a, b);
         public static int RoundToInt(float a) => (int)MathF.Round(a);
+        public static int FloorToInt(float a) => (int)MathF.Floor(a);
     }
     public struct Color
     {
@@ -450,10 +458,22 @@ namespace UnityEngine
     }
     public sealed class TextAsset { public byte[] bytes; public TextAsset(byte[] bytes) { this.bytes = bytes; } }
     public sealed class Texture2D { public static Texture2D whiteTexture => null; }
-    public sealed class Transform { public Vector3 position; public Vector3 forward = Vector3.forward; }
+    public sealed class Transform
+    {
+        public Vector3 position;
+        public Vector3 forward = Vector3.forward;
+        public T GetComponentInParent<T>() where T : class => null;
+    }
     public static class Resources { public static TextAsset Graph; public static T Load<T>(string path) where T : class => path == "AuroraMap/Roads" ? Graph as T : null; }
     public static class Debug { public static readonly List<string> Warnings = new List<string>(); public static void LogWarning(string message) => Warnings.Add(message); }
-    public static class Time { public static float unscaledTime, timeScale = 1; }
+    public static class PlayerPrefs
+    {
+        private static readonly Dictionary<string, float> floats = new Dictionary<string, float>();
+        public static float GetFloat(string key, float defaultValue = 0) => floats.TryGetValue(key, out float value) ? value : defaultValue;
+        public static void SetFloat(string key, float value) => floats[key] = value;
+        public static void Save() { }
+    }
+    public static class Time { public static float unscaledTime, timeScale = 1, deltaTime; }
     public static class Input { public static bool GetMouseButton(int button) => true; }
     public enum EventType { Repaint, MouseDown, MouseDrag, MouseUp, ScrollWheel, Used }
     public sealed class Event
@@ -531,8 +551,13 @@ namespace TeslaRoadster.UI
         public static void DrawShadowedLabel(Rect rect, string text, GUIStyle style) { }
         public static void DrawBackdropDim(Rect rect, float alpha) { }
         public static void DrawGlassPill(Rect rect, bool active, Color accent = default) { }
-        public static bool GlassButton(Rect rect, string text) => false;
+        public static bool GlassButton(Rect rect, string text, bool primary = false) => false;
         public static void DrawGlassDivider(Rect rect) { }
     }
+}
+
+namespace TeslaRoadster.Vehicle
+{
+    internal sealed class RoadsterIslandDrive { public float SpeedKmh { get; set; } }
 }
 #endif

@@ -1,0 +1,1332 @@
+{
+  "materials": [
+    {
+      "name": "AuroraPBR_Acc_Glasses2",
+      "albedo": "MPFB_Glasses2_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.15,
+      "smoothness": 0.65,
+      "bumpScale": 0.4
+    },
+    {
+      "name": "AuroraPBR_Acc_Sagerfrog_s_Glasses_01",
+      "albedo": "MPFB_Sagerfrog_s_Glasses_01_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.15,
+      "smoothness": 0.65,
+      "bumpScale": 0.4
+    },
+    {
+      "name": "AuroraPBR_Acc_TBM_Glasses_Frames_01",
+      "albedo": "MPFB_TBM_Glasses_Frames_01_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.15,
+      "smoothness": 0.65,
+      "bumpScale": 0.4
+    },
+    {
+      "name": "AuroraPBR_Acc_m_opticals01",
+      "albedo": "MPFB_m_opticals01_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.15,
+      "smoothness": 0.65,
+      "bumpScale": 0.4
+    },
+    {
+      "name": "AuroraPBR_Brow_Driver_Khai",
+      "albedo": "MPFB_AuroraPBR_Brow_Driver_Khai_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Brow_Driver_Linh",
+      "albedo": "MPFB_AuroraPBR_Brow_Driver_Linh_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Brow_Driver_Minh",
+      "albedo": "MPFB_AuroraPBR_Brow_Driver_Minh_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Brow_NPC_An",
+      "albedo": "MPFB_AuroraPBR_Brow_NPC_An_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Brow_NPC_Binh",
+      "albedo": "MPFB_AuroraPBR_Brow_NPC_Binh_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Brow_NPC_Chi",
+      "albedo": "MPFB_AuroraPBR_Brow_NPC_Chi_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Brow_NPC_Duy",
+      "albedo": "MPFB_AuroraPBR_Brow_NPC_Duy_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Brow_NPC_Ha",
+      "albedo": "MPFB_AuroraPBR_Brow_NPC_Ha_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Brow_NPC_Huy",
+      "albedo": "MPFB_AuroraPBR_Brow_NPC_Huy_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Brow_NPC_Khoa",
+      "albedo": "MPFB_AuroraPBR_Brow_NPC_Khoa_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Brow_NPC_Lan",
+      "albedo": "MPFB_AuroraPBR_Brow_NPC_Lan_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Brow_NPC_Mai",
+      "albedo": "MPFB_AuroraPBR_Brow_NPC_Mai_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Brow_NPC_Nam",
+      "albedo": "MPFB_AuroraPBR_Brow_NPC_Nam_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Brow_NPC_Nga",
+      "albedo": "MPFB_AuroraPBR_Brow_NPC_Nga_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Brow_NPC_Phuc",
+      "albedo": "MPFB_AuroraPBR_Brow_NPC_Phuc_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Brow_NPC_Thao",
+      "albedo": "MPFB_AuroraPBR_Brow_NPC_Thao_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Brow_NPC_Trang",
+      "albedo": "MPFB_AuroraPBR_Brow_NPC_Trang_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Brow_NPC_Tuan",
+      "albedo": "MPFB_AuroraPBR_Brow_NPC_Tuan_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.4,
+      "color": [
+        0.92,
+        0.92,
+        0.92,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "bumpScale": 0.45
+    },
+    {
+      "name": "AuroraPBR_Cloth_DB_suit",
+      "albedo": "MPFB_DB_suit_Albedo.png",
+      "normal": "MPFB_DB_suit_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Cloth_DB_suit_Fem",
+      "albedo": "MPFB_DB_suit_Fem_Albedo.png",
+      "normal": "MPFB_DB_suit_Fem_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Cloth_DressCloth3UV",
+      "albedo": "MPFB_DressCloth3UV_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Cloth_Driver_Khai_male_casualsuit05_diffuse",
+      "albedo": "MPFB_AuroraPBR_Cloth_Driver_Khai_male_casualsuit05_diffuse_Albedo.png",
+      "normal": "MPFB_male_casualsuit05_diffuse_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Cloth_Driver_Minh_male_casualsuit01_diffuse",
+      "albedo": "MPFB_AuroraPBR_Cloth_Driver_Minh_male_casualsuit01_diffuse_Albedo.png",
+      "normal": "MPFB_male_casualsuit01_diffuse_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Cloth_MHSuitsFem_diff",
+      "albedo": "MPFB_MHSuitsFem_diff_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Cloth_NPC_Duy_male_casualsuit02_diffuse",
+      "albedo": "MPFB_AuroraPBR_Cloth_NPC_Duy_male_casualsuit02_diffuse_Albedo.png",
+      "normal": "MPFB_male_casualsuit02_diffuse_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Cloth_NPC_Khoa_male_casualsuit03_diffuse",
+      "albedo": "MPFB_AuroraPBR_Cloth_NPC_Khoa_male_casualsuit03_diffuse_Albedo.png",
+      "normal": "MPFB_male_casualsuit03_diffuse_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Cloth_NPC_Thao_female_casualsuit01_diffuse",
+      "albedo": "MPFB_AuroraPBR_Cloth_NPC_Thao_female_casualsuit01_diffuse_Albedo.png",
+      "normal": "MPFB_female_casualsuit01_diffuse_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Cloth_NPC_Trang_Fsuit2",
+      "albedo": "MPFB_AuroraPBR_Cloth_NPC_Trang_Fsuit2_Albedo.png",
+      "normal": "MPFB_Fsuit2_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Cloth_NewSuit3",
+      "albedo": "MPFB_NewSuit3_Albedo.png",
+      "normal": "MPFB_NewSuit3_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Cloth_ShiftDress",
+      "albedo": "MPFB_ShiftDress_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Cloth_female_casualsuit01_diffuse",
+      "albedo": "MPFB_female_casualsuit01_diffuse_Albedo.png",
+      "normal": "MPFB_female_casualsuit01_diffuse_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Cloth_female_elegantsuit01_diffuse",
+      "albedo": "MPFB_female_elegantsuit01_diffuse_Albedo.png",
+      "normal": "MPFB_female_elegantsuit01_diffuse_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Cloth_male_casualsuit04_diffuse",
+      "albedo": "MPFB_male_casualsuit04_diffuse_Albedo.png",
+      "normal": "MPFB_male_casualsuit04_diffuse_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Cloth_male_casualsuit05_diffuse",
+      "albedo": "MPFB_male_casualsuit05_diffuse_Albedo.png",
+      "normal": "MPFB_male_casualsuit05_diffuse_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Cloth_male_casualsuit06_diffuse",
+      "albedo": "MPFB_male_casualsuit06_diffuse_Albedo.png",
+      "normal": "MPFB_male_casualsuit06_diffuse_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Cloth_male_elegantsuit01_diffuse",
+      "albedo": "MPFB_male_elegantsuit01_diffuse_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.95,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.28,
+      "bumpScale": 0.75
+    },
+    {
+      "name": "AuroraPBR_Eye_espresso",
+      "albedo": "MPFB_AuroraPBR_Eye_espresso_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.96,
+        0.96,
+        0.96,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.78,
+      "bumpScale": 0.2
+    },
+    {
+      "name": "AuroraPBR_Hair_Driver_Khai",
+      "albedo": "MPFB_AuroraPBR_Hair_Driver_Khai_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Hair_Driver_Linh",
+      "albedo": "MPFB_AuroraPBR_Hair_Driver_Linh_Albedo.png",
+      "normal": "MPFB_AuburnHair_Normal.png",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Hair_Driver_Minh",
+      "albedo": "MPFB_AuroraPBR_Hair_Driver_Minh_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Hair_NPC_An",
+      "albedo": "MPFB_AuroraPBR_Hair_NPC_An_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Hair_NPC_Binh",
+      "albedo": "MPFB_AuroraPBR_Hair_NPC_Binh_Albedo.png",
+      "normal": "MPFB_straight_bangs_diff_Normal.png",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Hair_NPC_Chi",
+      "albedo": "MPFB_AuroraPBR_Hair_NPC_Chi_Albedo.png",
+      "normal": "MPFB_AuburnHair_Normal.png",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Hair_NPC_Duy",
+      "albedo": "MPFB_AuroraPBR_Hair_NPC_Duy_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Hair_NPC_Ha",
+      "albedo": "MPFB_AuroraPBR_Hair_NPC_Ha_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Hair_NPC_Huy",
+      "albedo": "MPFB_AuroraPBR_Hair_NPC_Huy_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Hair_NPC_Khoa",
+      "albedo": "MPFB_AuroraPBR_Hair_NPC_Khoa_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Hair_NPC_Lan",
+      "albedo": "MPFB_AuroraPBR_Hair_NPC_Lan_Albedo.png",
+      "normal": "MPFB_AuburnHair_Normal.png",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Hair_NPC_Mai",
+      "albedo": "MPFB_AuroraPBR_Hair_NPC_Mai_Albedo.png",
+      "normal": "MPFB_AuburnHair_Normal.png",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Hair_NPC_Nam",
+      "albedo": "MPFB_AuroraPBR_Hair_NPC_Nam_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Hair_NPC_Nga",
+      "albedo": "MPFB_AuroraPBR_Hair_NPC_Nga_Albedo.png",
+      "normal": "MPFB_AuburnHair_Normal.png",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Hair_NPC_Phuc",
+      "albedo": "MPFB_AuroraPBR_Hair_NPC_Phuc_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Hair_NPC_Thao",
+      "albedo": "MPFB_AuroraPBR_Hair_NPC_Thao_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Hair_NPC_Trang",
+      "albedo": "MPFB_AuroraPBR_Hair_NPC_Trang_Albedo.png",
+      "normal": "MPFB_AuburnHair_Normal.png",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Hair_NPC_Tuan",
+      "albedo": "MPFB_AuroraPBR_Hair_NPC_Tuan_Albedo.png",
+      "normal": "MPFB_diffuse_black_Normal.png",
+      "mode": "cutout",
+      "cutoff": 0.38,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.26,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Lash_eyelashes01",
+      "albedo": "MPFB_eyelashes01_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.54,
+      "color": [
+        0.2,
+        0.17,
+        0.16,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.22,
+      "bumpScale": 0.35
+    },
+    {
+      "name": "AuroraPBR_Lash_eyelashes02",
+      "albedo": "MPFB_eyelashes02_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.54,
+      "color": [
+        0.2,
+        0.17,
+        0.16,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.22,
+      "bumpScale": 0.35
+    },
+    {
+      "name": "AuroraPBR_Lash_eyelashes03",
+      "albedo": "MPFB_eyelashes03_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.54,
+      "color": [
+        0.2,
+        0.17,
+        0.16,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.22,
+      "bumpScale": 0.35
+    },
+    {
+      "name": "AuroraPBR_Lash_eyelashes04",
+      "albedo": "MPFB_eyelashes04_Albedo.png",
+      "normal": "",
+      "mode": "cutout",
+      "cutoff": 0.54,
+      "color": [
+        0.2,
+        0.17,
+        0.16,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.22,
+      "bumpScale": 0.35
+    },
+    {
+      "name": "AuroraPBR_Shoe_BalletFlats",
+      "albedo": "MPFB_BalletFlats_Albedo.png",
+      "normal": "MPFB_BalletFlats_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.42,
+      "bumpScale": 0.7
+    },
+    {
+      "name": "AuroraPBR_Shoe_BootsAnkle",
+      "albedo": "MPFB_BootsAnkle_Albedo.png",
+      "normal": "MPFB_BootsAnkle_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.42,
+      "bumpScale": 0.7
+    },
+    {
+      "name": "AuroraPBR_Shoe_BootsAnkleM",
+      "albedo": "MPFB_BootsAnkleM_Albedo.png",
+      "normal": "MPFB_BootsAnkle_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.42,
+      "bumpScale": 0.7
+    },
+    {
+      "name": "AuroraPBR_Shoe_MJ_shoes3",
+      "albedo": "MPFB_MJ_shoes3_Albedo.png",
+      "normal": "MPFB_MJ_shoes3_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.42,
+      "bumpScale": 0.7
+    },
+    {
+      "name": "AuroraPBR_Shoe_shoes01_diffuse",
+      "albedo": "MPFB_shoes01_diffuse_Albedo.png",
+      "normal": "MPFB_shoes01_diffuse_Normal.png",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.42,
+      "bumpScale": 0.7
+    },
+    {
+      "name": "AuroraPBR_Shoe_shoes02_diffuse",
+      "albedo": "MPFB_shoes02_diffuse_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.42,
+      "bumpScale": 0.7
+    },
+    {
+      "name": "AuroraPBR_Shoe_shoes03_diffuse",
+      "albedo": "MPFB_shoes03_diffuse_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.42,
+      "bumpScale": 0.7
+    },
+    {
+      "name": "AuroraPBR_Shoe_shoes05_diffuse",
+      "albedo": "MPFB_shoes05_diffuse_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.42,
+      "bumpScale": 0.7
+    },
+    {
+      "name": "AuroraPBR_Shoe_shoes06_diffuse",
+      "albedo": "MPFB_shoes06_diffuse_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.94,
+        0.94,
+        0.94,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.42,
+      "bumpScale": 0.7
+    },
+    {
+      "name": "AuroraPBR_Skin_Middleage_asian_female",
+      "albedo": "MPFB_middleage_lightskinned_female_diffuse2_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.94,
+        0.93,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Skin_Middleage_asian_male",
+      "albedo": "MPFB_middleage_lightskinned_male_diffuse2_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.94,
+        0.93,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Skin_Onlytheghosts_middle_aged_eurasian_female",
+      "albedo": "MPFB_middleage_eurasian_female_diffuse_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.94,
+        0.93,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Skin_Onlytheghosts_old_eurasian_male",
+      "albedo": "MPFB_old_eurasian_male_diffuse_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.94,
+        0.93,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Skin_Onlytheghosts_young_eurasian_female",
+      "albedo": "MPFB_young_eurasian_female_diffuse_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.94,
+        0.93,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Skin_Toigo_light_skin_female_bronze",
+      "albedo": "MPFB_young_lightskinned_female_diffuse_Bronze_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.94,
+        0.93,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Skin_Toigo_light_skin_male_bronze",
+      "albedo": "MPFB_young_lightskinned_male_diffuse_Bronze_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.94,
+        0.93,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Skin_Toigo_light_skin_with_natural_makeup",
+      "albedo": "MPFB_young_lightskinned_female_diffuse4_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.94,
+        0.93,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Skin_Young_asian_female",
+      "albedo": "MPFB_young_lightskinned_female_diffuse3_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.94,
+        0.93,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Skin_Young_asian_male",
+      "albedo": "MPFB_young_lightskinned_male_diffuse3_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.94,
+        0.93,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "bumpScale": 0.55
+    },
+    {
+      "name": "AuroraPBR_Skin_Young_caucasian_male",
+      "albedo": "MPFB_young_lightskinned_male_diffuse_Albedo.png",
+      "normal": "",
+      "mode": "opaque",
+      "cutoff": 0.5,
+      "color": [
+        0.95,
+        0.94,
+        0.93,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "bumpScale": 0.55
+    }
+  ]
+}

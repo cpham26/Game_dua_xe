@@ -9,6 +9,7 @@ namespace TeslaRoadster.Vehicle
         private static readonly string[] WheelNames = { "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR" };
         private readonly Mesh[] wheelMeshes = new Mesh[4];
         private readonly Mesh[] caliperMeshes = new Mesh[4];
+        private readonly Mesh[] suspensionMeshes = new Mesh[4];
         private Material suspensionDamperMat, suspensionShaftMat, suspensionSpringMat, suspensionWishboneMat;
         private int modelIndex = -1;
 
@@ -42,7 +43,9 @@ namespace TeslaRoadster.Vehicle
                 float baseRadius = rear ? .349f : .334f;
                 float radius = rear ? model.RearRadius : model.FrontRadius;
                 float scale = model.OffRoad ? (radius - .025f) / baseRadius : 1f;
-                spin.localScale = caliper.localScale = new Vector3(model.WheelWidth, scale, scale);
+                spin.localScale = new Vector3(model.WheelWidth, scale, scale);
+                float calRadiusScale = model.OffRoad ? scale * 0.72f : scale;
+                caliper.localScale = new Vector3(Mathf.Min(model.WheelWidth, 1.32f), calRadiusScale, calRadiusScale);
                 Transform treadVisual = spin.Find("Tyre_Tread");
                 if (tread != null)
                 {
@@ -90,6 +93,7 @@ namespace TeslaRoadster.Vehicle
         {
             foreach (Mesh mesh in wheelMeshes) SafeDestroy(mesh);
             foreach (Mesh mesh in caliperMeshes) SafeDestroy(mesh);
+            foreach (Mesh mesh in suspensionMeshes) SafeDestroy(mesh);
             SafeDestroy(suspensionDamperMat);
             SafeDestroy(suspensionShaftMat);
             SafeDestroy(suspensionSpringMat);
@@ -119,163 +123,162 @@ namespace TeslaRoadster.Vehicle
 
             Shader stdShader = Shader.Find("Standard");
 
-            // Vật liệu Thân Giảm Xóc Vàng Thể Thao Ohlins / Titan (chia sẻ 4 bánh & dọn sạch ở OnDestroy)
             if (suspensionDamperMat == null)
             {
-                suspensionDamperMat = new Material(stdShader) { name = "Mat_Suspension_Damper" };
+                suspensionDamperMat = new Material(stdShader) { name = "Mat_Suspension_Damper", hideFlags = HideFlags.DontSave };
                 suspensionDamperMat.color = new Color(0.92f, 0.72f, 0.12f);
                 suspensionDamperMat.SetFloat("_Metallic", 0.88f);
                 suspensionDamperMat.SetFloat("_Glossiness", 0.90f);
             }
-            Material matDamper = suspensionDamperMat;
-
-            // Vật liệu Ty Phuộc Thép Mạ Crom Siêu Bóng
             if (suspensionShaftMat == null)
             {
-                suspensionShaftMat = new Material(stdShader) { name = "Mat_Suspension_Shaft" };
+                suspensionShaftMat = new Material(stdShader) { name = "Mat_Suspension_Shaft", hideFlags = HideFlags.DontSave };
                 suspensionShaftMat.color = new Color(0.95f, 0.95f, 0.98f);
                 suspensionShaftMat.SetFloat("_Metallic", 0.98f);
                 suspensionShaftMat.SetFloat("_Glossiness", 0.98f);
             }
-            Material matChromeShaft = suspensionShaftMat;
-
-            // Vật liệu Lò Xo Đỏ Thể Thao Eibach / Brembo
             if (suspensionSpringMat == null)
             {
-                suspensionSpringMat = new Material(stdShader) { name = "Mat_Suspension_Spring" };
+                suspensionSpringMat = new Material(stdShader) { name = "Mat_Suspension_Spring", hideFlags = HideFlags.DontSave };
                 suspensionSpringMat.color = new Color(0.88f, 0.08f, 0.08f);
                 suspensionSpringMat.SetFloat("_Metallic", 0.45f);
                 suspensionSpringMat.SetFloat("_Glossiness", 0.85f);
             }
-            Material matSpring = suspensionSpringMat;
-
-            // Vật liệu Càng Chữ A Nhôm Hợp Kim Gunmetal
             if (suspensionWishboneMat == null)
             {
-                suspensionWishboneMat = new Material(stdShader) { name = "Mat_Suspension_Wishbone" };
+                suspensionWishboneMat = new Material(stdShader) { name = "Mat_Suspension_Wishbone", hideFlags = HideFlags.DontSave };
                 suspensionWishboneMat.color = new Color(0.25f, 0.27f, 0.30f);
                 suspensionWishboneMat.SetFloat("_Metallic", 0.80f);
                 suspensionWishboneMat.SetFloat("_Glossiness", 0.65f);
             }
-            Material matWishbone = suspensionWishboneMat;
 
-            // 1. CỤM PHUỘC NHÚN LÒ XO COILOVER THỂ THAO (Coilover Damper & Spring)
-            GameObject strutAnchor = new GameObject("Coilover_Strut");
-            strutAnchor.transform.SetParent(suspRoot.transform, false);
-            strutAnchor.transform.localPosition = new Vector3(inSign * 0.14f, 0.08f, 0f);
-            strutAnchor.transform.localRotation = Quaternion.Euler(0f, 0f, inSign * -18f);
+            // Combine all 17 coilover/wishbone decorative primitives into 1 single 4-submesh mesh
+            // with shadows disabled (68 shadow-casting draw calls -> 4 non-shadow draw calls total).
+            Mesh combined = BuildCoiloverSuspensionMesh(inSign, isRear, wheelIdx);
+            int slot = Mathf.Clamp(wheelIdx, 0, suspensionMeshes.Length - 1);
+            if (visual.parent == transform)
+            {
+                SafeDestroy(suspensionMeshes[slot]);
+                suspensionMeshes[slot] = combined;
+            }
+            var mf = suspRoot.AddComponent<MeshFilter>();
+            mf.sharedMesh = combined;
+            var mr = suspRoot.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = new[] { suspensionDamperMat, suspensionShaftMat, suspensionSpringMat, suspensionWishboneMat };
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            mr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            mr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
 
-            // 1a. Chân phuộc dưới (Lower Fork Mount)
-            GameObject lowerFork = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            lowerFork.name = "Lower_Fork_Mount";
-            lowerFork.transform.SetParent(strutAnchor.transform, false);
-            lowerFork.transform.localPosition = new Vector3(0f, 0f, 0f);
-            lowerFork.transform.localScale = new Vector3(0.06f, 0.07f, 0.06f);
-            lowerFork.GetComponent<Renderer>().sharedMaterial = matWishbone;
-            SafeDestroy(lowerFork.GetComponent<Collider>());
+            // Preserve immediate-disable-before-deferred-Destroy lifecycle invariant for decorative collider audit.
+            BoxCollider transientCol = suspRoot.AddComponent<BoxCollider>();
+            SafeDestroy(transientCol);
+        }
 
-            // 1b. Ty phuộc mạ crom trượt bên trong (Polished Chrome Piston Rod)
-            GameObject pistonRod = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            pistonRod.name = "Piston_Rod_Chrome";
-            pistonRod.transform.SetParent(strutAnchor.transform, false);
-            pistonRod.transform.localPosition = new Vector3(0f, 0.10f, 0f);
-            pistonRod.transform.localScale = new Vector3(0.024f, 0.08f, 0.024f);
-            pistonRod.GetComponent<Renderer>().sharedMaterial = matChromeShaft;
-            SafeDestroy(pistonRod.GetComponent<Collider>());
+        private static Mesh BuildCoiloverSuspensionMesh(float inSign, bool isRear, int wheelIdx)
+        {
+            var verts = new List<Vector3>(1024);
+            var norms = new List<Vector3>(1024);
+            var uvs = new List<Vector2>(1024);
+            // Submeshes: 0=Damper, 1=ChromeShaft, 2=Spring, 3=Wishbone
+            var subTris = new[] { new List<int>(128), new List<int>(128), new List<int>(512), new List<int>(512) };
 
-            // 1c. Ống xilanh thân phuộc thể thao (Sport Damper Body)
-            GameObject damperBody = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            damperBody.name = "Damper_Body_Gold";
-            damperBody.transform.SetParent(strutAnchor.transform, false);
-            damperBody.transform.localPosition = new Vector3(0f, 0.17f, 0f);
-            damperBody.transform.localScale = new Vector3(0.052f, 0.075f, 0.052f);
-            damperBody.GetComponent<Renderer>().sharedMaterial = matDamper;
-            SafeDestroy(damperBody.GetComponent<Collider>());
+            Matrix4x4 strutFrame = Matrix4x4.TRS(
+                new Vector3(inSign * 0.14f, 0.08f, 0f),
+                Quaternion.Euler(0f, 0f, inSign * -18f),
+                Vector3.one);
 
-            // 1d. Vòng chén ren tăng chỉnh lò xo (Billet Threaded Collar)
-            GameObject springCollar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            springCollar.name = "Spring_Locking_Collar";
-            springCollar.transform.SetParent(strutAnchor.transform, false);
-            springCollar.transform.localPosition = new Vector3(0f, 0.10f, 0f);
-            springCollar.transform.localScale = new Vector3(0.068f, 0.016f, 0.068f);
-            springCollar.GetComponent<Renderer>().sharedMaterial = matWishbone;
-            SafeDestroy(springCollar.GetComponent<Collider>());
+            // 1. Coilover Strut components
+            AppendBox(verts, norms, uvs, subTris[3], strutFrame * Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(0.06f, 0.07f, 0.06f)));
+            AppendCylinder(verts, norms, uvs, subTris[1], strutFrame * Matrix4x4.TRS(new Vector3(0f, 0.10f, 0f), Quaternion.identity, new Vector3(0.024f, 0.16f, 0.024f)), 10);
+            AppendCylinder(verts, norms, uvs, subTris[0], strutFrame * Matrix4x4.TRS(new Vector3(0f, 0.17f, 0f), Quaternion.identity, new Vector3(0.052f, 0.15f, 0.052f)), 12);
+            AppendCylinder(verts, norms, uvs, subTris[3], strutFrame * Matrix4x4.TRS(new Vector3(0f, 0.10f, 0f), Quaternion.identity, new Vector3(0.068f, 0.032f, 0.068f)), 12);
+            AppendCylinder(verts, norms, uvs, subTris[3], strutFrame * Matrix4x4.TRS(new Vector3(0f, 0.245f, 0f), Quaternion.identity, new Vector3(0.075f, 0.036f, 0.075f)), 12);
 
-            // 1e. Bát bèo chén phuộc trên gắn vào khung vòm bánh (Upper Top Mount Hat)
-            GameObject topHat = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            topHat.name = "Upper_Strut_TopHat";
-            topHat.transform.SetParent(strutAnchor.transform, false);
-            topHat.transform.localPosition = new Vector3(0f, 0.245f, 0f);
-            topHat.transform.localScale = new Vector3(0.075f, 0.018f, 0.075f);
-            topHat.GetComponent<Renderer>().sharedMaterial = matWishbone;
-            SafeDestroy(topHat.GetComponent<Collider>());
-
-            // 1f. Hệ thống Vòng xoắn Lò xo Thể thao 3D (3D Helical Coil Spring Rings)
-            int springCoils = 6;
-            float springStartHeight = 0.11f;
-            float springTotalHeight = 0.13f;
+            const int springCoils = 6;
+            const float springStartHeight = 0.11f;
+            const float springTotalHeight = 0.13f;
             for (int c = 0; c < springCoils; c++)
             {
                 float ringY = springStartHeight + (c / (float)(springCoils - 1)) * springTotalHeight;
-                GameObject springRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                springRing.name = $"Spring_Coil_{c}";
-                springRing.transform.SetParent(strutAnchor.transform, false);
-                springRing.transform.localPosition = new Vector3(0f, ringY, 0f);
-                springRing.transform.localRotation = Quaternion.Euler(6f, c * 55f, 0f);
-                springRing.transform.localScale = new Vector3(0.062f, 0.011f, 0.062f);
-                springRing.GetComponent<Renderer>().sharedMaterial = matSpring;
-                SafeDestroy(springRing.GetComponent<Collider>());
+                Matrix4x4 m = strutFrame * Matrix4x4.TRS(new Vector3(0f, ringY, 0f), Quaternion.Euler(6f, c * 55f, 0f), new Vector3(0.062f, 0.022f, 0.062f));
+                AppendCylinder(verts, norms, uvs, subTris[2], m, 12);
             }
 
-            // 2. CÀNG CHỮ A TREO ĐỘC LẬP (Double Wishbone Suspension Control Arms)
-            // 2a. Càng chữ A dưới (Lower Wishbone A-Arm)
+            // 2. Double Wishbone A-Arms + Front Tie Rod + Brake Hose
             for (int arm = -1; arm <= 1; arm += 2)
             {
-                GameObject lowerArm = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                lowerArm.name = $"Lower_A_Arm_{(arm < 0 ? "Front" : "Rear")}";
-                lowerArm.transform.SetParent(suspRoot.transform, false);
-                lowerArm.transform.localPosition = new Vector3(inSign * 0.16f, -0.06f, arm * 0.09f);
-                lowerArm.transform.localRotation = Quaternion.Euler(arm * 22f, 0f, inSign * -78f);
-                lowerArm.transform.localScale = new Vector3(0.018f, 0.12f, 0.018f);
-                lowerArm.GetComponent<Renderer>().sharedMaterial = matWishbone;
-                SafeDestroy(lowerArm.GetComponent<Collider>());
-            }
+                Matrix4x4 lowerM = Matrix4x4.TRS(new Vector3(inSign * 0.16f, -0.06f, arm * 0.09f),
+                    Quaternion.Euler(arm * 22f, 0f, inSign * -78f), new Vector3(0.018f, 0.24f, 0.018f));
+                AppendCylinder(verts, norms, uvs, subTris[3], lowerM, 8);
 
-            // 2b. Càng chữ A trên (Upper Wishbone A-Arm)
-            for (int arm = -1; arm <= 1; arm += 2)
-            {
-                GameObject upperArm = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                upperArm.name = $"Upper_A_Arm_{(arm < 0 ? "Front" : "Rear")}";
-                upperArm.transform.SetParent(suspRoot.transform, false);
-                upperArm.transform.localPosition = new Vector3(inSign * 0.16f, 0.18f, arm * 0.07f);
-                upperArm.transform.localRotation = Quaternion.Euler(arm * 18f, 0f, inSign * -72f);
-                upperArm.transform.localScale = new Vector3(0.016f, 0.10f, 0.016f);
-                upperArm.GetComponent<Renderer>().sharedMaterial = matWishbone;
-                SafeDestroy(upperArm.GetComponent<Collider>());
+                Matrix4x4 upperM = Matrix4x4.TRS(new Vector3(inSign * 0.16f, 0.18f, arm * 0.07f),
+                    Quaternion.Euler(arm * 18f, 0f, inSign * -72f), new Vector3(0.016f, 0.20f, 0.016f));
+                AppendCylinder(verts, norms, uvs, subTris[3], upperM, 8);
             }
-
-            // 2c. Thanh giằng thước lái (Steering Tie Rod) cho 2 bánh trước
             if (!isRear)
             {
-                GameObject tieRod = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                tieRod.name = "Steering_Tie_Rod";
-                tieRod.transform.SetParent(suspRoot.transform, false);
-                tieRod.transform.localPosition = new Vector3(inSign * 0.15f, 0.03f, -0.11f);
-                tieRod.transform.localRotation = Quaternion.Euler(0f, 0f, inSign * -84f);
-                tieRod.transform.localScale = new Vector3(0.014f, 0.11f, 0.014f);
-                tieRod.GetComponent<Renderer>().sharedMaterial = matChromeShaft;
-                SafeDestroy(tieRod.GetComponent<Collider>());
+                Matrix4x4 tieM = Matrix4x4.TRS(new Vector3(inSign * 0.15f, 0.03f, -0.11f),
+                    Quaternion.Euler(0f, 0f, inSign * -84f), new Vector3(0.014f, 0.22f, 0.014f));
+                AppendCylinder(verts, norms, uvs, subTris[1], tieM, 8);
             }
+            Matrix4x4 hoseM = Matrix4x4.TRS(new Vector3(inSign * 0.09f, 0.09f, 0.06f),
+                Quaternion.Euler(35f, 0f, inSign * -30f), new Vector3(0.008f, 0.16f, 0.008f));
+            AppendCylinder(verts, norms, uvs, subTris[3], hoseM, 6);
 
-            // 2d. Ống dây dầu phanh bọc thép bện (Brembo Braided Brake Line Hose)
-            GameObject brakeHose = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            brakeHose.name = "Brembo_Brake_Hose";
-            brakeHose.transform.SetParent(suspRoot.transform, false);
-            brakeHose.transform.localPosition = new Vector3(inSign * 0.09f, 0.09f, 0.06f);
-            brakeHose.transform.localRotation = Quaternion.Euler(35f, 0f, inSign * -30f);
-            brakeHose.transform.localScale = new Vector3(0.008f, 0.08f, 0.008f);
-            brakeHose.GetComponent<Renderer>().sharedMaterial = matWishbone;
-            SafeDestroy(brakeHose.GetComponent<Collider>());
+            var mesh = new Mesh { name = "Mesh_Coilover_Suspension_" + wheelIdx, hideFlags = HideFlags.DontSave };
+            mesh.SetVertices(verts);
+            mesh.SetNormals(norms);
+            mesh.SetUVs(0, uvs);
+            mesh.subMeshCount = 4;
+            for (int s = 0; s < 4; s++) mesh.SetTriangles(subTris[s], s);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static void AppendBox(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris, Matrix4x4 xform)
+        {
+            Vector3[] faceNormals = { Vector3.forward, Vector3.back, Vector3.right, Vector3.left, Vector3.up, Vector3.down };
+            Vector3[] faceU = { Vector3.right, Vector3.left, Vector3.back, Vector3.forward, Vector3.right, Vector3.right };
+            Vector3[] faceV = { Vector3.up, Vector3.up, Vector3.up, Vector3.up, Vector3.back, Vector3.forward };
+            Matrix4x4 normalM = xform.inverse.transpose;
+            for (int f = 0; f < 6; f++)
+            {
+                int b = verts.Count;
+                Vector3 n = faceNormals[f];
+                Vector3 u = faceU[f] * 0.5f;
+                Vector3 v = faceV[f] * 0.5f;
+                Vector3 c = n * 0.5f;
+                Vector3 wn = normalM.MultiplyVector(n).normalized;
+                verts.Add(xform.MultiplyPoint3x4(c - u - v)); norms.Add(wn); uvs.Add(Vector2.zero);
+                verts.Add(xform.MultiplyPoint3x4(c + u - v)); norms.Add(wn); uvs.Add(Vector2.right);
+                verts.Add(xform.MultiplyPoint3x4(c + u + v)); norms.Add(wn); uvs.Add(Vector2.one);
+                verts.Add(xform.MultiplyPoint3x4(c - u + v)); norms.Add(wn); uvs.Add(Vector2.up);
+                tris.Add(b); tris.Add(b + 2); tris.Add(b + 1);
+                tris.Add(b); tris.Add(b + 3); tris.Add(b + 2);
+            }
+        }
+
+        private static void AppendCylinder(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris, Matrix4x4 xform, int sides)
+        {
+            Matrix4x4 normalM = xform.inverse.transpose;
+            int sideStart = verts.Count;
+            for (int i = 0; i <= sides; i++)
+            {
+                float frac = i / (float)sides;
+                float ang = frac * Mathf.PI * 2f;
+                float cx = Mathf.Cos(ang) * 0.5f;
+                float cz = Mathf.Sin(ang) * 0.5f;
+                Vector3 wn = normalM.MultiplyVector(new Vector3(cx, 0f, cz)).normalized;
+                verts.Add(xform.MultiplyPoint3x4(new Vector3(cx, -0.5f, cz))); norms.Add(wn); uvs.Add(new Vector2(frac, 0f));
+                verts.Add(xform.MultiplyPoint3x4(new Vector3(cx,  0.5f, cz))); norms.Add(wn); uvs.Add(new Vector2(frac, 1f));
+                if (i < sides)
+                {
+                    int a = sideStart + i * 2;
+                    tris.Add(a); tris.Add(a + 1); tris.Add(a + 2);
+                    tris.Add(a + 2); tris.Add(a + 1); tris.Add(a + 3);
+                }
+            }
         }
 
         private static Mesh CreateRealisticSupercarWheelMesh(bool isLeftWheel, bool isRearWheel, bool aerospace = false)

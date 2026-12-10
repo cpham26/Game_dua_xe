@@ -5,21 +5,22 @@
   "blender_front": "-Y",
   "fbx_up": "Y",
   "fbx_forward": "-Z",
-  "count": 15,
+  "count": 21,
   "assets": [
     {
       "id": "Bicycle",
       "category": "two_wheeler",
       "file": "Assets/03_Xe/Resources/AuroraTraffic/Bicycle.fbx",
       "dimensions_m": [
-        0.592,
-        1.77,
-        1.843
+        0.525,
+        1.79,
+        1.045
       ],
       "min_z_m": 0.0,
-      "vertices": 1664,
-      "triangles": 3112,
+      "vertices": 2896,
+      "triangles": 2384,
       "moving_parts": [
+        "PedalCrank",
         "Wheel_Bicycle_F",
         "Wheel_Bicycle_R"
       ]
@@ -29,13 +30,13 @@
       "category": "two_wheeler",
       "file": "Assets/03_Xe/Resources/AuroraTraffic/Scooter.fbx",
       "dimensions_m": [
-        0.592,
-        1.795,
-        1.703
+        0.683,
+        1.813,
+        1.231
       ],
       "min_z_m": 0.0,
-      "vertices": 2332,
-      "triangles": 4108,
+      "vertices": 3840,
+      "triangles": 3480,
       "moving_parts": [
         "Wheel_Scooter_F",
         "Wheel_Scooter_R"
@@ -46,16 +47,36 @@
       "category": "two_wheeler",
       "file": "Assets/03_Xe/Resources/AuroraTraffic/Motorcycle.fbx",
       "dimensions_m": [
-        0.592,
-        2.044,
-        1.733
+        0.76,
+        2.041,
+        1.183
       ],
       "min_z_m": 0.0,
-      "vertices": 2652,
-      "triangles": 4724,
+      "vertices": 4310,
+      "triangles": 3748,
       "moving_parts": [
         "Wheel_Motorcycle_F",
         "Wheel_Motorcycle_R"
+      ]
+    },
+    {
+      "id": "Hatchback",
+      "category": "passenger",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/Hatchback.fbx",
+      "dimensions_m": [
+        2.125,
+        4.19,
+        1.578
+      ],
+      "min_z_m": 0.0,
+      "vertices": 6784,
+      "triangles": 5984,
+      "moving_parts": [
+        "SteeringWheel_Hatchback",
+        "Wheel_Hatchback_FL",
+        "Wheel_Hatchback_FR",
+        "Wheel_Hatchback_RL",
+        "Wheel_Hatchback_RR"
       ]
     },
     {
@@ -63,14 +84,15 @@
       "category": "passenger",
       "file": "Assets/03_Xe/Resources/AuroraTraffic/Sedan.fbx",
       "dimensions_m": [
-        2.11,
-        4.577,
-        1.487
+        2.165,
+        4.67,
+        1.548
       ],
       "min_z_m": 0.0,
-      "vertices": 3160,
-      "triangles": 5348,
+      "vertices": 6764,
+      "triangles": 6012,
       "moving_parts": [
+        "SteeringWheel_Sedan",
         "Wheel_Sedan_FL",
         "Wheel_Sedan_FR",
         "Wheel_Sedan_RL",
@@ -78,18 +100,79 @@
       ]
     },
     {
+      "id": "Coupe",
+      "category": "passenger",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/Coupe.fbx",
+      "dimensions_m": [
+        2.205,
+        4.67,
+        1.452
+      ],
+      "min_z_m": 0.0,
+      "vertices": 6748,
+      "triangles": 5984,
+      "moving_parts": [
+        "SteeringWheel_Coupe",
+        "Wheel_Coupe_FL",
+        "Wheel_Coupe_FR",
+        "Wheel_Coupe_RL",
+        "Wheel_Coupe_RR"
+      ]
+    },
+    {
+      "id": "Convertible",
+      "category": "passenger",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/Convertible.fbx",
+      "dimensions_m": [
+        2.185,
+        4.57,
+        1.338
+      ],
+      "min_z_m": 0.0,
+      "vertices": 6738,
+      "triangles": 6004,
+      "moving_parts": [
+        "SteeringWheel_Convertible",
+        "Wheel_Convertible_FL",
+        "Wheel_Convertible_FR",
+        "Wheel_Convertible_RL",
+        "Wheel_Convertible_RR"
+      ]
+    },
+    {
+      "id": "Supercar",
+      "category": "passenger",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/Supercar.fbx",
+      "dimensions_m": [
+        2.305,
+        4.67,
+        1.322
+      ],
+      "min_z_m": 0.0,
+      "vertices": 6887,
+      "triangles": 6116,
+      "moving_parts": [
+        "SteeringWheel_Supercar",
+        "Wheel_Supercar_FL",
+        "Wheel_Supercar_FR",
+        "Wheel_Supercar_RL",
+        "Wheel_Supercar_RR"
+      ]
+    },
+    {
       "id": "Suv",
       "category": "passenger",
       "file": "Assets/03_Xe/Resources/AuroraTraffic/Suv.fbx",
       "dimensions_m": [
-        2.22,
-        4.917,
-        1.821
+        2.265,
+        4.97,
+        1.798
       ],
       "min_z_m": 0.0,
-      "vertices": 3232,
-      "triangles": 5476,
+      "vertices": 6769,
+      "triangles": 6024,
       "moving_parts": [
+        "SteeringWheel_Suv",
         "Wheel_Suv_FL",
         "Wheel_Suv_FR",
         "Wheel_Suv_RL",
@@ -97,18 +180,59 @@
       ]
     },
     {
+      "id": "Minivan",
+      "category": "passenger",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/Minivan.fbx",
+      "dimensions_m": [
+        2.265,
+        5.07,
+        1.788
+      ],
+      "min_z_m": 0.0,
+      "vertices": 7166,
+      "triangles": 6184,
+      "moving_parts": [
+        "SteeringWheel_Minivan",
+        "Wheel_Minivan_FL",
+        "Wheel_Minivan_FR",
+        "Wheel_Minivan_RL",
+        "Wheel_Minivan_RR"
+      ]
+    },
+    {
+      "id": "Pickup",
+      "category": "passenger",
+      "file": "Assets/03_Xe/Resources/AuroraTraffic/Pickup.fbx",
+      "dimensions_m": [
+        2.285,
+        5.41,
+        1.878
+      ],
+      "min_z_m": 0.0,
+      "vertices": 6686,
+      "triangles": 5992,
+      "moving_parts": [
+        "SteeringWheel_Pickup",
+        "Wheel_Pickup_FL",
+        "Wheel_Pickup_FR",
+        "Wheel_Pickup_RL",
+        "Wheel_Pickup_RR"
+      ]
+    },
+    {
       "id": "Taxi",
       "category": "passenger",
       "file": "Assets/03_Xe/Resources/AuroraTraffic/Taxi.fbx",
       "dimensions_m": [
-        2.11,
-        4.577,
-        1.635
+        2.165,
+        4.65,
+        1.646
       ],
       "min_z_m": 0.0,
-      "vertices": 3291,
-      "triangles": 5557,
+      "vertices": 6930,
+      "triangles": 6150,
       "moving_parts": [
+        "SteeringWheel_Taxi",
         "Wheel_Taxi_FL",
         "Wheel_Taxi_FR",
         "Wheel_Taxi_RL",
@@ -120,14 +244,15 @@
       "category": "passenger",
       "file": "Assets/03_Xe/Resources/AuroraTraffic/PoliceCar.fbx",
       "dimensions_m": [
-        2.11,
-        4.577,
-        1.622
+        2.185,
+        4.804,
+        1.606
       ],
       "min_z_m": 0.0,
-      "vertices": 3864,
-      "triangles": 6176,
+      "vertices": 7690,
+      "triangles": 6796,
       "moving_parts": [
+        "SteeringWheel_PoliceCar",
         "Wheel_PoliceCar_FL",
         "Wheel_PoliceCar_FR",
         "Wheel_PoliceCar_RL",
@@ -139,14 +264,15 @@
       "category": "commercial",
       "file": "Assets/03_Xe/Resources/AuroraTraffic/DeliveryVan.fbx",
       "dimensions_m": [
-        2.41,
-        5.477,
-        2.4
+        2.34,
+        5.55,
+        2.331
       ],
       "min_z_m": 0.0,
-      "vertices": 3848,
-      "triangles": 5920,
+      "vertices": 7155,
+      "triangles": 6436,
       "moving_parts": [
+        "SteeringWheel_DeliveryVan",
         "Wheel_DeliveryVan_FL",
         "Wheel_DeliveryVan_FR",
         "Wheel_DeliveryVan_RL",
@@ -158,14 +284,15 @@
       "category": "commercial",
       "file": "Assets/03_Xe/Resources/AuroraTraffic/Ambulance.fbx",
       "dimensions_m": [
-        2.41,
-        5.477,
-        2.53
+        2.34,
+        5.55,
+        2.426
       ],
       "min_z_m": 0.0,
-      "vertices": 3128,
-      "triangles": 5280,
+      "vertices": 6547,
+      "triangles": 5812,
       "moving_parts": [
+        "SteeringWheel_Ambulance",
         "Wheel_Ambulance_FL",
         "Wheel_Ambulance_FR",
         "Wheel_Ambulance_RL",
@@ -177,14 +304,15 @@
       "category": "commercial",
       "file": "Assets/03_Xe/Resources/AuroraTraffic/Bus.fbx",
       "dimensions_m": [
-        2.84,
-        10.697,
-        3.105
+        2.76,
+        10.75,
+        3.08
       ],
       "min_z_m": 0.0,
-      "vertices": 4909,
-      "triangles": 7551,
+      "vertices": 8149,
+      "triangles": 7327,
       "moving_parts": [
+        "SteeringWheel_Bus",
         "Wheel_Bus_FL",
         "Wheel_Bus_FR",
         "Wheel_Bus_RL",
@@ -196,14 +324,15 @@
       "category": "commercial",
       "file": "Assets/03_Xe/Resources/AuroraTraffic/Truck.fbx",
       "dimensions_m": [
-        2.8,
-        8.497,
-        3.375
+        2.72,
+        8.55,
+        3.41
       ],
       "min_z_m": 0.0,
-      "vertices": 4024,
-      "triangles": 6968,
+      "vertices": 6556,
+      "triangles": 5876,
       "moving_parts": [
+        "SteeringWheel_Truck",
         "Wheel_Truck_FL",
         "Wheel_Truck_FR",
         "Wheel_Truck_RL",
@@ -215,14 +344,15 @@
       "category": "commercial",
       "file": "Assets/03_Xe/Resources/AuroraTraffic/FireEngine.fbx",
       "dimensions_m": [
-        2.8,
-        8.497,
-        2.935
+        2.72,
+        8.55,
+        2.908
       ],
       "min_z_m": 0.0,
-      "vertices": 4504,
-      "triangles": 7748,
+      "vertices": 7220,
+      "triangles": 6520,
       "moving_parts": [
+        "SteeringWheel_FireEngine",
         "Wheel_FireEngine_FL",
         "Wheel_FireEngine_FR",
         "Wheel_FireEngine_RL",
@@ -234,14 +364,16 @@
       "category": "marine",
       "file": "Assets/03_Xe/Resources/AuroraTraffic/FishingBoat.fbx",
       "dimensions_m": [
-        3.416,
+        3.41,
         9.072,
         4.046
       ],
       "min_z_m": -0.56,
-      "vertices": 1314,
-      "triangles": 2324,
-      "moving_parts": []
+      "vertices": 4162,
+      "triangles": 2672,
+      "moving_parts": [
+        "SteeringWheel_FishingBoat"
+      ]
     },
     {
       "id": "Ferry",
@@ -253,9 +385,11 @@
         6.28
       ],
       "min_z_m": -0.75,
-      "vertices": 3296,
-      "triangles": 4974,
-      "moving_parts": []
+      "vertices": 5892,
+      "triangles": 4862,
+      "moving_parts": [
+        "SteeringWheel_Ferry"
+      ]
     },
     {
       "id": "Helicopter",
@@ -267,8 +401,8 @@
         3.401
       ],
       "min_z_m": 0.099,
-      "vertices": 966,
-      "triangles": 1664,
+      "vertices": 1207,
+      "triangles": 1568,
       "moving_parts": [
         "MainRotor",
         "TailRotor"

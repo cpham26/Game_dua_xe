@@ -5,7 +5,11 @@ namespace TeslaRoadster.UI
 {
     internal static class AuroraDashboardIcons
     {
-        internal enum Symbol { Left, Right, Hazard, Headlight, Brake, Abs, Traction, Wing, Boost, Road, Dirt, Wet }
+        internal enum Symbol
+        {
+            Left, Right, Hazard, Headlight, HighBeam, Brake, Abs, Traction, Wing, Boost, Road, Dirt, Wet,
+            TurnLeft, TurnRight, UTurn
+        }
         private static readonly Dictionary<Symbol, Texture2D> Icons = new();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -73,6 +77,12 @@ namespace TeslaRoadster.UI
                     Line((3, 14), (8, 12));
                     Line((3, 19), (8, 17));
                     break;
+                case Symbol.HighBeam:
+                    Line((11, 5), (16, 5), (19, 7), (21, 10), (21, 14), (19, 17), (16, 19), (11, 19), (11, 5));
+                    Line((2.5f, 7.5f), (8, 7.5f));
+                    Line((2.5f, 12f), (8, 12f));
+                    Line((2.5f, 16.5f), (8, 16.5f));
+                    break;
                 case Symbol.Brake:
                 case Symbol.Abs:
                     Arc(7.7f, 0f, 360f);
@@ -121,6 +131,17 @@ namespace TeslaRoadster.UI
                     Line((12, 3), (6, 11), (5, 15), (6, 18), (9, 20), (15, 20),
                         (18, 18), (19, 15), (18, 11), (12, 3));
                     Line((8.5f, 15), (9.5f, 17), (11.5f, 17.8f));
+                    break;
+                case Symbol.TurnLeft:
+                case Symbol.TurnRight:
+                    float TX(float x) => symbol == Symbol.TurnLeft ? x : units - x;
+                    Add(2.0f, (TX(16f), 20.5f), (TX(16f), 9.5f), (TX(5.5f), 9.5f));
+                    Add(2.0f, (TX(10.5f), 4.8f), (TX(5f), 9.5f), (TX(10.5f), 14.2f));
+                    break;
+                case Symbol.UTurn:
+                    Add(2.0f, (17f, 20.5f), (17f, 9.5f), (16.6f, 7.6f), (15.5f, 6.0f), (13.9f, 4.9f),
+                        (12f, 4.5f), (10.1f, 4.9f), (8.5f, 6.0f), (7.4f, 7.6f), (7f, 9.5f), (7f, 18.2f));
+                    Add(2.0f, (3.6f, 14.2f), (7f, 18.8f), (10.4f, 14.2f));
                     break;
             }
 

@@ -27,7 +27,11 @@ namespace TeslaRoadster.UI
             Apply(Time.timeSinceLevelLoad);
         }
 
-        private void Update() => Apply(Time.timeSinceLevelLoad);
+        private void Update()
+        {
+            if (housing == null) return;
+            Apply(Time.timeSinceLevelLoad);
+        }
 
         // Both axes use the same clock, with a two-second all-red clearance after each amber.
         public static int ColourAt(bool onAvenue, float junctionOffset, float seconds)

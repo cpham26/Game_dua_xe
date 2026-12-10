@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using TeslaRoadster.UI;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -18,6 +17,8 @@ namespace TeslaRoadster.Vehicle
         private static readonly float[] RecoveryStationOffsets = { 0f, 11f, -11f, 22f, -22f, 33f, -33f };
         private static readonly float[] SpawnFallbackStationOffsets =
             { 44f, -44f, 55f, -55f, 66f, -66f, 77f, -77f, 88f, -88f, 99f, -99f, 110f, -110f };
+        private static readonly float[] RecoveryProbeOffsets = { 0f, -1.35f, 1.35f };
+        private static readonly int ColorPropId = Shader.PropertyToID("_Color");
 
         private const float TurnSignalFlashHz = 1.8f;
         private const float TurnCancelArmSteer = 0.42f;
@@ -46,13 +47,20 @@ namespace TeslaRoadster.Vehicle
         private readonly WheelCollider[] wheels = new WheelCollider[4];
         private readonly Transform[] hubs = new Transform[4];
         private readonly Transform[] rims = new Transform[4];
+        private readonly Transform[] suspensionVisuals = new Transform[4];
         private readonly Vector3[] defaultHubLocalPositions = new Vector3[4];
         private readonly float[] spin = new float[4];
         private readonly float[] appliedForwardStiffness = new float[4];
         private readonly float[] appliedSidewaysStiffness = new float[4];
         private readonly float[] absPressure = { 1f, 1f, 1f, 1f };
+        private readonly float[] tractionTorqueScale = { 1f, 1f, 1f, 1f };
         private readonly WheelHit[] wheelHits = new WheelHit[4];
         private readonly bool[] wheelGrounded = new bool[4];
+        private readonly bool[] wheelOnDirt = new bool[4];
+        private readonly float[] wheelCompression = new float[4];
+
+        private GameObject wheelGuardRoot;
+        private PhysicsMaterial wheelGuardMaterial;
 
         private Rigidbody body;
         private RoadsterColorCustomizer finish;
@@ -67,10 +75,18 @@ namespace TeslaRoadster.Vehicle
         private SpawnZone pendingSpawnZone;
         private bool pendingSpawnParkForShowcase;
 
-        private bool lights;
+        public enum HeadlightMode
+        {
+            Off = 0,
+            LowBeam = 1,
+            HighBeam = 2
+        }
+
+        private HeadlightMode headlightMode = HeadlightMode.Off;
         private bool garagePreferredLights;
         private bool manualLightOverride;
         private bool lastAutoHeadlights;
+        private bool lastAutoHeadlightsSetting = true;
         private float turnSignalBlinkTimer;
         private bool turnCancelArmed;
         private float turnStraightenTimer;
@@ -81,12 +97,14 @@ namespace TeslaRoadster.Vehicle
         private float rack;
         private bool brake;
         private bool nitroRequested;
+        internal float ExternalSlipstreamBonus { get; set; }
 
         // ABS & brake-governor runtime state
         private float absHoldTimer;
         private float prevHorizontalSpeed;
         private float brakeAssistDecel;
         private bool wasBrakingLastStep;
+        private float tractionHoldTimer;
 
         // Nitro runtime state
         private float nitroCooldownTimer;
@@ -103,8 +121,15 @@ namespace TeslaRoadster.Vehicle
         private Material nitroInnerMat;
         private Material nitroParticleMat;
         private Material dirtDustMat;
-        private ReflectedParticleEmitter nitroTrailEmitter;
-        private ReflectedParticleEmitter[] dirtDustEmitters;
+        private Material wetSprayMat;
+        private Material tireSmokeMat;
+        private Material skidMarkMat;
+        private DirectParticleEmitter nitroTrailEmitter;
+        private DirectParticleEmitter[] dirtDustEmitters;
+        private DirectParticleEmitter[] wetSprayEmitters;
+        private DirectParticleEmitter[] tireSmokeEmitters;
+        private TrailRenderer[] skidTrails;
+        private int lastDirtDustWetState = -1;
         private AuroraVehicleAudio vehicleAudio;
 
         /// <summary>
@@ -124,9 +149,13 @@ namespace TeslaRoadster.Vehicle
         /// <summary>True while the last spawn/recovery could not find an unoccupied supported road slot.</summary>
         public bool RecoveryBlocked { get; private set; }
         public int GroundedWheelCount { get; private set; }
-        public bool HeadlightsOn => lights;
+        public HeadlightMode CurrentHeadlightMode => headlightMode;
+        public bool HeadlightsOn => headlightMode != HeadlightMode.Off;
+        public bool LowBeamOn => headlightMode == HeadlightMode.LowBeam;
+        public bool HighBeamOn => headlightMode == HeadlightMode.HighBeam;
         public bool IsWetSurface { get; private set; }
         public bool TractionIntervention { get; private set; }
+        public float TractionTorqueReduction { get; private set; }
         public float PeakForwardSlip { get; private set; }
         public float PeakSideSlip { get; private set; }
         public bool IsThrustModel => finish != null && finish.CurrentCarModelIndex == 1;
@@ -173,14 +202,28 @@ namespace TeslaRoadster.Vehicle
 
         public void SetHeadlights(bool on)
         {
-            bool changed = lights != on;
-            lights = on;
-            manualLightOverride = true;
+            HeadlightMode next = on
+                ? (headlightMode == HeadlightMode.HighBeam ? HeadlightMode.HighBeam : HeadlightMode.LowBeam)
+                : HeadlightMode.Off;
+            SetHeadlightMode(next, isManual: true);
+        }
+
+        public void SetHeadlightMode(HeadlightMode mode, bool isManual = true)
+        {
+            bool changed = headlightMode != mode;
+            headlightMode = mode;
+            if (isManual) manualLightOverride = true;
             if (changed) AuroraAudioSystem.Current?.PlayLightSwitch(transform.position);
             if (finish != null)
             {
-                finish.UpdateDynamicLightStates(lights, Braking, Reversing);
+                finish.UpdateDynamicLightStates(HeadlightsOn, Braking, Reversing, 1f, HighBeamOn);
             }
+        }
+
+        public void CycleHeadlights()
+        {
+            HeadlightMode next = (HeadlightMode)(((int)headlightMode + 1) % 3);
+            SetHeadlightMode(next, isManual: true);
         }
 
         public void SetTurnSignal(TurnSignalMode mode)
@@ -208,6 +251,19 @@ namespace TeslaRoadster.Vehicle
         {
             EnsureCabinAndDriver();
             return driverAvatar != null && driverAvatar.TrySelectDriver(index);
+        }
+
+        internal int ActiveDriverIndex => driverAvatar != null ? driverAvatar.ActiveDriverIndex : AuroraDriverRoster.Selected;
+
+        internal void SetOccupiedSeat(AuroraAccessPoint seat)
+        {
+            EnsureCabinAndDriver();
+            driverAvatar?.SetSeat(seat, VehicleModel.SeatOffset(seat));
+        }
+
+        internal void SetDriverSeated(bool seated)
+        {
+            if (driverAvatar != null) driverAvatar.gameObject.SetActive(seated);
         }
 
         private void EnsureCabinAndDriver()
@@ -276,35 +332,119 @@ namespace TeslaRoadster.Vehicle
                 chassis.size = model.ChassisSize;
             }
 
+            float damperScale = Mathf.Sqrt(.20f / model.Suspension);
             for (int i = 0; i < wheels.Length; i++)
             {
                 hubs[i] = RoadsterWheelVisuals.FindWheel(transform, i);
                 rims[i] = hubs[i] != null ? hubs[i].Find("Wheel_SpinRoot") : null;
+                suspensionVisuals[i] = hubs[i] != null ? hubs[i].Find("Suspension_Coilover_Assembly") : null;
                 defaultHubLocalPositions[i] = model.WheelPosition(i);
                 WheelCollider wheel = wheels[i];
                 if (wheel == null) continue;
                 wheel.transform.localPosition = defaultHubLocalPositions[i] + Vector3.up * model.Suspension * .5f;
                 wheel.radius = i < 2 ? model.FrontRadius : model.RearRadius;
-                wheel.mass = model.OffRoad ? wheel.radius * 75f : 22f;
+                // WheelCollider uses this for rotational inertia, including the reflected
+                // AWD driveline. Scale with supported mass to avoid unstable wheel-speed
+                // oscillation from a 22 kg wheel braking a 1.7 tonne electric sports car.
+                wheel.mass = Mathf.Max(model.OffRoad ? wheel.radius * 75f : 22f, model.Mass * .04f);
                 wheel.suspensionDistance = model.Suspension;
                 float springScale = model.Mass / 1680f;
                 wheel.suspensionSpring = new JointSpring
                 {
                     spring = 70000f * springScale * (.20f / model.Suspension),
-                    damper = 6300f * springScale,
+                    damper = 6300f * springScale * damperScale,
                     targetPosition = .30f
                 };
                 wheel.forceAppPointDistance = .15f + model.RideLift * .25f;
+
+                WheelFrictionCurve fwd = wheel.forwardFriction;
+                fwd.extremumSlip = model.OffRoad ? 0.42f : 0.35f;
+                fwd.extremumValue = model.TireForwardPeak;
+                fwd.asymptoteSlip = model.OffRoad ? 0.90f : 0.80f;
+                fwd.asymptoteValue = model.TireForwardAsymptote;
+                fwd.stiffness = appliedForwardStiffness[i];
+                wheel.forwardFriction = fwd;
+
+                WheelFrictionCurve side = wheel.sidewaysFriction;
+                side.extremumSlip = model.OffRoad ? 0.30f : 0.24f;
+                side.extremumValue = model.TireSidewaysPeak;
+                side.asymptoteSlip = model.OffRoad ? 0.66f : 0.58f;
+                side.asymptoteValue = model.TireSidewaysAsymptote;
+                side.stiffness = appliedSidewaysStiffness[i];
+                wheel.sidewaysFriction = side;
             }
             SnapHubsToRestPose();
             ResetGroundContactState();
+            RebuildWheelGuardColliders(model);
+            AlignRuntimeVfxForModel(model);
+        }
+
+        private void RebuildWheelGuardColliders(AuroraPlayerCar model)
+        {
+            if (wheelGuardRoot != null)
+            {
+                SafeDestroy(wheelGuardRoot);
+                wheelGuardRoot = null;
+            }
+            Transform stale = transform.Find("Vehicle_WheelGuards_Underbody");
+            if (stale != null) SafeDestroy(stale.gameObject);
+
+            if (wheelGuardMaterial == null)
+            {
+                wheelGuardMaterial = new PhysicsMaterial("Mat_Vehicle_WheelGuard_Underbody")
+                {
+                    hideFlags = HideFlags.DontSave,
+                    dynamicFriction = 0f,
+                    staticFriction = 0f,
+                    bounciness = 0f,
+                    frictionCombine = PhysicsMaterialCombine.Minimum,
+                    bounceCombine = PhysicsMaterialCombine.Minimum
+                };
+            }
+
+            wheelGuardRoot = new GameObject("Vehicle_WheelGuards_Underbody")
+            {
+                hideFlags = HideFlags.DontSave
+            };
+            wheelGuardRoot.transform.SetParent(transform, false);
+            wheelGuardRoot.transform.localPosition = Vector3.zero;
+            wheelGuardRoot.transform.localRotation = Quaternion.identity;
+            wheelGuardRoot.transform.localScale = Vector3.one;
+
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 pos = defaultHubLocalPositions[i];
+                float r = i < 2 ? model.FrontRadius : model.RearRadius;
+                float tireW = 0.285f * model.WheelWidth;
+                float bottomY = pos.y - r * 0.18f;
+                float topY = pos.y + r * 0.94f;
+                float guardH = Mathf.Max(0.18f, topY - bottomY);
+
+                var guardGo = new GameObject("WheelGuard_Underbody_" + i) { hideFlags = HideFlags.DontSave };
+                guardGo.transform.SetParent(wheelGuardRoot.transform, false);
+                var box = guardGo.AddComponent<BoxCollider>();
+                box.center = new Vector3(pos.x, (bottomY + topY) * 0.5f, pos.z);
+                box.size = new Vector3(tireW + 0.04f, guardH, r * 1.42f);
+                box.sharedMaterial = wheelGuardMaterial;
+            }
+
+            if (!model.OffRoad)
+            {
+                var canopyGo = new GameObject("CabinCanopy_Underbody_Collider") { hideFlags = HideFlags.DontSave };
+                canopyGo.transform.SetParent(wheelGuardRoot.transform, false);
+                var canopyBox = canopyGo.AddComponent<BoxCollider>();
+                canopyBox.center = new Vector3(0f, 1.06f, -0.18f);
+                canopyBox.size = new Vector3(1.52f, 0.54f, 1.85f);
+                canopyBox.sharedMaterial = wheelGuardMaterial;
+            }
         }
 
         private void OnDisable()
         {
             ResetControlAndTelemetryState();
             ClearWheelActuation();
-            SetAllVfxOffImmediate();
+            SetAllVfxOffImmediate(clearTrails: true);
+            AuroraAudioSystem.Current?.UpdateRoadAndTireAudio(0f, 0f, false, false, false, false, false);
         }
 
         private void OnDestroy()
@@ -316,6 +456,16 @@ namespace TeslaRoadster.Vehicle
                 if (driverAvatar != null) driverAvatar.SetFirstPersonMode(false);
             }
             CleanupRuntimeVfx();
+            if (wheelGuardRoot != null)
+            {
+                SafeDestroy(wheelGuardRoot);
+                wheelGuardRoot = null;
+            }
+            if (wheelGuardMaterial != null)
+            {
+                SafeDestroy(wheelGuardMaterial);
+                wheelGuardMaterial = null;
+            }
             for (int i = 0; i < wheels.Length; i++)
             {
                 if (wheels[i] == null) continue;
@@ -332,7 +482,7 @@ namespace TeslaRoadster.Vehicle
             bool autoDark = AuroraEnvironmentController.Current != null &&
                 AuroraEnvironmentController.Current.ShouldAutoHeadlights;
             lastAutoHeadlights = autoDark;
-            lights = headlights || autoDark;
+            headlightMode = (headlights || autoDark) ? HeadlightMode.LowBeam : HeadlightMode.Off;
 
             SetDriving(true);
             SpawnAt(SpawnZone.Town, parkForShowcase: false);
@@ -371,14 +521,18 @@ namespace TeslaRoadster.Vehicle
                 wheel.enabled = active;
             }
 
-            if (finish != null) finish.UpdateDynamicLightStates(lights, false, false);
+            if (finish != null) finish.UpdateDynamicLightStates(HeadlightsOn, false, false, 1f, HighBeamOn);
             if (aero != null)
             {
                 aero.enabled = !active;
                 if (active) aero.SetMode(RoadsterActiveAero.WingMode.Automatic);
             }
 
-            if (!active) SetAllVfxOffImmediate();
+            if (!active)
+            {
+                SetAllVfxOffImmediate(clearTrails: true);
+                AuroraAudioSystem.Current?.UpdateRoadAndTireAudio(0f, 0f, false, false, false, false, false);
+            }
             enabled = active;
         }
 
@@ -414,10 +568,11 @@ namespace TeslaRoadster.Vehicle
                 }
 
                 SnapHubsToRestPose();
-                SetAllVfxOffImmediate();
+                SetAllVfxOffImmediate(clearTrails: true);
+                AuroraAudioSystem.Current?.UpdateRoadAndTireAudio(0f, 0f, false, false, false, false, false);
 
                 if (aero != null) aero.enabled = false;
-                if (finish != null) finish.UpdateDynamicLightStates(lights, false, false);
+                if (finish != null) finish.UpdateDynamicLightStates(HeadlightsOn, false, false, 1f, HighBeamOn);
             }
             else
             {
@@ -455,7 +610,7 @@ namespace TeslaRoadster.Vehicle
                     aero.SetMode(RoadsterActiveAero.WingMode.Automatic);
                 }
 
-                if (finish != null) finish.UpdateDynamicLightStates(lights, false, false);
+                if (finish != null) finish.UpdateDynamicLightStates(HeadlightsOn, false, false, 1f, HighBeamOn);
             }
 
             Physics.SyncTransforms();
@@ -543,6 +698,7 @@ namespace TeslaRoadster.Vehicle
                 }
                 Physics.SyncTransforms();
                 ResetDynamicTransientState(keepSpeed);
+                ClearRecoveryBlocked();
                 return;
             }
 
@@ -650,8 +806,9 @@ namespace TeslaRoadster.Vehicle
             ground = default;
             if (heading.sqrMagnitude < .1f) return false;
             Vector3 right = Vector3.Cross(Vector3.up, heading);
-            foreach (float offset in new[] { 0f, -1.35f, 1.35f })
+            for (int i = 0; i < RecoveryProbeOffsets.Length; i++)
             {
+                float offset = RecoveryProbeOffsets[i];
                 RaycastHit hit = FindGroundHitNear(position + right * offset, preferRoadHeight: true);
                 if (!IsRecoveryRoad(hit.collider) || hit.normal.y < .76f) return false;
                 if (offset == 0f) ground = hit;
@@ -692,8 +849,12 @@ namespace TeslaRoadster.Vehicle
             projected.Normalize();
 
             Quaternion targetRot = Quaternion.LookRotation(projected, normal);
-            // Tires sit flush at local Y = +0.001f; showcase uses ~1cm clearance, dynamic driving uses 14cm suspension drop
-            float verticalOffset = showcaseHeight ? 0.01f : 0.14f;
+            // Tires sit flush at local Y = +0.001f; showcase uses ~1cm clearance, dynamic driving scales drop by suspension travel
+            AuroraPlayerCar model = VehicleModel;
+            float dynamicDrop = model.OffRoad
+                ? Mathf.Lerp(0.14f, 0.22f, Mathf.InverseLerp(0.20f, 0.43f, model.Suspension))
+                : 0.14f;
+            float verticalOffset = showcaseHeight ? 0.01f : dynamicDrop;
             Vector3 targetPos = ground.point + normal * verticalOffset;
 
             Vector3 preservedVel = Vector3.zero;
@@ -740,7 +901,8 @@ namespace TeslaRoadster.Vehicle
             rack = 0f;
             NitroActive = false;
             NitroRecharging = false;
-            SetAllVfxOffImmediate();
+            ExternalSlipstreamBonus = 0f;
+            SetAllVfxOffImmediate(clearTrails: true);
             AbsActive = false;
             AbsPulse = 0f;
             absHoldTimer = 0f;
@@ -799,9 +961,18 @@ namespace TeslaRoadster.Vehicle
             OnDirtSurface = false;
             PeakForwardSlip = 0f;
             PeakSideSlip = 0f;
+            ResetTractionControl();
             Array.Clear(wheelGrounded, 0, wheelGrounded.Length);
             Array.Clear(wheelHits, 0, wheelHits.Length);
             vehicleAudio?.ResetContactAudio();
+        }
+
+        private void ResetTractionControl()
+        {
+            TractionIntervention = false;
+            TractionTorqueReduction = 0f;
+            tractionHoldTimer = 0f;
+            for (int i = 0; i < tractionTorqueScale.Length; i++) tractionTorqueScale[i] = 1f;
         }
 
         private void ClearWheelActuation(bool resetRotation = false)
@@ -884,15 +1055,27 @@ namespace TeslaRoadster.Vehicle
 
         private void Update()
         {
+            // Photo Mode owns the frozen frame: do not zero pedals or advance
+            // unscaled turn-signal animation while composing a shot.
+            if (AuroraPhotoMode.IsAnyActive) return;
             // Keep auto-headlights responsive to live weather/time transitions even in Lobby or Settings
+            AuroraGameSettings settings = AuroraGameSettings.HasInstance ? AuroraGameSettings.Instance : null;
+            bool autoSetting = settings == null || settings.AutoHeadlights;
             AuroraEnvironmentController env = AuroraEnvironmentController.Current;
             bool autoDark = env != null && env.ShouldAutoHeadlights;
-            if (autoDark != lastAutoHeadlights)
+            bool autoToggledOn = autoSetting && !lastAutoHeadlightsSetting;
+            lastAutoHeadlightsSetting = autoSetting;
+            if (autoDark != lastAutoHeadlights || autoToggledOn)
             {
                 lastAutoHeadlights = autoDark;
-                if (!manualLightOverride)
+                if (autoSetting)
                 {
-                    lights = autoDark || garagePreferredLights;
+                    // Resume auto-headlights on natural day/night transitions or when re-enabled in settings.
+                    manualLightOverride = false;
+                }
+                if (autoSetting && !manualLightOverride)
+                {
+                    headlightMode = (autoDark || garagePreferredLights) ? HeadlightMode.LowBeam : HeadlightMode.Off;
                 }
             }
 
@@ -933,11 +1116,12 @@ namespace TeslaRoadster.Vehicle
             if (Input.GetKeyDown(KeyCode.R)) RequestRecovery(automatic: false);
             if (Input.GetKeyDown(KeyCode.L))
             {
-                SetHeadlights(!lights);
+                CycleHeadlights();
             }
             if (Input.GetKeyDown(KeyCode.H))
             {
                 AuroraAudioSystem.Current?.PlayHorn(transform.position);
+                AuroraStreetTraffic.Current?.NotifyPlayerHorn(transform.position, transform.forward);
             }
 
             UpdateTurnSignalBlink(Time.deltaTime, allowAutoCancel: true);
@@ -1018,15 +1202,17 @@ namespace TeslaRoadster.Vehicle
             AuroraGameSettings settings = AuroraGameSettings.Instance;
             float steerSens = settings != null ? settings.SteerSensitivity : 1.0f;
             bool tcEnabled = settings == null || settings.TractionControl;
+            bool absEnabled = settings == null || settings.AbsEnabled;
 
             AuroraEnvironmentController env = AuroraEnvironmentController.Current;
             float wetGrip = env != null ? Mathf.Clamp(env.WetGripMultiplier, 0.55f, 1.0f) : 1.0f;
             IsWetSurface = wetGrip < 0.96f;
 
             // FixedUpdate can run before the next Update after a recovery or countdown transition.
-            float activePedal = raceStartHold || RecoveryBlocked ? 0f : pedal;
-            float activeSteering = raceStartHold || RecoveryBlocked ? 0f : steering;
-            bool activeBrake = raceStartHold || RecoveryBlocked || brake;
+            bool holdBrake = raceStartHold || RecoveryBlocked;
+            float activePedal = holdBrake ? 0f : pedal;
+            float activeSteering = holdBrake ? 0f : steering;
+            bool activeBrake = holdBrake || brake;
 
             Vector3 velocity = body.linearVelocity;
             float forward = Vector3.Dot(velocity, transform.forward);
@@ -1042,11 +1228,16 @@ namespace TeslaRoadster.Vehicle
 
             AuroraPlayerCar model = VehicleModel;
             float dirtGrip = model.DirtGrip;
+            bool thrust = IsThrustModel;
+            float aeroDeploy = (thrust && aero != null) ? aero.Deployment : (thrust ? 1f : 0f);
+            float airbrakeFactor = (thrust && aero != null) ? aero.AirbrakeFactor : 0f;
+            float activeDownforceCl = model.OffRoad
+                ? model.BaseDownforceCl
+                : (thrust ? Mathf.Lerp(0.95f, 1.65f, aeroDeploy) : model.BaseDownforceCl);
 
-            Braking = activeBrake || activePedal * forward < -0.45f;
+            Braking = activeBrake || activePedal * forward < -0.02f;
             Reversing = forward < -0.55f || (activePedal < 0f && !Braking);
-
-            // Evaluate surface grip, wheel slip, and grounded count per wheel
+            // Evaluate surface grip, wheel slip, suspension travel, and grounded count per wheel
             int dirtWheelCount = 0;
             int groundedCount = 0;
             float maxForwardSlip = 0f;
@@ -1059,6 +1250,8 @@ namespace TeslaRoadster.Vehicle
                 bool grounded = wheel != null && wheel.enabled && wheel.GetGroundHit(out hit);
                 wheelGrounded[i] = grounded;
                 wheelHits[i] = hit;
+                wheelOnDirt[i] = false;
+                wheelCompression[i] = 0f;
                 if (wheel == null) continue;
 
                 if (grounded)
@@ -1068,9 +1261,13 @@ namespace TeslaRoadster.Vehicle
                     float sSlip = Mathf.Abs(hit.sidewaysSlip);
                     if (fSlip > maxForwardSlip) maxForwardSlip = fSlip;
                     if (sSlip > maxSideSlip) maxSideSlip = sSlip;
+                    wheel.GetWorldPose(out Vector3 wheelHubWorld, out _);
+                    float extension = -Vector3.Dot(wheelHubWorld - wheel.transform.position, wheel.transform.up);
+                    wheelCompression[i] = Mathf.Clamp01(1f - extension / Mathf.Max(0.05f, wheel.suspensionDistance));
                 }
 
                 bool onDirt = grounded && IsLooseSurface(hit.collider);
+                wheelOnDirt[i] = onDirt;
                 if (onDirt) dirtWheelCount++;
 
                 float rearDriftMul = (!tcEnabled && i >= 2) ? 0.84f : 1.0f;
@@ -1093,11 +1290,50 @@ namespace TeslaRoadster.Vehicle
                 }
             }
 
+            // Stabilizing anti-roll bar per axle (pure internal roll couple: zero net vertical force,
+            // roll-rate damped, deadbanded at rest, and capped well below single-wheel static load).
+            float antiRoll = model.AntiRollStiffness;
+            if (antiRoll > 0f && groundedCount >= 2)
+            {
+                float maxBarForce = body.mass * 9.81f * 0.075f; // <= 30% of single-wheel static weight
+                float rollRate = Vector3.Dot(body.angularVelocity, transform.forward); // +Z = left side dropping
+                float relRollVel = rollRate * (model.Track * 2f);
+                float antiRollDamper = antiRoll * 0.08f;
+
+                for (int axleIdx = 0; axleIdx < 2; axleIdx++)
+                {
+                    int leftIdx = axleIdx * 2;
+                    int rightIdx = leftIdx + 1;
+                    if (!wheelGrounded[leftIdx] || !wheelGrounded[rightIdx]) continue;
+                    WheelCollider wl = wheels[leftIdx];
+                    WheelCollider wr = wheels[rightIdx];
+                    if (wl == null || wr == null) continue;
+
+                    float diffMeters = (wheelCompression[leftIdx] - wheelCompression[rightIdx]) * wl.suspensionDistance;
+                    if (Mathf.Abs(diffMeters) <= 0.0025f && Mathf.Abs(rollRate) <= 0.01f) continue;
+
+                    // Positive diffMeters means left wheel is more compressed (left side lower):
+                    // push left UP (+transform.up) and pull right DOWN (-transform.up) to level the chassis.
+                    float effectiveDiff = Mathf.Sign(diffMeters) * Mathf.Max(0f, Mathf.Abs(diffMeters) - 0.0025f);
+                    float barForce = Mathf.Clamp(effectiveDiff * antiRoll + relRollVel * antiRollDamper, -maxBarForce, maxBarForce);
+                    body.AddForceAtPosition(transform.up * barForce, wl.transform.position, ForceMode.Force);
+                    body.AddForceAtPosition(-transform.up * barForce, wr.transform.position, ForceMode.Force);
+                }
+            }
+
             OnDirtSurface = dirtWheelCount > 0;
             PeakForwardSlip = maxForwardSlip;
             PeakSideSlip = maxSideSlip;
             GroundedWheelCount = groundedCount;
             vehicleAudio?.UpdateGroundContact(groundedCount, velocity, dt);
+            AuroraAudioSystem.Current?.UpdateRoadAndTireAudio(
+                horizSpeed,
+                Mathf.Max(maxForwardSlip, maxSideSlip),
+                OnDirtSurface,
+                IsWetSurface,
+                groundedCount > 0,
+                Braking,
+                !IsShowcaseParked && !holdBrake);
             float groundedRatio = groundedCount * 0.25f;
             float surfaceGrip = wetGrip * (OnDirtSurface ? dirtGrip : 1.0f);
 
@@ -1105,19 +1341,21 @@ namespace TeslaRoadster.Vehicle
                 (OnDirtSurface ? Mathf.Min(1f, dirtGrip + .04f) : 1.0f);
             float maxAngle = Mathf.Lerp(32f, 40f, Mathf.InverseLerp(0.5f, 1.6f, steerSens));
             var angles = RoadsterTireDynamics.Steering(rack, speed * 3.6f, steerSens, effectiveFriction, maxAngle,
-                wheelbase: model.FrontAxle - model.RearAxle, track: model.Track * 2f, massKg: model.Mass);
+                lateralLimitG: model.LateralLimitG, downforceCl: activeDownforceCl,
+                wheelbase: model.FrontAxle - model.RearAxle, track: model.Track * 2f, massKg: model.Mass,
+                rearSteerScale: model.RearSteerScale);
             if (wheels[0] != null) wheels[0].steerAngle = angles.FrontLeft;
             if (wheels[1] != null) wheels[1].steerAngle = angles.FrontRight;
             if (wheels[2] != null) wheels[2].steerAngle = angles.RearLeft;
             if (wheels[3] != null) wheels[3].steerAngle = angles.RearRight;
 
             // Update Shift Nitro boost resource state
-            UpdateNitroState(dt, !raceStartHold && !RecoveryBlocked && nitroRequested, activePedal, forward, speed);
+            UpdateNitroState(dt, !holdBrake && nitroRequested, activePedal, forward, speed);
 
-            // Natural & Nitro-boosted speed caps + fast electric AWD torque curve
-            bool thrust = IsThrustModel;
+            // Natural, slipstream & Nitro-boosted speed caps + fast electric AWD torque curve
+            float slipstreamBonus = Mathf.Clamp(ExternalSlipstreamBonus, 0f, 0.10f);
             float naturalTopSpeed = NaturalTopSpeed;
-            float effectiveTopSpeed = NitroActive ? naturalTopSpeed * NitroTopSpeedMultiplier : naturalTopSpeed;
+            float effectiveTopSpeed = (NitroActive ? naturalTopSpeed * NitroTopSpeedMultiplier : naturalTopSpeed) * (1f + slipstreamBonus);
             float limit = activePedal < 0f ? ReverseTopSpeedMs : effectiveTopSpeed;
 
             float peakTorque = model.Torque;
@@ -1127,30 +1365,20 @@ namespace TeslaRoadster.Vehicle
             {
                 float capFade = Mathf.Clamp01((limit - speed) / 6f);
                 float speedFalloff = 1f / (1f + speed * SpeedTorqueFalloff);
-                torque = drivePedal * peakTorque * capFade * speedFalloff;
+                torque = drivePedal * peakTorque * capFade * speedFalloff * (1f + slipstreamBonus * 1.4f);
                 if (NitroActive && drivePedal > 0f)
                 {
                     torque *= 1.32f;
                 }
             }
 
-            // Traction Control / ESP: prevent excessive wheelspin and stabilize high-speed yaw
+            // ESP stabilizes grounded yaw; traction control below meters each driven
+            // wheel independently rather than cutting all four for one spinning tire.
             bool espActive = false;
             if (tcEnabled)
             {
                 body.angularDamping = NitroActive ? 1.05f : 0.88f;
-                if (Mathf.Abs(torque) > 1f)
-                {
-                    float slipExcess = Mathf.Max(maxForwardSlip - 0.38f, maxSideSlip - 0.44f);
-                    if (slipExcess > 0f)
-                    {
-                        float cut = Mathf.Lerp(1.0f, 0.56f, Mathf.Clamp01(slipExcess / 0.55f));
-                        torque *= cut;
-                        espActive = true;
-                    }
-                }
-
-                if (speed > 6.5f && (Mathf.Abs(lateral) > 1.35f || maxSideSlip > 0.45f))
+                if (groundedCount >= 2 && speed > 6.5f && (Mathf.Abs(lateral) > 1.35f || maxSideSlip > 0.45f))
                 {
                     float yawRate = body.angularVelocity.y;
                     float speedFactor = Mathf.Clamp01((speed - 6.5f) / 38f);
@@ -1163,11 +1391,10 @@ namespace TeslaRoadster.Vehicle
             {
                 body.angularDamping = NitroActive ? 0.62f : 0.44f;
             }
-            TractionIntervention = espActive;
+            float strongestTractionCut = 0f;
+            float boostTractionScale = 0f;
 
-            float brakeTorque = Braking
-                ? (activeBrake ? FullBrakeTorqueNm : FootBrakeTorqueNm)
-                : Mathf.Abs(drivePedal) <= .01f && speed < .65f ? 1800f : 0f;
+            float massScale = model.Mass / 1680f;
             float frontDriveSplit = tcEnabled ? .90f : .74f;
             float rearDriveSplit = tcEnabled ? 1.10f : 1.26f;
             float strongestRelease = 0f;
@@ -1176,16 +1403,35 @@ namespace TeslaRoadster.Vehicle
             {
                 WheelCollider wheel = wheels[i];
                 if (wheel == null) continue;
-                wheel.motorTorque = (i < 2 ? frontDriveSplit : rearDriveSplit) * torque;
-                float demand = brakeTorque;
+                float requestedTorque = (i < 2 ? frontDriveSplit : rearDriveSplit) * torque;
+                float driveTorque = ApplyTractionControl(wheel, i, requestedTorque, tcEnabled && !Braking, dt);
+                wheel.motorTorque = driveTorque;
+                float delivered = Mathf.Abs(requestedTorque) > 1f ? Mathf.Clamp01(Mathf.Abs(driveTorque / requestedTorque)) : 1f;
+                if (Mathf.Abs(requestedTorque) > 1f) strongestTractionCut = Mathf.Max(strongestTractionCut, 1f - delivered);
+                if (wheelGrounded[i]) boostTractionScale += delivered * .25f;
+
+                float wheelBrakeScale = massScale * (wheel.radius / 0.34f);
+                float baseBrakeTorque;
+                if (Braking)
+                {
+                    // Digital S and Space both request full service braking. ABS distributes
+                    // torque by each wheel's actual load, including frontward weight transfer.
+                    baseBrakeTorque = (activeBrake ? FullBrakeTorqueNm : FootBrakeTorqueNm) * wheelBrakeScale;
+                }
+                else
+                {
+                    baseBrakeTorque = (Mathf.Abs(drivePedal) <= .01f && speed < .65f) ? 1800f * wheelBrakeScale : 0f;
+                }
+
+                float demand = baseBrakeTorque;
                 float release = 0f;
-                if (Braking && wheelGrounded[i])
+                if (Braking && absEnabled && wheelGrounded[i])
                 {
                     WheelHit hit = wheelHits[i];
                     float patchSpeed = Vector3.Dot(body.GetPointVelocity(hit.point), hit.forwardDir);
                     if (Mathf.Abs(patchSpeed) > AbsMinSpeedMs)
                     {
-                        demand = ApplyAbs(wheel, hit, i, patchSpeed, brakeTorque, dt, out release);
+                        demand = ApplyAbs(wheel, hit, i, patchSpeed, baseBrakeTorque, dt, out release);
                     }
                     else
                     {
@@ -1200,31 +1446,40 @@ namespace TeslaRoadster.Vehicle
                 strongestRelease = Mathf.Max(strongestRelease, release);
             }
 
+            TractionTorqueReduction = tcEnabled && !Braking ? strongestTractionCut : 0f;
+            if (tcEnabled && !Braking && (strongestTractionCut > .06f || espActive)) tractionHoldTimer = .18f;
+            else tractionHoldTimer = tcEnabled && !Braking ? Mathf.Max(0f, tractionHoldTimer - dt) : 0f;
+            TractionIntervention = tractionHoldTimer > 0f;
+
             if (strongestRelease > .06f)
                 absHoldTimer = AbsHudHoldSeconds;
             else
-                absHoldTimer = Braking && speed > AbsMinSpeedMs ? Mathf.Max(0f, absHoldTimer - dt) : 0f;
+                absHoldTimer = Braking && absEnabled && speed > AbsMinSpeedMs ? Mathf.Max(0f, absHoldTimer - dt) : 0f;
             AbsActive = absHoldTimer > 0f;
             AbsPulse = AbsActive ? Mathf.Max(strongestRelease, Mathf.MoveTowards(AbsPulse, 0f, dt * 5f)) : 0f;
 
-            // Blend in the EV's braking assistance while the tire controller releases an individual wheel.
+            // The electric brake blend supplies a bounded share of target deceleration while
+            // wheel torque provides the rest; grounded ratio, yaw and wet/dirt grip still apply.
             if (Braking && horizSpeed > .35f && groundedCount > 0)
             {
-                float gripBrakeG = OnDirtSurface ? (model.OffRoad ? 1.08f : 1.02f) * wetGrip :
-                    Mathf.Lerp(.82f, model.OffRoad ? 1.23f : 1.46f, Mathf.InverseLerp(.55f, 1f, wetGrip));
-                float cornerLimit = Mathf.Lerp(1f, .75f, Mathf.InverseLerp(.14f, .56f, maxSideSlip));
-                float aeroBrakeG = (thrust ? .15f : .12f) * Mathf.Clamp01((horizSpeed - 18f) / 62f) * surfaceGrip;
+                float dryG = model.DryBrakeMaxG;
+                float gripBrakeG = OnDirtSurface
+                    ? model.DirtBrakeMaxG * wetGrip
+                    : dryG * wetGrip;
+                float cornerLimit = Mathf.Lerp(1f, .72f, Mathf.InverseLerp(.14f, .56f, maxSideSlip));
+                float aeroBrakeG = (thrust ? (0.08f + 0.14f * airbrakeFactor) : 0.08f) * Mathf.Clamp01((horizSpeed - 18f) / 62f) * surfaceGrip;
                 float targetBrakeDecel = (gripBrakeG * cornerLimit + aeroBrakeG) * 9.81f;
+                float maxCoMAssist = absEnabled ? targetBrakeDecel * 0.36f : 0f;
 
                 if (!wasBrakingLastStep)
                 {
-                    brakeAssistDecel = targetBrakeDecel * .70f;
+                    brakeAssistDecel = maxCoMAssist * 0.45f;
                 }
                 else
                 {
                     float actualDecel = (prevHorizontalSpeed - horizSpeed) / dt;
-                    brakeAssistDecel = Mathf.Clamp(brakeAssistDecel + (targetBrakeDecel - actualDecel) * .23f,
-                        0f, targetBrakeDecel);
+                    brakeAssistDecel = Mathf.Clamp(brakeAssistDecel + (targetBrakeDecel - actualDecel) * .18f,
+                        0f, maxCoMAssist);
                 }
 
                 float lowSpeedFade = Mathf.InverseLerp(.35f, 1.45f, horizSpeed);
@@ -1238,28 +1493,28 @@ namespace TeslaRoadster.Vehicle
                 brakeAssistDecel = 0f;
             }
 
-            // Nitro forward boost force + subtle rear downforce for high-speed composure
+            // Nitro forward boost force + rear downforce anchored to the active model's rear axle
             if (NitroActive && groundedCount > 0)
             {
                 float capMargin = Mathf.Clamp01((effectiveTopSpeed - speed) / 8f);
                 float boostAccel = Mathf.Lerp(7.4f, 5.0f, Mathf.Clamp01(speed / effectiveTopSpeed));
                 float nitroGripScale = Mathf.Lerp(0.76f, 1.0f, surfaceGrip);
                 float groundScale = Mathf.Lerp(0.45f, 1.0f, groundedRatio);
-                body.AddForce(transform.forward * (body.mass * boostAccel * capMargin * nitroGripScale * groundScale), ForceMode.Force);
+                float controlledBoost = tcEnabled ? boostTractionScale : 1f;
+                body.AddForce(transform.forward * (body.mass * boostAccel * capMargin * nitroGripScale * groundScale * controlledBoost), ForceMode.Force);
 
                 float rearDownforce = body.mass * 2.2f * Mathf.Clamp01(speed / 55f) * groundedRatio;
-                Vector3 rearAxleWorld = transform.TransformPoint(new Vector3(0f, 0.35f, -1.65f));
+                Vector3 rearAxleWorld = transform.TransformPoint(new Vector3(0f, 0.35f + model.RideLift * 0.6f, model.RearAxle - 0.17f));
                 body.AddForceAtPosition(-transform.up * rearDownforce, rearAxleWorld, ForceMode.Force);
             }
 
-            // Realistic aerodynamic drag & speed-squared downforce
-            float aeroDragCoeff = model.Drag;
+            // Realistic aerodynamic drag (including Thrust airbrake drag) & speed-squared downforce
+            float aeroDragCoeff = model.Drag * (1f + airbrakeFactor * 0.65f);
             body.AddForce(-velocity * (velocity.magnitude * aeroDragCoeff), ForceMode.Force);
 
             if (groundedCount > 0 && speed > 15f)
             {
-                float downforceCl = model.OffRoad ? .35f : thrust ? 1.55f : 1.32f;
-                float downforce = Mathf.Min(13500f, 0.5f * 1.225f * downforceCl * 2.05f * speed * speed) * groundedRatio;
+                float downforce = Mathf.Min(13500f, 0.5f * 1.225f * activeDownforceCl * 2.05f * speed * speed) * groundedRatio;
                 body.AddForce(-transform.up * downforce, ForceMode.Force);
             }
 
@@ -1273,23 +1528,71 @@ namespace TeslaRoadster.Vehicle
             prevHorizontalSpeed = horizSpeed;
         }
 
+        private float ApplyTractionControl(WheelCollider wheel, int index, float requestedTorque, bool enabled, float dt)
+        {
+            if (!enabled || Mathf.Abs(requestedTorque) < 1f)
+            {
+                tractionTorqueScale[index] = 1f;
+                return requestedTorque;
+            }
+            if (!wheelGrounded[index])
+            {
+                // Avoid free-revving an unloaded wheel; normal torque returns progressively on landing.
+                tractionTorqueScale[index] = .10f;
+                return requestedTorque * .10f;
+            }
+
+            WheelHit hit = wheelHits[index];
+            float direction = Mathf.Sign(requestedTorque);
+            float patchSpeed = Vector3.Dot(body.GetPointVelocity(hit.point), hit.forwardDir) * direction;
+            float tireSpeed = wheel.rpm * wheel.radius * (Mathf.PI / 30f) * direction;
+            float spinSpeed = Mathf.Max(0f, tireSpeed - patchSpeed);
+            float slip = spinSpeed / Mathf.Max(4f, Mathf.Abs(patchSpeed));
+            AuroraPlayerCar model = VehicleModel;
+            float surface = wheelOnDirt[index] ? model.DirtGrip : 1f;
+            float wet = Mathf.Clamp(appliedForwardStiffness[index] / surface, .55f, 1f);
+            float targetSlip = model.TractionSlipTarget * (wheelOnDirt[index] ? 1.25f : 1f) * Mathf.Lerp(.78f, 1f, wet);
+            float excess = Mathf.InverseLerp(targetSlip, targetSlip + .55f, slip);
+            float targetScale = Mathf.Lerp(1f, .10f, excess);
+            tractionTorqueScale[index] = Mathf.MoveTowards(tractionTorqueScale[index], targetScale,
+                dt * (targetScale < tractionTorqueScale[index] ? 18f : 3f));
+
+            float nominalLoad = body.mass * Physics.gravity.magnitude * .25f;
+            float load = Mathf.Clamp(hit.force, .10f * nominalLoad, 2.15f * nominalLoad);
+            float cornerBudget = Mathf.Lerp(1f, .65f, Mathf.InverseLerp(.16f, .65f, Mathf.Abs(hit.sidewaysSlip)));
+            float gripTorque = load * model.TireForwardPeak * appliedForwardStiffness[index] *
+                wheel.radius * cornerBudget * .96f;
+            return direction * Mathf.Min(Mathf.Abs(requestedTorque), gripTorque) * tractionTorqueScale[index];
+        }
+
         private float ApplyAbs(WheelCollider wheel, WheelHit hit, int index, float patchSpeed, float request, float dt,
             out float release)
         {
             float tireSpeed = wheel.rpm * wheel.radius * (Mathf.PI / 30f);
-            float slip = Mathf.Clamp01(1f - tireSpeed * Mathf.Sign(patchSpeed) / Mathf.Abs(patchSpeed));
+            float slipRatio = Mathf.Clamp01(1f - tireSpeed * Mathf.Sign(patchSpeed) / Mathf.Abs(patchSpeed));
+            WheelFrictionCurve friction = wheel.forwardFriction;
+            // Use current wheel-speed loss plus the last native tire-slip sample.
+            // Scale the lock detector by this tire's curve instead of one fixed threshold.
+            float slip = Mathf.Max(Mathf.Abs(hit.forwardSlip), slipRatio * friction.asymptoteSlip);
             float grip = appliedForwardStiffness[index];
-            float targetSlip = Mathf.Lerp(.19f, .12f, Mathf.InverseLerp(.50f, 1f, grip));
-            float pressureTarget = 1f - Mathf.InverseLerp(targetSlip, targetSlip + .16f, slip);
-            // Dump pressure completely near lock, then build it back as the contact patch recovers.
-            absPressure[index] = slip > targetSlip + .16f ? 0f : Mathf.MoveTowards(
-                absPressure[index], pressureTarget, (pressureTarget < absPressure[index] ? 35f : 5f) * dt);
+            // Keep pressure near the tire's peak, then unload smoothly through the
+            // peak-to-asymptote region. The old unitless .12 threshold released too early.
+            float targetSlip = friction.extremumSlip * 1.20f;
+            float releaseBand = Mathf.Max(.12f, friction.asymptoteSlip - targetSlip);
+            float pressureTarget = 1f - Mathf.InverseLerp(targetSlip, targetSlip + releaseBand, slip);
+            // Dump pressure near the tire-curve asymptote; rebuild it quickly as wheel speed recovers.
+            absPressure[index] = slip >= targetSlip + releaseBand ? 0f : Mathf.MoveTowards(
+                absPressure[index], pressureTarget, (pressureTarget < absPressure[index] ? 45f : 40f) * dt);
             release = 1f - absPressure[index];
 
             float nominalLoad = body.mass * Physics.gravity.magnitude * .25f;
             float load = Mathf.Clamp(hit.force, .12f * nominalLoad, 2.15f * nominalLoad);
             float cornerLimit = Mathf.Lerp(1f, .64f, Mathf.InverseLerp(.12f, .55f, Mathf.Abs(hit.sidewaysSlip)));
-            float tractionTorque = .78f * load * grip * cornerLimit * wheel.radius;
+            AuroraPlayerCar model = VehicleModel;
+            float wetGrip = appliedForwardStiffness[index] / (wheelOnDirt[index] ? model.DirtGrip : 1f);
+            float brakeMu = (wheelOnDirt[index] ? model.DirtBrakeMaxG : model.DryBrakeMaxG) * wetGrip;
+            float tireMu = wheel.forwardFriction.extremumValue * grip;
+            float tractionTorque = Mathf.Min(brakeMu, tireMu * .96f) * load * cornerLimit * wheel.radius;
             return Mathf.Min(request, tractionTorque) * absPressure[index];
         }
 
@@ -1351,6 +1654,9 @@ namespace TeslaRoadster.Vehicle
 
         private void LateUpdate()
         {
+            // Preserve the exact driver/cabin/light/VFX pose during Photo Mode.
+            // Physics remains paused by timeScale; do not synthesize a parking pose.
+            if (AuroraPhotoMode.IsAnyActive) return;
             if (AuroraSettingsOverlay.IsOpen) return;
             EnsureCabinAndDriver();
 
@@ -1359,12 +1665,12 @@ namespace TeslaRoadster.Vehicle
                 SnapHubsToRestPose();
                 if (finish != null)
                 {
-                    finish.UpdateDynamicLightStates(lights, false, false, 1f);
+                    finish.UpdateDynamicLightStates(HeadlightsOn, false, false, 1f, HighBeamOn);
                     finish.UpdateTurnSignals(LeftSignalLit, RightSignalLit);
                 }
                 if (cabinDetail != null)
                 {
-                    cabinDetail.UpdateLiveTelemetry(0f, "P", 0f, 0f, false, NitroLevel, lights, LeftSignalLit, RightSignalLit);
+                    cabinDetail.UpdateLiveTelemetry(0f, "P", 0f, 0f, false, NitroLevel, HeadlightsOn, LeftSignalLit, RightSignalLit, HighBeamOn);
                 }
                 if (driverAvatar != null)
                 {
@@ -1375,6 +1681,7 @@ namespace TeslaRoadster.Vehicle
                 return;
             }
 
+            AuroraPlayerCar model = VehicleModel;
             for (int i = 0; i < wheels.Length; i++)
             {
                 var wheel = wheels[i];
@@ -1382,8 +1689,17 @@ namespace TeslaRoadster.Vehicle
                 if (wheel.enabled)
                 {
                     wheel.GetWorldPose(out var position, out _);
-                    hubs[i].position = position;
+                    Vector3 localHub = transform.InverseTransformPoint(position);
+                    float restY = defaultHubLocalPositions[i].y;
+                    float suspLimit = model.Suspension * 0.65f;
+                    localHub.x = defaultHubLocalPositions[i].x;
+                    localHub.y = Mathf.Clamp(localHub.y, restY - suspLimit, restY + suspLimit);
+
+                    hubs[i].localPosition = localHub;
                     hubs[i].localRotation = Quaternion.Euler(0f, wheel.steerAngle, 0f);
+                    // Keep decorative wishbone/coilover suspension aligned with the chassis rather than spinning with steering.
+                    if (suspensionVisuals[i] != null)
+                        suspensionVisuals[i].localRotation = Quaternion.Euler(0f, -wheel.steerAngle, 0f);
                     spin[i] = Mathf.Repeat(spin[i] + wheel.rpm * 6f * Time.deltaTime, 360f);
                     if (rims[i] != null) rims[i].localRotation = Quaternion.Euler(spin[i], 0f, 0f);
                 }
@@ -1391,6 +1707,7 @@ namespace TeslaRoadster.Vehicle
                 {
                     hubs[i].localPosition = defaultHubLocalPositions[i];
                     hubs[i].localRotation = Quaternion.identity;
+                    if (suspensionVisuals[i] != null) suspensionVisuals[i].localRotation = Quaternion.identity;
                 }
             }
 
@@ -1402,7 +1719,7 @@ namespace TeslaRoadster.Vehicle
 
             if (finish != null)
             {
-                finish.UpdateDynamicLightStates(lights, Braking, Reversing, brakeIntensity);
+                finish.UpdateDynamicLightStates(HeadlightsOn, Braking, Reversing, brakeIntensity, HighBeamOn);
                 finish.UpdateTurnSignals(leftLit, rightLit);
             }
             if (cabinDetail != null)
@@ -1414,9 +1731,10 @@ namespace TeslaRoadster.Vehicle
                     throttle,
                     Braking,
                     NitroLevel,
-                    lights,
+                    HeadlightsOn,
                     leftLit,
-                    rightLit);
+                    rightLit,
+                    HighBeamOn);
             }
             if (driverAvatar != null)
             {
@@ -1459,42 +1777,49 @@ namespace TeslaRoadster.Vehicle
             nitroInnerMat = CreateVfxMaterial(flameShader, "Mat_Underbody_NitroInner", new Color(0.84f, 0.98f, 1.0f, 0.96f), additive: true);
             nitroParticleMat = CreateVfxMaterial(flameShader, "Mat_Underbody_NitroTrail", new Color(0.28f, 0.90f, 1.0f, 0.92f), additive: true);
             dirtDustMat = CreateVfxMaterial(dustShader, "Mat_Underbody_DirtDust", new Color(0.68f, 0.54f, 0.39f, 0.42f), additive: false);
+            wetSprayMat = CreateVfxMaterial(dustShader, "Mat_Underbody_WetSpray", new Color(0.82f, 0.89f, 0.96f, 0.30f), additive: false);
+            tireSmokeMat = CreateVfxMaterial(dustShader, "Mat_Underbody_TireSmoke", new Color(0.82f, 0.83f, 0.86f, 0.34f), additive: false);
+            skidMarkMat = CreateVfxMaterial(dustShader, "Mat_Underbody_SkidMark", new Color(0.06f, 0.06f, 0.07f, 0.58f), additive: false);
+            if (skidMarkMat != null)
+            {
+                if (skidMarkMat.HasProperty("_MainTex")) skidMarkMat.mainTexture = Texture2D.whiteTexture;
+                skidMarkMat.renderQueue = 2990;
+            }
 
             // Twin electric-blue/cyan thruster cones tucked cleanly into rear diffuser ports
             nitroOuterCones = new Transform[2];
             nitroInnerCones = new Transform[2];
-            float[] sideX = { -0.36f, 0.36f };
             for (int i = 0; i < 2; i++)
             {
                 string sideTag = i == 0 ? "L" : "R";
-                Vector3 nozzlePos = new Vector3(sideX[i], 0.27f, -2.18f);
-
-                nitroOuterCones[i] = CreateThrusterCone("Nitro_Underbody_PlumeOuter_" + sideTag, nozzlePos, nitroOuterMat);
-                nitroInnerCones[i] = CreateThrusterCone("Nitro_Underbody_PlumeInner_" + sideTag, nozzlePos + new Vector3(0f, 0f, -0.02f), nitroInnerMat);
+                nitroOuterCones[i] = CreateThrusterCone("Nitro_Underbody_PlumeOuter_" + sideTag, Vector3.zero, nitroOuterMat);
+                nitroInnerCones[i] = CreateThrusterCone("Nitro_Underbody_PlumeInner_" + sideTag, Vector3.zero, nitroInnerMat);
             }
 
-            // Subtle rear electric-cyan point light
+            // Rearward non-shadowed electric-cyan spotlight for nitro glow (no shadow-map cost)
             var lightObj = new GameObject("Nitro_Underbody_GlowLight");
             lightObj.hideFlags = HideFlags.DontSave;
             lightObj.transform.SetParent(vfxRoot.transform, false);
-            lightObj.transform.localPosition = new Vector3(0f, 0.36f, -2.55f);
+            lightObj.transform.localRotation = Quaternion.Euler(12f, 180f, 0f);
             nitroRearLight = lightObj.AddComponent<Light>();
-            nitroRearLight.type = LightType.Point;
+            nitroRearLight.type = LightType.Spot;
             nitroRearLight.color = new Color(0.18f, 0.84f, 1.0f);
-            nitroRearLight.range = 5.4f;
+            nitroRearLight.range = 6.2f;
+            nitroRearLight.spotAngle = 98f;
+            nitroRearLight.innerSpotAngle = 44f;
             nitroRearLight.intensity = 0f;
             nitroRearLight.shadows = LightShadows.None;
             nitroRearLight.renderMode = LightRenderMode.Auto;
             nitroRearLight.enabled = false;
 
-            // Trailing Nitro plasma burst particle system (via reflection so minimal manifests still compile)
-            nitroTrailEmitter = ReflectedParticleEmitter.TryCreate(
+            // Direct native ParticleSystems (zero reflection/GC overhead)
+            nitroTrailEmitter = DirectParticleEmitter.Create(
                 vfxRoot.transform,
                 "Nitro_Underbody_TrailParticles",
                 new Vector3(0f, 0.28f, -2.28f),
                 Quaternion.Euler(0f, 180f, 0f),
                 nitroParticleMat,
-                maxParticles: 180,
+                maxParticles: 160,
                 lifetimeMin: 0.14f,
                 lifetimeMax: 0.30f,
                 speedMin: 7.5f,
@@ -1506,32 +1831,139 @@ namespace TeslaRoadster.Vehicle
                 boxScale: new Vector3(0.76f, 0.10f, 0.10f),
                 stretched: true);
 
-            // Twin subtle Dirt Tire Dust particle systems behind rear wheels (Wheel_RL & Wheel_RR)
-            dirtDustEmitters = new ReflectedParticleEmitter[2];
-            float[] rearWheelX = { -0.80f, 0.80f };
-            for (int i = 0; i < 2; i++)
+            // 4-wheel Dirt Tire Dust, Wet-Road Water Spray, Tire Smoke & Pooled Skidmark Trails
+            dirtDustEmitters = new DirectParticleEmitter[4];
+            wetSprayEmitters = new DirectParticleEmitter[4];
+            tireSmokeEmitters = new DirectParticleEmitter[4];
+            skidTrails = new TrailRenderer[4];
+            for (int i = 0; i < 4; i++)
             {
-                string tag = i == 0 ? "L" : "R";
-                dirtDustEmitters[i] = ReflectedParticleEmitter.TryCreate(
+                string tag = i == 0 ? "FL" : i == 1 ? "FR" : i == 2 ? "RL" : "RR";
+                dirtDustEmitters[i] = DirectParticleEmitter.Create(
                     vfxRoot.transform,
                     "Dirt_Underbody_DustParticles_" + tag,
-                    new Vector3(rearWheelX[i], 0.15f, -1.84f),
+                    Vector3.zero,
                     Quaternion.Euler(-16f, 180f, 0f),
                     dirtDustMat,
-                    maxParticles: 120,
-                    lifetimeMin: 0.50f,
-                    lifetimeMax: 1.05f,
+                    maxParticles: 72,
+                    lifetimeMin: 0.45f,
+                    lifetimeMax: 0.95f,
                     speedMin: 1.4f,
                     speedMax: 3.4f,
-                    sizeMin: 0.30f,
-                    sizeMax: 0.72f,
+                    sizeMin: 0.28f,
+                    sizeMax: 0.68f,
                     gravity: -0.05f,
                     startColor: new Color(0.68f, 0.54f, 0.39f, 0.36f),
                     boxScale: new Vector3(0.24f, 0.14f, 0.20f),
                     stretched: false);
+
+                wetSprayEmitters[i] = DirectParticleEmitter.Create(
+                    vfxRoot.transform,
+                    "Wet_Underbody_SprayParticles_" + tag,
+                    Vector3.zero,
+                    Quaternion.Euler(-22f, 180f, 0f),
+                    wetSprayMat,
+                    maxParticles: 64,
+                    lifetimeMin: 0.22f,
+                    lifetimeMax: 0.48f,
+                    speedMin: 2.2f,
+                    speedMax: 5.5f,
+                    sizeMin: 0.22f,
+                    sizeMax: 0.55f,
+                    gravity: 0.35f,
+                    startColor: new Color(0.84f, 0.90f, 0.97f, 0.28f),
+                    boxScale: new Vector3(0.22f, 0.12f, 0.16f),
+                    stretched: false);
+
+                tireSmokeEmitters[i] = DirectParticleEmitter.Create(
+                    vfxRoot.transform,
+                    "Tire_Underbody_SmokeParticles_" + tag,
+                    Vector3.zero,
+                    Quaternion.Euler(-12f, 180f, 0f),
+                    tireSmokeMat,
+                    maxParticles: 48,
+                    lifetimeMin: 0.38f,
+                    lifetimeMax: 0.85f,
+                    speedMin: 0.6f,
+                    speedMax: 1.8f,
+                    sizeMin: 0.26f,
+                    sizeMax: 0.78f,
+                    gravity: -0.08f,
+                    startColor: new Color(0.82f, 0.84f, 0.87f, 0.32f),
+                    boxScale: new Vector3(0.20f, 0.10f, 0.16f),
+                    stretched: false);
+
+                skidTrails[i] = CreateSkidTrail("Tire_Underbody_SkidTrail_" + tag);
             }
 
-            SetAllVfxOffImmediate();
+            AlignRuntimeVfxForModel(VehicleModel);
+            SetAllVfxOffImmediate(clearTrails: true);
+        }
+
+        private TrailRenderer CreateSkidTrail(string objectName)
+        {
+            var go = new GameObject(objectName) { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(vfxRoot.transform, false);
+            var tr = go.AddComponent<TrailRenderer>();
+            tr.time = 5.5f;
+            tr.minVertexDistance = 0.22f;
+            tr.startWidth = 0.24f;
+            tr.endWidth = 0.22f;
+            tr.alignment = LineAlignment.TransformZ;
+            tr.shadowCastingMode = ShadowCastingMode.Off;
+            tr.receiveShadows = false;
+            tr.lightProbeUsage = LightProbeUsage.Off;
+            tr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            tr.sharedMaterial = skidMarkMat;
+            tr.emitting = false;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(new Color(0.06f, 0.06f, 0.07f), 0f), new GradientColorKey(new Color(0.08f, 0.08f, 0.09f), 1f) },
+                new[] { new GradientAlphaKey(0.60f, 0f), new GradientAlphaKey(0.45f, 0.72f), new GradientAlphaKey(0f, 1f) });
+            tr.colorGradient = grad;
+            return tr;
+        }
+
+        private void AlignRuntimeVfxForModel(AuroraPlayerCar model)
+        {
+            if (vfxRoot == null || model == null) return;
+            Vector3 nozzle = model.NitroNozzleLocal;
+            if (nitroOuterCones != null)
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    float side = i == 0 ? -1f : 1f;
+                    Vector3 pos = new Vector3(side * nozzle.x, nozzle.y, nozzle.z);
+                    if (nitroOuterCones[i] != null) nitroOuterCones[i].localPosition = pos;
+                    if (nitroInnerCones != null && i < nitroInnerCones.Length && nitroInnerCones[i] != null)
+                        nitroInnerCones[i].localPosition = pos + new Vector3(0f, 0f, -0.02f);
+                }
+            }
+            if (nitroRearLight != null)
+            {
+                nitroRearLight.transform.localPosition = new Vector3(0f, nozzle.y + 0.09f, nozzle.z - 0.37f);
+            }
+            nitroTrailEmitter?.SetLocalPosition(new Vector3(0f, nozzle.y + 0.01f, nozzle.z - 0.10f));
+
+            float skidW = Mathf.Clamp(0.24f * model.WheelWidth, 0.22f, 0.52f);
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 wp = model.WheelPosition(i);
+                float r = i < 2 ? model.FrontRadius : model.RearRadius;
+                Vector3 behindWheel = new Vector3(wp.x, Mathf.Max(0.12f, wp.y - r * 0.55f), wp.z - r * 0.95f);
+                Vector3 contactBase = new Vector3(wp.x, 0.05f, wp.z);
+                dirtDustEmitters?[i]?.SetLocalPosition(behindWheel);
+                wetSprayEmitters?[i]?.SetLocalPosition(behindWheel + Vector3.up * 0.04f);
+                tireSmokeEmitters?[i]?.SetLocalPosition(contactBase);
+                if (skidTrails != null && skidTrails[i] != null)
+                {
+                    skidTrails[i].emitting = false;
+                    skidTrails[i].Clear();
+                    skidTrails[i].startWidth = skidW;
+                    skidTrails[i].endWidth = skidW * 0.92f;
+                    skidTrails[i].transform.localPosition = contactBase;
+                }
+            }
         }
 
         private Transform CreateThrusterCone(string objectName, Vector3 localPos, Material mat)
@@ -1565,7 +1997,7 @@ namespace TeslaRoadster.Vehicle
                 hideFlags = HideFlags.DontSave
             };
             if (mat.HasProperty("_MainTex")) mat.mainTexture = softGlowTexture;
-            if (mat.HasProperty("_Color")) mat.SetColor("_Color", tint);
+            if (mat.HasProperty(ColorPropId)) mat.SetColor(ColorPropId, tint);
             if (mat.HasProperty("_TintColor")) mat.SetColor("_TintColor", tint * 0.5f);
             if (mat.HasProperty("_Mode"))
             {
@@ -1580,7 +2012,7 @@ namespace TeslaRoadster.Vehicle
             return mat;
         }
 
-        private void SetAllVfxOffImmediate()
+        private void SetAllVfxOffImmediate(bool clearTrails = false)
         {
             nitroVfxIntensity = 0f;
             if (nitroOuterCones != null)
@@ -1598,11 +2030,15 @@ namespace TeslaRoadster.Vehicle
                 nitroRearLight.enabled = false;
             }
             nitroTrailEmitter?.SetEmission(0f, false);
-            if (dirtDustEmitters != null)
+            for (int i = 0; i < 4; i++)
             {
-                for (int i = 0; i < dirtDustEmitters.Length; i++)
+                dirtDustEmitters?[i]?.SetEmission(0f, false);
+                wetSprayEmitters?[i]?.SetEmission(0f, false);
+                tireSmokeEmitters?[i]?.SetEmission(0f, false);
+                if (skidTrails != null && i < skidTrails.Length && skidTrails[i] != null)
                 {
-                    dirtDustEmitters[i]?.SetEmission(0f, false);
+                    skidTrails[i].emitting = false;
+                    if (clearTrails) skidTrails[i].Clear();
                 }
             }
         }
@@ -1610,7 +2046,8 @@ namespace TeslaRoadster.Vehicle
         private void UpdateRuntimeVfx(float dt)
         {
             float clampedDt = Mathf.Clamp(dt, 0f, 0.1f);
-            bool nitroOn = NitroActive && !IsShowcaseParked && !AuroraSettingsOverlay.IsOpen;
+            bool activeDrive = !IsShowcaseParked && !AuroraSettingsOverlay.IsOpen;
+            bool nitroOn = NitroActive && activeDrive;
             float targetNitro = nitroOn ? 1f : 0f;
             nitroVfxIntensity = Mathf.MoveTowards(nitroVfxIntensity, targetNitro, clampedDt * (nitroOn ? 12f : 8f));
 
@@ -1662,30 +2099,69 @@ namespace TeslaRoadster.Vehicle
 
             nitroTrailEmitter?.SetEmission(nitroOn ? Mathf.Lerp(55f, 95f, speedFactor) : 0f, nitroOn);
 
-            // Subtle dirt tire dust particles behind rear wheels on the Dirt Pass
-            bool emitDirt = !IsShowcaseParked && !AuroraSettingsOverlay.IsOpen && OnDirtSurface && speedKmh > 20f;
-            float dustRate = emitDirt ? Mathf.Lerp(8f, 34f, Mathf.Clamp01((speedKmh - 20f) / 130f)) : 0f;
-            if (dirtDustMat != null && emitDirt)
+            AuroraGameSettings settings = AuroraGameSettings.HasInstance ? AuroraGameSettings.Instance : null;
+            bool tireFxEnabled = activeDrive && (settings == null || settings.VehicleTireEffects);
+            bool offRoad = VehicleModel.OffRoad;
+
+            // Dirty-checked wet/dry tint for dirt dust material
+            int wetState = IsWetSurface ? 1 : 0;
+            if (dirtDustMat != null && wetState != lastDirtDustWetState)
             {
+                lastDirtDustWetState = wetState;
                 Color dustColor = IsWetSurface
                     ? new Color(0.45f, 0.36f, 0.27f, 0.34f)
                     : new Color(0.70f, 0.56f, 0.40f, 0.38f);
-                if (dirtDustMat.HasProperty("_Color")) dirtDustMat.SetColor("_Color", dustColor);
+                dirtDustMat.SetColor(ColorPropId, dustColor);
             }
-            if (dirtDustEmitters != null)
+
+            for (int i = 0; i < 4; i++)
             {
-                for (int i = 0; i < dirtDustEmitters.Length; i++)
+                bool grounded = tireFxEnabled && wheelGrounded[i];
+                bool rear = i >= 2;
+                float slip = grounded
+                    ? Mathf.Max(Mathf.Abs(wheelHits[i].forwardSlip), Mathf.Abs(wheelHits[i].sidewaysSlip))
+                    : 0f;
+
+                // 4-wheel dirt dust on AWD off-roaders, rear 2 on Roadsters
+                bool emitDirt = grounded && wheelOnDirt[i] && (offRoad || rear) && speedKmh > 18f;
+                float dustRate = emitDirt ? Mathf.Lerp(7f, offRoad ? 28f : 32f, Mathf.Clamp01((speedKmh - 18f) / 130f)) : 0f;
+                dirtDustEmitters?[i]?.SetEmission(dustRate, emitDirt);
+
+                // Wet-road tire water spray in rain/storm on paved surfaces
+                bool emitSpray = grounded && IsWetSurface && !wheelOnDirt[i] && speedKmh > 25f;
+                float sprayRate = emitSpray ? Mathf.Lerp(8f, 34f, Mathf.Clamp01((speedKmh - 25f) / 140f)) : 0f;
+                wetSprayEmitters?[i]?.SetEmission(sprayRate, emitSpray);
+
+                // Dry asphalt tire smoke on heavy slip / handbrake drift
+                bool emitSmoke = grounded && !wheelOnDirt[i] && !IsWetSurface && speedKmh > 14f && slip > 0.42f;
+                float smokeRate = emitSmoke ? Mathf.Lerp(8f, 28f, Mathf.Clamp01((slip - 0.42f) / 0.55f)) : 0f;
+                tireSmokeEmitters?[i]?.SetEmission(smokeRate, emitSmoke);
+
+                // Pooled skidmark ribbon placed right on the road contact patch
+                if (skidTrails != null && skidTrails[i] != null)
                 {
-                    dirtDustEmitters[i]?.SetEmission(dustRate, emitDirt);
+                    bool emitSkid = grounded && speedKmh > 10f && slip > (wheelOnDirt[i] ? 0.34f : 0.38f);
+                    if (emitSkid)
+                    {
+                        WheelHit hit = wheelHits[i];
+                        Vector3 normal = hit.normal.sqrMagnitude > 0.01f ? hit.normal.normalized : Vector3.up;
+                        skidTrails[i].transform.SetPositionAndRotation(
+                            hit.point + normal * 0.025f,
+                            Quaternion.LookRotation(normal, transform.forward));
+                    }
+                    if (skidTrails[i].emitting != emitSkid) skidTrails[i].emitting = emitSkid;
                 }
             }
         }
 
         private void CleanupRuntimeVfx()
         {
-            SetAllVfxOffImmediate();
+            SetAllVfxOffImmediate(clearTrails: true);
             nitroTrailEmitter = null;
             dirtDustEmitters = null;
+            wetSprayEmitters = null;
+            tireSmokeEmitters = null;
+            skidTrails = null;
             nitroOuterCones = null;
             nitroInnerCones = null;
             nitroRearLight = null;
@@ -1701,6 +2177,9 @@ namespace TeslaRoadster.Vehicle
             if (nitroInnerMat != null) { SafeDestroy(nitroInnerMat); nitroInnerMat = null; }
             if (nitroParticleMat != null) { SafeDestroy(nitroParticleMat); nitroParticleMat = null; }
             if (dirtDustMat != null) { SafeDestroy(dirtDustMat); dirtDustMat = null; }
+            if (wetSprayMat != null) { SafeDestroy(wetSprayMat); wetSprayMat = null; }
+            if (tireSmokeMat != null) { SafeDestroy(tireSmokeMat); tireSmokeMat = null; }
+            if (skidMarkMat != null) { SafeDestroy(skidMarkMat); skidMarkMat = null; }
         }
 
         private static void SafeDestroy(UnityEngine.Object obj)
@@ -1796,81 +2275,17 @@ namespace TeslaRoadster.Vehicle
         }
 
         /// <summary>
-        /// Zero-compile-dependency wrapper around UnityEngine.ParticleSystem via reflection,
-        /// allowing full native particles when ParticleSystemModule is present while remaining
-        /// cleanly compilable under minimal validation manifests.
+        /// Zero-allocation direct wrapper around UnityEngine.ParticleSystem.
+        /// Retains the `isEmitting` field expected by AuroraVehiclePlayModeAudit.VfxOff().
         /// </summary>
-        private sealed class ReflectedParticleEmitter
+        private sealed class DirectParticleEmitter
         {
-            private static bool reflectionChecked;
-            private static bool moduleAvailable;
-            private static Type psType;
-            private static Type minMaxCurveType;
-            private static Type minMaxGradientType;
-            private static Type simSpaceType;
-            private static Type shapeEnumType;
-            private static Type stopBehaviorType;
-            private static Type rendererType;
-            private static Type renderModeType;
-            private static PropertyInfo mainProp;
-            private static PropertyInfo emissionProp;
-            private static PropertyInfo shapeProp;
-            private static MethodInfo playMethod;
-            private static MethodInfo stopMethod;
-            private static object worldSpaceEnum;
-            private static object boxShapeEnum;
-            private static object stopEmittingEnum;
-            private static object stretchRenderEnum;
-
-            private Component system;
-            private bool isEmitting;
+            private ParticleSystem system;
+            private ParticleSystem.EmissionModule emission;
+            internal bool isEmitting;
             private float lastRate = -1f;
 
-            private static bool EnsureReflection()
-            {
-                if (reflectionChecked) return moduleAvailable;
-                reflectionChecked = true;
-                try
-                {
-                    psType = Type.GetType("UnityEngine.ParticleSystem, UnityEngine.ParticleSystemModule");
-                    if (psType == null) return false;
-
-                    Assembly asm = psType.Assembly;
-                    minMaxCurveType = asm.GetType("UnityEngine.ParticleSystem+MinMaxCurve");
-                    minMaxGradientType = asm.GetType("UnityEngine.ParticleSystem+MinMaxGradient");
-                    simSpaceType = asm.GetType("UnityEngine.ParticleSystemSimulationSpace");
-                    shapeEnumType = asm.GetType("UnityEngine.ParticleSystemShapeType");
-                    stopBehaviorType = asm.GetType("UnityEngine.ParticleSystemStopBehavior");
-                    rendererType = asm.GetType("UnityEngine.ParticleSystemRenderer");
-                    renderModeType = asm.GetType("UnityEngine.ParticleSystemRenderMode");
-
-                    if (minMaxCurveType == null || minMaxGradientType == null ||
-                        simSpaceType == null || shapeEnumType == null || stopBehaviorType == null)
-                    {
-                        return false;
-                    }
-
-                    mainProp = psType.GetProperty("main");
-                    emissionProp = psType.GetProperty("emission");
-                    shapeProp = psType.GetProperty("shape");
-                    playMethod = psType.GetMethod("Play", new[] { typeof(bool) });
-                    stopMethod = psType.GetMethod("Stop", new[] { typeof(bool), stopBehaviorType });
-                    worldSpaceEnum = Enum.Parse(simSpaceType, "World");
-                    boxShapeEnum = Enum.Parse(shapeEnumType, "Box");
-                    stopEmittingEnum = Enum.Parse(stopBehaviorType, "StopEmitting");
-                    if (renderModeType != null) stretchRenderEnum = Enum.Parse(renderModeType, "Stretch");
-
-                    moduleAvailable = mainProp != null && emissionProp != null && shapeProp != null &&
-                                      playMethod != null && stopMethod != null;
-                }
-                catch (Exception)
-                {
-                    moduleAvailable = false;
-                }
-                return moduleAvailable;
-            }
-
-            public static ReflectedParticleEmitter TryCreate(
+            public static DirectParticleEmitter Create(
                 Transform parent,
                 string name,
                 Vector3 localPos,
@@ -1888,118 +2303,75 @@ namespace TeslaRoadster.Vehicle
                 Vector3 boxScale,
                 bool stretched)
             {
-                if (!EnsureReflection()) return null;
-                try
+                var go = new GameObject(name) { hideFlags = HideFlags.DontSave };
+                go.transform.SetParent(parent, false);
+                go.transform.localPosition = localPos;
+                go.transform.localRotation = localRot;
+
+                ParticleSystem ps = go.AddComponent<ParticleSystem>();
+                var main = ps.main;
+                main.loop = true;
+                main.playOnAwake = false;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                main.maxParticles = maxParticles;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(lifetimeMin, lifetimeMax);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(speedMin, speedMax);
+                main.startSize = new ParticleSystem.MinMaxCurve(sizeMin, sizeMax);
+                main.startColor = new ParticleSystem.MinMaxGradient(startColor);
+                main.gravityModifier = new ParticleSystem.MinMaxCurve(gravity);
+
+                var shape = ps.shape;
+                shape.enabled = true;
+                shape.shapeType = ParticleSystemShapeType.Box;
+                shape.scale = boxScale;
+
+                var em = ps.emission;
+                em.enabled = false;
+                em.rateOverTime = new ParticleSystem.MinMaxCurve(0f);
+
+                if (go.TryGetComponent(out ParticleSystemRenderer psRenderer))
                 {
-                    var go = new GameObject(name);
-                    go.hideFlags = HideFlags.DontSave;
-                    go.transform.SetParent(parent, false);
-                    go.transform.localPosition = localPos;
-                    go.transform.localRotation = localRot;
-
-                    Component ps = go.AddComponent(psType);
-                    if (ps == null)
+                    if (stretched)
                     {
-                        SafeDestroy(go);
-                        return null;
+                        psRenderer.renderMode = ParticleSystemRenderMode.Stretch;
+                        psRenderer.lengthScale = 3.2f;
+                        psRenderer.velocityScale = 0.045f;
                     }
-
-                    object main = mainProp.GetValue(ps);
-                    Type mainT = main.GetType();
-                    mainT.GetProperty("loop").SetValue(main, true);
-                    mainT.GetProperty("playOnAwake").SetValue(main, false);
-                    mainT.GetProperty("simulationSpace").SetValue(main, worldSpaceEnum);
-                    mainT.GetProperty("maxParticles").SetValue(main, maxParticles);
-                    mainT.GetProperty("startLifetime").SetValue(main, MakeCurve(lifetimeMin, lifetimeMax));
-                    mainT.GetProperty("startSpeed").SetValue(main, MakeCurve(speedMin, speedMax));
-                    mainT.GetProperty("startSize").SetValue(main, MakeCurve(sizeMin, sizeMax));
-                    mainT.GetProperty("startColor").SetValue(main, MakeGradient(startColor));
-                    mainT.GetProperty("gravityModifier").SetValue(main, MakeCurve(gravity));
-
-                    object shape = shapeProp.GetValue(ps);
-                    Type shapeT = shape.GetType();
-                    shapeT.GetProperty("enabled").SetValue(shape, true);
-                    shapeT.GetProperty("shapeType").SetValue(shape, boxShapeEnum);
-                    shapeT.GetProperty("scale").SetValue(shape, boxScale);
-
-                    object emission = emissionProp.GetValue(ps);
-                    Type emT = emission.GetType();
-                    emT.GetProperty("enabled").SetValue(emission, false);
-                    emT.GetProperty("rateOverTime").SetValue(emission, MakeCurve(0f));
-
-                    if (rendererType != null)
-                    {
-                        Component psRenderer = go.GetComponent(rendererType);
-                        if (psRenderer != null)
-                        {
-                            if (stretched && stretchRenderEnum != null)
-                            {
-                                rendererType.GetProperty("renderMode")?.SetValue(psRenderer, stretchRenderEnum);
-                                rendererType.GetProperty("lengthScale")?.SetValue(psRenderer, 3.2f);
-                                rendererType.GetProperty("velocityScale")?.SetValue(psRenderer, 0.045f);
-                            }
-                            if (psRenderer is Renderer r)
-                            {
-                                r.sharedMaterial = mat;
-                                r.shadowCastingMode = ShadowCastingMode.Off;
-                                r.receiveShadows = false;
-                            }
-                        }
-                    }
-
-                    stopMethod.Invoke(ps, new[] { (object)true, stopEmittingEnum });
-                    return new ReflectedParticleEmitter { system = ps, isEmitting = false, lastRate = 0f };
+                    psRenderer.sharedMaterial = mat;
+                    psRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                    psRenderer.receiveShadows = false;
                 }
-                catch (Exception)
-                {
-                    return null;
-                }
+
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                return new DirectParticleEmitter { system = ps, emission = em, isEmitting = false, lastRate = 0f };
+            }
+
+            public void SetLocalPosition(Vector3 localPos)
+            {
+                if (system != null) system.transform.localPosition = localPos;
             }
 
             public void SetEmission(float rate, bool active)
             {
                 if (system == null) return;
-                try
+                float clampedRate = active ? rate : 0f;
+                if (Mathf.Abs(clampedRate - lastRate) > 0.5f || active != isEmitting)
                 {
-                    if (Mathf.Abs(rate - lastRate) > 0.5f || active != isEmitting)
-                    {
-                        object emission = emissionProp.GetValue(system);
-                        Type emT = emission.GetType();
-                        emT.GetProperty("enabled").SetValue(emission, active);
-                        emT.GetProperty("rateOverTime").SetValue(emission, MakeCurve(active ? rate : 0f));
-                        lastRate = active ? rate : 0f;
-                    }
-
-                    if (active && !isEmitting)
-                    {
-                        playMethod.Invoke(system, new object[] { true });
-                        isEmitting = true;
-                    }
-                    else if (!active && isEmitting)
-                    {
-                        stopMethod.Invoke(system, new[] { (object)true, stopEmittingEnum });
-                        isEmitting = false;
-                    }
+                    emission.enabled = active;
+                    emission.rateOverTime = new ParticleSystem.MinMaxCurve(clampedRate);
+                    lastRate = clampedRate;
                 }
-                catch (Exception)
+
+                if (active && !isEmitting)
                 {
-                    // Ignore runtime reflection errors if object is being torn down
+                    system.Play(true);
+                    isEmitting = true;
                 }
-            }
-
-            private static object MakeCurve(float constant)
-            {
-                return Activator.CreateInstance(minMaxCurveType, new object[] { constant });
-            }
-
-            private static object MakeCurve(float min, float max)
-            {
-                return Activator.CreateInstance(minMaxCurveType, new object[] { min, max });
-            }
-
-            private static object MakeGradient(Color color)
-            {
-                return Activator.CreateInstance(minMaxGradientType, new object[] { color });
+                else if (!active && isEmitting)
+                {
+                    system.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                    isEmitting = false;
+                }
             }
         }
     }

@@ -205,12 +205,19 @@ namespace TeslaRoadster.UI
         private float bestCircuitLapSeconds;
         private float bestDirtStageSeconds;
         private float bestStreetLapSeconds;
+        private string bestCircuitCarName = string.Empty;
+        private string bestDirtStageCarName = string.Empty;
+        private string bestStreetCarName = string.Empty;
+        private string bestCircuitDifficultyName = string.Empty;
+        private string bestDirtStageDifficultyName = string.Empty;
+        private string bestStreetDifficultyName = string.Empty;
 
         internal AuroraRaceSession ActiveRace => race;
         internal bool IsRaceResultsOpen => showRaceResults;
 
         private Vector2 lobbyScroll;
         private Vector2 modeSelectScroll;
+        private Texture2D[] modePreviews;
         private Vector2 driverSelectScroll;
         private Vector2 carSelectScroll;
         private AuroraPlayMode pendingDriveMode;
@@ -218,6 +225,16 @@ namespace TeslaRoadster.UI
         private AuroraCarPreview carPreview;
         private bool choseCarBeforeMode;
         private bool driverLoadFailed;
+        private bool hasPausedVelocity;
+        private Vector3 pausedLinearVelocity;
+        private Vector3 pausedAngularVelocity;
+        private int cachedHudRank = -1;
+        private int cachedHudField = -1;
+        private string cachedHudRankText = string.Empty;
+        private int cachedHudCountdown = -1;
+        private int cachedHudTimeCenti = -1;
+        private bool cachedHudFinished;
+        private string cachedHudStatusText = string.Empty;
 
         // Local cloned GUIStyles (never mutate shared AuroraLiquidGlass styles)
         private GUIStyle leftBadgeStyle;
@@ -225,6 +242,7 @@ namespace TeslaRoadster.UI
         private GUIStyle centeredHeaderStyle;
         private GUIStyle centeredMutedStyle;
         private GUIStyle wrappedMutedStyle;
+        private GUIStyle compactModeHeadingStyle;
         private GUIStyle pillCenterStyle;
         private GUIStyle telemetryTitleStyle;
         private GUIStyle telemetryValueStyle;
@@ -242,6 +260,7 @@ namespace TeslaRoadster.UI
                     case AuroraPlayMode.RaceStreet: return "Đua đường phố";
                     case AuroraPlayMode.FreeRoam: return "Khám phá";
                     case AuroraPlayMode.ModeSelect: return "Chọn chế độ";
+                    case AuroraPlayMode.DriverSelect: return "Chọn tay đua";
                     case AuroraPlayMode.CarSelect: return "Chọn xe";
                     default: return "Sảnh thành phố";
                 }
@@ -289,6 +308,9 @@ namespace TeslaRoadster.UI
             if (islandCamera == null) islandCamera = GetComponent<AuroraIslandCamera>();
             EnsureSplinesInitialized();
             LoadBestTimes();
+            AuroraCityLife.Ensure(gameObject);
+            AuroraIslandWildlife.Ensure(gameObject);
+            AuroraIslandGreenery.Ensure(gameObject);
         }
 
         private void OnDestroy()
@@ -320,9 +342,11 @@ namespace TeslaRoadster.UI
 
         public void BindVehicle(RoadsterIslandDrive vehicleDriver, RoadsterHUD vehicleHud, RoadsterColorCustomizer vehicleCustomizer)
         {
+            AuroraNavigationHud.CancelLandmarkTourForModeTransition(driver != null ? driver.transform : vehicleDriver?.transform);
             CloseDriverPreview();
             CloseCarPreview();
             choseCarBeforeMode = false;
+            hasPausedVelocity = false;
             islandCamera?.CloseNavigationMap();
             if (driver != null && driver.OnResetRequested == HandleResetRequested)
             {
@@ -358,9 +382,13 @@ namespace TeslaRoadster.UI
 
         public void OpenLobby()
         {
+            AuroraNavigationHud.CancelLandmarkTourForModeTransition(driver != null ? driver.transform : null);
+            islandCamera?.ExitPhotoMode();
+            islandCamera?.EndWalkaround();
             CloseDriverPreview();
             CloseCarPreview();
             choseCarBeforeMode = false;
+            hasPausedVelocity = false;
             EndRace();
             islandCamera?.CloseNavigationMap();
             SetCircuitBarrierActive(false);
@@ -401,12 +429,15 @@ namespace TeslaRoadster.UI
         public void OpenModeSelect()
         {
             if (mode == AuroraPlayMode.ModeSelect) return;
+            AuroraNavigationHud.CancelLandmarkTourForModeTransition(driver != null ? driver.transform : null);
+            islandCamera?.ExitPhotoMode();
             if (mode == AuroraPlayMode.DriverSelect)
             {
                 CloseModeSelectIfOpen();
                 return;
             }
 
+            islandCamera?.EndWalkaround();
             islandCamera?.CloseNavigationMap();
             choseCarBeforeMode = mode == AuroraPlayMode.CarSelect;
             CloseCarPreview();
@@ -417,6 +448,16 @@ namespace TeslaRoadster.UI
 
             if (driver != null)
             {
+                if (wasDriving && !driver.IsShowcaseParked && driver.TryGetComponent(out Rigidbody rb) && !rb.isKinematic)
+                {
+                    pausedLinearVelocity = rb.linearVelocity;
+                    pausedAngularVelocity = rb.angularVelocity;
+                    hasPausedVelocity = true;
+                }
+                else
+                {
+                    hasPausedVelocity = false;
+                }
                 driver.SetShowcaseParked(true);
             }
             if (wasDriving)
@@ -450,12 +491,23 @@ namespace TeslaRoadster.UI
             mode = returnMode;
             if (mode == AuroraPlayMode.Lobby)
             {
+                hasPausedVelocity = false;
                 if (driver != null) driver.SetShowcaseParked(true);
             }
             else
             {
                 hud?.CloseShowcasePreviews(resetAeroAutomatic: true);
-                if (driver != null) driver.SetShowcaseParked(false);
+                if (driver != null)
+                {
+                    driver.SetShowcaseParked(false);
+                    if (hasPausedVelocity && (race == null || (race.Countdown <= 0f && !race.Finished)) &&
+                        driver.TryGetComponent(out Rigidbody rb) && !rb.isKinematic)
+                    {
+                        rb.linearVelocity = pausedLinearVelocity;
+                        rb.angularVelocity = pausedAngularVelocity;
+                    }
+                }
+                hasPausedVelocity = false;
             }
             return true;
         }
@@ -504,6 +556,9 @@ namespace TeslaRoadster.UI
                 return;
             }
 
+            AuroraNavigationHud.CancelLandmarkTourForModeTransition(driver != null ? driver.transform : null);
+            islandCamera?.ExitPhotoMode();
+            islandCamera?.EndWalkaround();
             islandCamera?.CloseNavigationMap();
             EnsureSplinesInitialized();
             EnsureCircuitBarrierBuilt();
@@ -513,6 +568,7 @@ namespace TeslaRoadster.UI
             CloseDriverPreview();
             CloseCarPreview();
             choseCarBeforeMode = false;
+            hasPausedVelocity = false;
             EndRace();
             mode = targetMode;
             returnMode = targetMode;
@@ -539,7 +595,7 @@ namespace TeslaRoadster.UI
             };
             if (mode == AuroraPlayMode.RaceStreet)
             {
-                streetTraffic = FindAnyObjectByType<AuroraStreetTraffic>();
+                streetTraffic = AuroraStreetTraffic.Current ?? FindAnyObjectByType<AuroraStreetTraffic>();
                 if (streetTraffic != null) streetTraffic.SetRaceClosed(true);
             }
             driver.SpawnAt(spawn, parkForShowcase: false);
@@ -756,7 +812,11 @@ namespace TeslaRoadster.UI
             go.transform.localScale = localScale;
 
             Collider col = go.GetComponent<Collider>();
-            if (col != null) SafeDestroy(col);
+            if (col != null)
+            {
+                col.enabled = false;
+                SafeDestroy(col);
+            }
 
             MeshRenderer mr = go.GetComponent<MeshRenderer>();
             if (mr != null && material != null) mr.sharedMaterial = material;
@@ -857,19 +917,27 @@ namespace TeslaRoadster.UI
             raceResultsScroll = Vector2.zero;
             string key;
             float previous;
+            string carKey;
+            string difficultyKey;
             switch (mode)
             {
                 case AuroraPlayMode.RaceCircuit:
                     key = BestCircuitLapPrefKey;
                     previous = bestCircuitLapSeconds;
+                    carKey = key + ".Car";
+                    difficultyKey = key + ".Difficulty";
                     break;
                 case AuroraPlayMode.RaceDirtPass:
                     key = BestDirtStagePrefKey;
                     previous = bestDirtStageSeconds;
+                    carKey = key + ".Car";
+                    difficultyKey = key + ".Difficulty";
                     break;
                 default:
                     key = BestStreetLapPrefKey;
                     previous = bestStreetLapSeconds;
+                    carKey = key + ".Car";
+                    difficultyKey = key + ".Difficulty";
                     break;
             }
 
@@ -877,6 +945,8 @@ namespace TeslaRoadster.UI
             if (record)
             {
                 PlayerPrefs.SetFloat(key, race.Time);
+                PlayerPrefs.SetString(carKey, race.CarName);
+                PlayerPrefs.SetString(difficultyKey, race.DifficultyName);
                 PlayerPrefs.Save();
                 LoadBestTimes();
             }
@@ -887,6 +957,12 @@ namespace TeslaRoadster.UI
             bestCircuitLapSeconds = Mathf.Max(0f, PlayerPrefs.GetFloat(BestCircuitLapPrefKey, 0f));
             bestDirtStageSeconds = Mathf.Max(0f, PlayerPrefs.GetFloat(BestDirtStagePrefKey, 0f));
             bestStreetLapSeconds = Mathf.Max(0f, PlayerPrefs.GetFloat(BestStreetLapPrefKey, 0f));
+            bestCircuitCarName = PlayerPrefs.GetString(BestCircuitLapPrefKey + ".Car", string.Empty);
+            bestDirtStageCarName = PlayerPrefs.GetString(BestDirtStagePrefKey + ".Car", string.Empty);
+            bestStreetCarName = PlayerPrefs.GetString(BestStreetLapPrefKey + ".Car", string.Empty);
+            bestCircuitDifficultyName = PlayerPrefs.GetString(BestCircuitLapPrefKey + ".Difficulty", string.Empty);
+            bestDirtStageDifficultyName = PlayerPrefs.GetString(BestDirtStagePrefKey + ".Difficulty", string.Empty);
+            bestStreetDifficultyName = PlayerPrefs.GetString(BestStreetLapPrefKey + ".Difficulty", string.Empty);
         }
 
 
@@ -1161,51 +1237,51 @@ namespace TeslaRoadster.UI
             AuroraLiquidGlass.DrawGlassDivider(new Rect(x, y + 37f, innerW, 2f));
 
             int count = AuroraPlayerCars.All.Length;
-            int columns = innerW >= 840f ? 3 : innerW >= 493f ? 2 : 1;
+            int columns = innerW >= 510f ? 3 : innerW >= 294f ? 2 : 1;
             int rows = (count + columns - 1) / columns;
-            float cardH = columns == 1 ? 262f : 278f;
             float availableH = height - 72f;
+            float cardH = Mathf.Clamp((availableH - (rows - 1) * gap) / rows, 125f, 278f);
+            bool compact = cardH < 182f;
             float contentH = rows * cardH + (rows - 1) * gap;
             float contentW = innerW - (contentH > availableH ? 16f : 0f);
             float cardW = (contentW - gap * (columns - 1)) / columns;
             var viewport = new Rect(x, y + 45f, innerW, availableH);
             int selected = customizer.CurrentCarModelIndex;
             int picked = -1;
-            int hover = -1;
-            bool withinViewport = viewport.Contains(Event.current.mousePosition);
             carSelectScroll = GUI.BeginScrollView(viewport, carSelectScroll,
                 new Rect(0f, 0f, contentW, contentH));
             for (int i = 0; i < count; i++)
             {
                 AuroraPlayerCar model = AuroraPlayerCars.Get(i);
-                var card = new Rect((i % columns) * (cardW + gap), (i / columns) * (cardH + gap), cardW, cardH);
+                int row = i / columns;
+                int carsInRow = Mathf.Min(columns, count - row * columns);
+                float rowOffset = (columns - carsInRow) * (cardW + gap) * .5f;
+                var card = new Rect(rowOffset + (i % columns) * (cardW + gap), row * (cardH + gap), cardW, cardH);
                 bool active = i == selected;
-                if (withinViewport && card.Contains(Event.current.mousePosition)) hover = i;
                 AuroraLiquidGlass.DrawGlassPanel(card, 17f, active ? 1.16f : .97f, highlighted: active);
-                var image = new Rect(card.x + 11f, card.y + 10f, cardW - 22f, cardH - 110f);
+                var image = new Rect(card.x + 9f, card.y + 8f, cardW - 18f, cardH - (compact ? 65f : 101f));
                 Texture frame = carPreview?.Frame(i);
                 if (frame != null && Event.current.type == EventType.Repaint)
                     GUI.DrawTexture(image, frame, ScaleMode.ScaleToFit);
                 float textX = card.x + 14f;
                 float textW = cardW - 28f;
-                float textY = image.yMax + 4f;
+                float textY = image.yMax + 2f;
                 AuroraLiquidGlass.DrawShadowedLabel(new Rect(textX, textY, textW, 23f), model.Name, AuroraLiquidGlass.HeaderStyle);
-                AuroraLiquidGlass.DrawShadowedLabel(new Rect(textX, textY + 24f, textW, 28f),
-                    model.Description, wrappedMutedStyle);
-                if (AuroraLiquidGlass.GlassButton(new Rect(textX, card.yMax - 42f, textW, 31f),
-                    active ? "Tiếp tục với xe này" : "Chọn xe", active: active, primary: active))
+                if (!compact)
+                    AuroraLiquidGlass.DrawShadowedLabel(new Rect(textX, textY + 24f, textW, 28f), model.Description, wrappedMutedStyle);
+                if (AuroraLiquidGlass.GlassButton(new Rect(textX, card.yMax - (compact ? 32f : 42f), textW, compact ? 24f : 31f),
+                    active && textW >= 145f ? "Tiếp tục với xe này" : "Chọn xe", active: active, primary: active))
                     picked = i;
             }
             GUI.EndScrollView();
-            carPreview?.Focus(hover);
             if (picked >= 0) SelectCar(picked);
         }
 
         private void DrawDriverSelect(float sw, float sh)
         {
             AuroraLiquidGlass.DrawBackdropDim(new Rect(0f, 0f, sw, sh), .69f);
-            float width = Mathf.Min(sw - 26f, 960f);
-            float height = Mathf.Min(sh - 24f, 639f);
+            float width = Mathf.Min(sw - 26f, 1060f);
+            float height = Mathf.Min(sh - 24f, 580f);
             var panel = new Rect((sw - width) * .5f, (sh - height) * .5f, width, height);
             AuroraLiquidGlass.DrawGlassPanel(panel, 25f, 1.16f, highlighted: true);
 
@@ -1224,13 +1300,15 @@ namespace TeslaRoadster.UI
                 AuroraLiquidGlass.DrawShadowedLabel(new Rect(x, y + 34f, innerW, 24f),
                     "Chưa tải được mô hình. Hãy chọn lại tay đua.", AuroraLiquidGlass.MutedStyle);
 
-            float cardsTop = y + 66f;
-            float availableH = panel.yMax - cardsTop - 20f;
+            float cardsTop = y + (driverLoadFailed ? 61f : 43f);
+            float availableH = panel.yMax - cardsTop - 16f;
             int count = AuroraDriverRoster.Drivers.Length;
             const float gap = 14f;
-            int columns = innerW >= 610f ? count : 1;
-            float cardH = columns == 1 ? 372f : Mathf.Max(424f, availableH - 1f);
-            float contentH = cardH * (count / columns) + gap * (count / columns - 1);
+            int columns = innerW >= 480f ? count : innerW >= 278f ? 2 : 1;
+            int rows = (count + columns - 1) / columns;
+            float cardH = Mathf.Clamp((availableH - (rows - 1) * gap) / rows, 168f, 504f);
+            bool compact = cardH < 310f;
+            float contentH = cardH * rows + gap * (rows - 1);
             float contentW = innerW - (contentH > availableH ? 16f : 0f);
             float cardW = (contentW - gap * (columns - 1)) / columns;
             var viewport = new Rect(x, cardsTop, innerW, availableH);
@@ -1242,19 +1320,20 @@ namespace TeslaRoadster.UI
                 var card = new Rect((i % columns) * (cardW + gap), (i / columns) * (cardH + gap), cardW, cardH);
                 bool lastUsed = i == AuroraDriverRoster.Selected;
                 AuroraLiquidGlass.DrawGlassPanel(card, 18f, lastUsed ? 1.13f : .97f, highlighted: lastUsed);
-                var image = new Rect(card.x + 10f, card.y + 10f, cardW - 20f, cardH - 146f);
+                var image = new Rect(card.x + 10f, card.y + 10f, cardW - 20f, cardH - (compact ? 94f : 143f));
                 Texture portrait = driverPreview?.GetPortrait(i);
                 if (portrait != null && Event.current.type == EventType.Repaint)
                     GUI.DrawTexture(image, portrait, ScaleMode.ScaleToFit);
                 float tx = card.x + 15f;
                 float tw = cardW - 30f;
-                float ty = image.yMax + 7f;
+                float ty = image.yMax + 2f;
                 AuroraLiquidGlass.DrawShadowedLabel(new Rect(tx, ty, tw, 24f), entry.Name, AuroraLiquidGlass.HeaderStyle);
                 var specialty = new Rect(tx, ty + 25f, Mathf.Min(tw, 156f), 23f);
                 AuroraLiquidGlass.DrawGlassPill(specialty, active: true, accent: entry.Accent);
                 AuroraLiquidGlass.DrawShadowedLabel(specialty, entry.Specialty, pillCenterStyle);
-                AuroraLiquidGlass.DrawShadowedLabel(new Rect(tx, ty + 51f, tw, 28f), entry.Description, wrappedMutedStyle);
-                if (AuroraLiquidGlass.GlassButton(new Rect(tx, card.yMax - 47f, tw, 34f),
+                if (!compact)
+                    AuroraLiquidGlass.DrawShadowedLabel(new Rect(tx, ty + 51f, tw, 28f), entry.Description, wrappedMutedStyle);
+                if (AuroraLiquidGlass.GlassButton(new Rect(tx, card.yMax - (compact ? 31f : 45f), tw, compact ? 24f : 34f),
                     "Lái với " + entry.Name, active: lastUsed, primary: lastUsed))
                     picked = i;
             }
@@ -1262,158 +1341,171 @@ namespace TeslaRoadster.UI
             if (picked >= 0) SelectDriverAndStart(picked);
         }
 
+        internal readonly struct ModePickerLayout
+        {
+            internal readonly Rect Panel, Cards;
+            internal readonly int Columns;
+            internal readonly float CardWidth, CardHeight, Gap, ContentHeight;
+            internal readonly bool RequiresScroll;
+
+            internal ModePickerLayout(Rect panel, Rect cards, int columns, float gap, float cardHeight, float contentHeight)
+            {
+                Panel = panel;
+                Cards = cards;
+                Columns = columns;
+                Gap = gap;
+                CardHeight = cardHeight;
+                ContentHeight = contentHeight;
+                RequiresScroll = contentHeight > cards.height + .5f;
+                CardWidth = (cards.width - (RequiresScroll ? 16f : 0f) - gap * (columns - 1)) / columns;
+            }
+
+            internal Rect Card(int index) => new Rect(index % Columns * (CardWidth + Gap),
+                index / Columns * (CardHeight + Gap), CardWidth, CardHeight);
+        }
+
+        internal static ModePickerLayout ComputeModePickerLayout(float sw, float sh)
+        {
+            const float header = 85f;
+            float margin = sh < 470f ? 10f : 18f;
+            float padding = sh < 470f ? 12f : 22f;
+            float gap = sh < 470f ? 8f : 14f;
+            float width = Mathf.Min(1060f, sw - 2f * margin);
+            const int columns = 2;
+            const int rows = 2;
+            float maxHeight = sh - 2f * margin;
+            float cardHeight = Mathf.Clamp((maxHeight - header - padding - (rows - 1) * gap) / rows, 117f, 286f);
+            float contentHeight = rows * cardHeight + (rows - 1) * gap;
+            float height = Mathf.Min(maxHeight, header + contentHeight + padding);
+            var panel = new Rect((sw - width) * .5f, (sh - height) * .5f, width, height);
+            var cards = new Rect(panel.x + padding, panel.y + header, width - 2f * padding, Mathf.Max(1f, height - header - padding));
+            return new ModePickerLayout(panel, cards, columns, gap, cardHeight, contentHeight);
+        }
+
         private void DrawModeSelectModal(float sw, float sh)
         {
-            AuroraLiquidGlass.DrawBackdropDim(new Rect(0f, 0f, sw, sh), 0.56f);
+            if (modePreviews == null)
+                modePreviews = new[]
+                {
+                    Resources.Load<Texture2D>("AuroraTerrainPreview/Circuit"),
+                    Resources.Load<Texture2D>("AuroraTerrainPreview/Pass"),
+                    Resources.Load<Texture2D>("AuroraTerrainPreview/Street"),
+                    Resources.Load<Texture2D>("AuroraTerrainPreview/Explore")
+                };
+            AuroraLiquidGlass.DrawBackdropDim(new Rect(0f, 0f, sw, sh), .65f);
+            ModePickerLayout layout = ComputeModePickerLayout(sw, sh);
+            Rect panel = layout.Panel;
+            Rect cards = layout.Cards;
+            lobbyInteractiveRects.Add(panel);
+            AuroraLiquidGlass.DrawGlassPanel(panel, 24f, 1.12f, highlighted: true);
 
-            float modalW = Mathf.Min(sw - 28f, 948f);
-            bool wideCards = modalW >= 720f;
-            float desiredH = wideCards ? 590f : 560f;
-            float modalH = Mathf.Min(sh - 32f, desiredH);
-            Rect modalRect = new Rect((sw - modalW) * 0.5f, (sh - modalH) * 0.5f, modalW, modalH);
-            lobbyInteractiveRects.Add(modalRect);
-
-            AuroraLiquidGlass.DrawGlassPanel(modalRect, 24f, 1.12f, highlighted: true);
-
-            const float padX = 24f;
-            const float padY = 20f;
-            float innerX = modalRect.x + padX;
-            float innerW = modalRect.width - padX * 2f;
-            float y = modalRect.y + padY;
-
-            // Top eyebrow + Close/Back button
-            Rect eyebrow = new Rect(innerX, y, Mathf.Min(232f, innerW - 124f), 24f);
-            AuroraLiquidGlass.DrawGlassPill(eyebrow, active: false);
-            AuroraLiquidGlass.DrawStatusDot(new Rect(eyebrow.x + 10f, eyebrow.y + 8f, 8f, 8f), new Color(0.92f, 0.96f, 1f, 1f));
-            AuroraLiquidGlass.DrawShadowedLabel(
-                new Rect(eyebrow.x + 24f, eyebrow.y, eyebrow.width - 30f, eyebrow.height),
-                "AURORA ISLAND · 4 CHẾ ĐỘ", leftBadgeStyle);
-
-            if (AuroraLiquidGlass.GlassButton(new Rect(modalRect.xMax - padX - 116f, y, 116f, 30f), "Quay lại (Esc)"))
+            float y = panel.y + 11f;
+            const float backWidth = 103f;
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(cards.x, y, cards.width - backWidth - 9f, 29f),
+                panel.width >= 365f ? "CHỌN CHẾ ĐỘ CHƠI" : "CHẾ ĐỘ CHƠI", AuroraLiquidGlass.TitleStyle);
+            if (AuroraLiquidGlass.GlassButton(new Rect(cards.xMax - backWidth, y, backWidth, 28f), "Quay lại (Esc)"))
             {
                 CloseModeSelectIfOpen();
                 return;
             }
-            y += 30f;
 
-            AuroraLiquidGlass.DrawShadowedLabel(new Rect(innerX, y, innerW - 124f, 30f),
-                "CHỌN CHẾ ĐỘ CHƠI", AuroraLiquidGlass.TitleStyle);
-            y += 36f;
-
-            AuroraLiquidGlass.DrawGlassDivider(new Rect(innerX, y, innerW, 2f));
-            y += 14f;
-
-            float difficultyLabelW = Mathf.Min(158f, innerW * .39f);
-            float difficultyW = Mathf.Min(105f, (innerW - difficultyLabelW - 12f) / 3f);
-            AuroraLiquidGlass.DrawShadowedLabel(new Rect(innerX, y, difficultyLabelW, 30f),
-                "Độ khó đối thủ", AuroraLiquidGlass.LabelStyle);
+            y += 35f;
+            float labelWidth = Mathf.Min(140f, cards.width * .41f);
+            float difficultyWidth = Mathf.Min(76f, (cards.width - labelWidth - 12f) / 3f);
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(cards.x, y, labelWidth, 27f),
+                cards.width < 318f ? "Độ khó" : "Độ khó đối thủ", AuroraLiquidGlass.LabelStyle);
             DrawDifficulty(0, AuroraRaceDifficulty.Easy, "Dễ");
             DrawDifficulty(1, AuroraRaceDifficulty.Normal, "Vừa");
             DrawDifficulty(2, AuroraRaceDifficulty.Hard, "Khó");
-            y += 38f;
+            AuroraLiquidGlass.DrawGlassDivider(new Rect(cards.x, y + 31f, cards.width, 2f));
+
+            if (layout.RequiresScroll)
+                modeSelectScroll = GUI.BeginScrollView(cards, modeSelectScroll,
+                    new Rect(0f, 0f, cards.width - 16f, layout.ContentHeight), false, false);
+            else
+            {
+                modeSelectScroll = Vector2.zero;
+                GUI.BeginGroup(cards);
+            }
+
+            AuroraPlayMode? picked = null;
+            DrawOption(0, AuroraPlayMode.RaceCircuit, "Đua trường đua", "Một vòng GP Aurora với 5 đối thủ.",
+                BestOrLocation(bestCircuitLapSeconds, "GP Aurora"), new Color(.96f, .30f, .32f));
+            DrawOption(1, AuroraPlayMode.RaceDirtPass, "Đua đèo đất", "Đua trên đất và sỏi với 3 đối thủ.",
+                BestOrLocation(bestDirtStageSeconds, "Đèo Rừng Thông"), new Color(.96f, .66f, .22f));
+            DrawOption(2, AuroraPlayMode.RaceStreet, "Đua đường phố", "Một vòng phố ven vịnh với 3 đối thủ.",
+                BestOrLocation(bestStreetLapSeconds, "Phố ven vịnh"), new Color(.24f, .73f, .99f));
+            DrawOption(3, AuroraPlayMode.FreeRoam, layout.CardWidth < 162f ? "Khám phá" : "Khám phá thành phố", "Lái tự do toàn đảo với bản đồ GPS.",
+                "Phố ven vịnh", new Color(.24f, .90f, .68f));
+
+            if (layout.RequiresScroll) GUI.EndScrollView();
+            else GUI.EndGroup();
+            if (picked.HasValue) OpenDriverSelect(picked.Value);
 
             void DrawDifficulty(int index, AuroraRaceDifficulty choice, string title)
             {
                 bool active = selectedDifficulty == choice;
-                var button = new Rect(innerX + difficultyLabelW + index * (difficultyW + 6f), y, difficultyW, 30f);
+                var button = new Rect(cards.x + labelWidth + index * (difficultyWidth + 6f), y, difficultyWidth, 27f);
                 if (AuroraLiquidGlass.GlassButton(button, title, active: active, primary: active)) selectedDifficulty = choice;
             }
 
-            float footerH = 44f;
-            float cardsAreaH = Mathf.Max(140f, modalRect.yMax - padY - footerH - y);
-
-            const float cardH = 194f;
-            const float gap = 12f;
-            int columns = wideCards ? 2 : 1;
-            int rows = 4 / columns;
-            float contentH = rows * (cardH + gap) - gap;
-            float usableW = contentH > cardsAreaH ? innerW - 16f : innerW;
-            float cardW = (usableW - gap * (columns - 1)) / columns;
-            modeSelectScroll = GUI.BeginScrollView(new Rect(innerX, y, innerW, cardsAreaH), modeSelectScroll,
-                new Rect(0f, 0f, usableW, contentH), false, false);
-            DrawOption(0, AuroraPlayMode.RaceCircuit, "ĐUA GP", "Đua Trường Đua",
-                "Một vòng GP Aurora với 5 đối thủ cùng mẫu xe. Lợi thế đến từ phanh, giữ đường chạy và thoát cua.",
-                BestOrLocation(bestCircuitLapSeconds, "Trường đua GP Aurora"), new Color(.96f, .30f, .32f));
-            DrawOption(1, AuroraPlayMode.RaceDirtPass, "RALLY", "Đua Đèo Đất",
-                "Đua chặng Rừng Thông với 3 đối thủ. Kiểm soát độ bám trên mặt đất và sỏi.",
-                BestOrLocation(bestDirtStageSeconds, "Đèo đất Rừng Thông"), new Color(.96f, .66f, .22f));
-            DrawOption(2, AuroraPlayMode.RaceStreet, "PHỐ VEN VỊNH", "Đua Đường Phố",
-                "Một vòng phố ven vịnh với 3 đối thủ. Tuyến phố đóng cho cuộc đua.",
-                BestOrLocation(bestStreetLapSeconds, "Phố ven vịnh"), new Color(.24f, .73f, .99f));
-            DrawOption(3, AuroraPlayMode.FreeRoam, "THẾ GIỚI MỞ", "Khám Phá Thành Phố",
-                "Lái tự do toàn đảo, đặt điểm đến bằng bản đồ GPS.",
-                "Khởi hành tại Phố ven vịnh", new Color(.24f, .90f, .68f));
-            GUI.EndScrollView();
-
-            void DrawOption(int index, AuroraPlayMode option, string badge, string title, string description,
-                string footer, Color accent)
+            void DrawOption(int index, AuroraPlayMode option, string title, string description, string info, Color accent)
             {
                 bool current = returnMode == option;
-                DrawModeCard(new Rect(index % columns * (cardW + gap), index / columns * (cardH + gap), cardW, cardH),
-                    badge, title, description, footer, accent, current,
-                    current || returnMode == AuroraPlayMode.Lobby && option == AuroraPlayMode.FreeRoam,
-                    () => OpenDriverSelect(option));
+                bool primary = current || returnMode == AuroraPlayMode.Lobby && option == AuroraPlayMode.FreeRoam;
+                if (DrawModeCard(layout.Card(index), modePreviews[index], title, description, info, accent, current, primary)) picked = option;
             }
-
-            string BestOrLocation(float time, string location) =>
-                time > .01f ? $"Kỷ lục {FormatRaceTime(time)}" : location;
-
-            // Modal footer
-            float footerY = modalRect.yMax - padY - 34f;
-            AuroraLiquidGlass.DrawGlassDivider(new Rect(innerX, footerY - 8f, innerW, 2f));
-            AuroraLiquidGlass.DrawShadowedLabel(
-                new Rect(innerX, footerY + 6f, innerW, 22f),
-                "Shift: Kích hoạt Nitro  ·  R: Dựng lại xe  ·  Esc: Quay lại",
-                AuroraLiquidGlass.MutedStyle);
         }
 
-        private void DrawModeCard(
-            Rect cardRect,
-            string badgeText,
-            string title,
-            string description,
-            string footerInfo,
-            Color accentColor,
-            bool isCurrent,
-            bool primaryButton,
-            Action onClick)
+        private string BestOrLocation(float time, string location) => time > .01f ? $"Kỷ lục {FormatRaceTime(time)}" : location;
+
+        private string BestRecordContext()
         {
-            AuroraLiquidGlass.DrawGlassPanel(cardRect, 18f, isCurrent ? 1.06f : 0.94f, highlighted: isCurrent);
-
-            const float pad = 16f;
-            float x = cardRect.x + pad;
-            float w = cardRect.width - pad * 2f;
-            float y = cardRect.y + 14f;
-
-            // Accent pill badge
-            Rect pillRect = new Rect(x, y, Mathf.Min(w, 198f), 22f);
-            AuroraLiquidGlass.DrawGlassPill(pillRect, active: true, accent: accentColor);
-            AuroraLiquidGlass.DrawShadowedLabel(pillRect, badgeText, pillCenterStyle);
-            y += 30f;
-
-            // Mode title
-            AuroraLiquidGlass.DrawShadowedLabel(new Rect(x, y, w, 24f), title, AuroraLiquidGlass.HeaderStyle);
-            y += 28f;
-
-            // Compact or tall layout check
-            bool compact = cardRect.height < 185f;
-            float btnH = compact ? 32f : 38f;
-            float footerH = 20f;
-            float btnY = cardRect.yMax - 14f - btnH;
-            float footerY = btnY - footerH - 8f;
-            float descH = Mathf.Max(22f, footerY - y - 6f);
-
-            AuroraLiquidGlass.DrawShadowedLabel(new Rect(x, y, w, descH), description, wrappedMutedStyle);
-
-            // Subtle divider & info row (best time / starting location)
-            AuroraLiquidGlass.DrawStatusDot(new Rect(x, footerY + 5f, 8f, 8f), accentColor);
-            AuroraLiquidGlass.DrawShadowedLabel(new Rect(x + 14f, footerY, w - 14f, footerH), footerInfo, AuroraLiquidGlass.LabelStyle);
-
-            string btnText = isCurrent ? "Đua lại với tay đua" : "Chọn tay đua";
-            if (AuroraLiquidGlass.GlassButton(new Rect(x, btnY, w, btnH), btnText, active: isCurrent, primary: primaryButton))
+            string car;
+            string difficulty;
+            switch (mode)
             {
-                onClick?.Invoke();
+                case AuroraPlayMode.RaceCircuit:
+                    car = bestCircuitCarName;
+                    difficulty = bestCircuitDifficultyName;
+                    break;
+                case AuroraPlayMode.RaceDirtPass:
+                    car = bestDirtStageCarName;
+                    difficulty = bestDirtStageDifficultyName;
+                    break;
+                default:
+                    car = bestStreetCarName;
+                    difficulty = bestStreetDifficultyName;
+                    break;
             }
+            return string.IsNullOrEmpty(car) ? "Thông tin xe/độ khó chưa được lưu" : $"{car} · Độ khó {difficulty}";
+        }
+
+        private bool DrawModeCard(Rect card, Texture2D preview, string title, string description, string info, Color accent, bool current, bool primary)
+        {
+            bool compact = card.height < 210f || card.width < 210f;
+            float pad = compact ? 8f : 12f;
+            float x = card.x + pad;
+            float w = card.width - pad * 2f;
+            float buttonHeight = compact ? 25f : 34f;
+            float buttonY = card.yMax - pad - buttonHeight;
+            AuroraLiquidGlass.DrawGlassPanel(card, 17f, current ? 1.06f : .94f, highlighted: current);
+            var image = new Rect(x, card.y + pad, w, card.height - (compact ? 75f : 140f));
+            if (preview != null && Event.current.type == EventType.Repaint)
+                GUI.DrawTexture(image, preview, ScaleMode.ScaleAndCrop, false);
+            float titleY = image.yMax + 5f;
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(x, titleY, w, 19f), title,
+                w < 125f ? compactModeHeadingStyle : AuroraLiquidGlass.HeaderStyle);
+            if (!compact)
+            {
+                float infoY = buttonY - 22f;
+                float descY = titleY + 22f;
+                AuroraLiquidGlass.DrawShadowedLabel(new Rect(x, descY, w, Mathf.Max(0f, infoY - descY - 3f)), description, wrappedMutedStyle);
+                AuroraLiquidGlass.DrawStatusDot(new Rect(x, infoY + 5f, 7f, 7f), accent);
+                AuroraLiquidGlass.DrawShadowedLabel(new Rect(x + 12f, infoY, w - 12f, 17f), info, AuroraLiquidGlass.MutedStyle);
+            }
+            return AuroraLiquidGlass.GlassButton(new Rect(x, buttonY, w, buttonHeight),
+                current && w >= 140f ? "Đua lại với tay đua" : "Chọn tay đua", active: current, primary: primary);
         }
 
         public bool DrawRaceTelemetryHud(float sw, float sh, AuroraIslandCamera.DriveTopHudLayout layout)
@@ -1433,11 +1525,26 @@ namespace TeslaRoadster.UI
                     AuroraPlayMode.RaceDirtPass => new Color(.96f, .68f, .24f),
                     _ => new Color(.24f, .73f, .99f)
                 };
+                int pos = race.Position;
+                int field = race.FieldSize;
+                if (pos != cachedHudRank || field != cachedHudField)
+                {
+                    cachedHudRank = pos;
+                    cachedHudField = field;
+                    cachedHudRankText = $"Hạng {pos}/{field}";
+                }
+                int cd = race.Countdown > 0f ? Mathf.Max(1, Mathf.CeilToInt(race.Countdown - .001f)) : 0;
+                int centi = Mathf.FloorToInt(Mathf.Max(0f, race.Time) * 100f);
+                if (cd != cachedHudCountdown || race.Finished != cachedHudFinished || (cd == 0 && centi != cachedHudTimeCenti))
+                {
+                    cachedHudCountdown = cd;
+                    cachedHudFinished = race.Finished;
+                    cachedHudTimeCenti = centi;
+                    cachedHudStatusText = FormatRaceHudStatus(race.Countdown, race.Finished, race.Time);
+                }
                 AuroraLiquidGlass.DrawShadowedLabel(layout.Mode, ActiveModeDisplayName, telemetryTitleStyle);
-                AuroraLiquidGlass.DrawShadowedLabel(layout.Status,
-                    FormatRaceHudStatus(race.Countdown, race.Finished, race.Time), centeredHeaderStyle);
-                AuroraLiquidGlass.DrawShadowedLabel(layout.Rank,
-                    $"Hạng {race.Position}/{race.FieldSize}", telemetryValueStyle);
+                AuroraLiquidGlass.DrawShadowedLabel(layout.Status, cachedHudStatusText, centeredHeaderStyle);
+                AuroraLiquidGlass.DrawShadowedLabel(layout.Rank, cachedHudRankText, telemetryValueStyle);
                 AuroraLiquidGlass.DrawGlassProgressBar(layout.Progress, race.Progress, accent);
             }
             return false;
@@ -1458,7 +1565,7 @@ namespace TeslaRoadster.UI
             float buttonH = compact ? 32f : 40f;
             float tableH = standings.Count * rowStep;
             float panelW = Mathf.Min(580f, sw - 28f);
-            float overhead = 14f + titleH + 26f + 22f + 8f + buttonH + 14f;
+            float overhead = 14f + titleH + 26f + 20f + 20f + 40f + 22f + 8f + buttonH + 14f;
             float panelH = Mathf.Min(overhead + tableH, sh - 20f);
             Rect panel = new Rect((sw - panelW) * .5f, (sh - panelH) * .5f, panelW, panelH);
 
@@ -1473,6 +1580,22 @@ namespace TeslaRoadster.UI
             AuroraLiquidGlass.DrawShadowedLabel(new Rect(x, y, w, 23f),
                 $"Hạng {finishedRace.Position}/{finishedRace.FieldSize}  ·  {FormatRaceTime(finishedRace.Time)}", centeredHeaderStyle);
             y += 26f;
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(x, y, w, 18f),
+                $"Lượt này: {finishedRace.CarName} · Độ khó {finishedRace.DifficultyName}", AuroraLiquidGlass.MutedStyle);
+            y += 20f;
+            float bestTime = BestTimeForMode();
+            string bestText = bestTime > .01f
+                ? $"Kỷ lục: {FormatRaceTime(bestTime)} · {BestRecordContext()}"
+                : "Chưa có kỷ lục cho chặng này";
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(x, y, w, 18f),
+                bestText, AuroraLiquidGlass.MutedStyle);
+            y += 20f;
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(x, y, w, 18f),
+                FormatSectorPair(finishedRace, 0), telemetryValueStyle);
+            y += 18f;
+            AuroraLiquidGlass.DrawShadowedLabel(new Rect(x, y, w, 18f),
+                FormatSectorPair(finishedRace, 2), telemetryValueStyle);
+            y += 22f;
 
             float footerY = panel.yMax - buttonH - 14f;
             float visibleH = Mathf.Max(1f, footerY - y - 30f);
@@ -1519,6 +1642,28 @@ namespace TeslaRoadster.UI
                 OpenLobby();
         }
 
+        private float BestTimeForMode() => mode switch
+        {
+            AuroraPlayMode.RaceCircuit => bestCircuitLapSeconds,
+            AuroraPlayMode.RaceDirtPass => bestDirtStageSeconds,
+            _ => bestStreetLapSeconds
+        };
+
+        private static string FormatSectorPair(AuroraRaceSession finishedRace, int firstSector)
+        {
+            float previous = firstSector == 0 ? 0f : finishedRace.SectorSplits[firstSector - 1];
+            string first = FormatSector(finishedRace, firstSector, previous);
+            previous = finishedRace.SectorSplits[firstSector];
+            string second = FormatSector(finishedRace, firstSector + 1, previous);
+            return $"Sector {firstSector + 1}: {first}  ·  Sector {firstSector + 2}: {second}";
+        }
+
+        private static string FormatSector(AuroraRaceSession finishedRace, int index, float previous)
+        {
+            float cumulative = finishedRace.SectorSplits[index];
+            return float.IsFinite(cumulative) ? FormatRaceTime(cumulative - previous) : "—";
+        }
+
         // ---- Helpers & Styles ----
 
         private void ReserveFpsRect(AuroraGameSettings settings, float sw, float sh)
@@ -1560,6 +1705,7 @@ namespace TeslaRoadster.UI
                 wordWrap = true,
                 fontSize = 12
             };
+            compactModeHeadingStyle = new GUIStyle(AuroraLiquidGlass.HeaderStyle) { fontSize = 12 };
             pillCenterStyle = new GUIStyle(AuroraLiquidGlass.BadgeStyle)
             {
                 alignment = TextAnchor.MiddleCenter,

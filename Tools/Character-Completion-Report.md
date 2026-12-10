@@ -73,4 +73,4 @@ Chạy từ thư mục gốc dự án:
 
 Mỗi lệnh mặc định tạo fixture mới ngoài dự án; giữ lại đường dẫn được in ra để xem log. Nếu muốn tái sử dụng fixture nhân vật, thêm `-FixtureDirectory <duong-dan-da-tao> -ReuseFixture` và chạy các lượt tuần tự. Fixture có PlayerPrefs riêng, không dùng lựa chọn tài xế hay cài đặt của người chơi.
 
-Ảnh ghép có thể dựng lại bằng `Tools/New-AuroraCharacterContactSheets.ps1` với thư mục `Before`, thư mục ảnh mới, nhãn lượt chụp và thư mục đầu ra. Công cụ Blender `Tools/Blender/build_aurora_characters.py` mặc định chỉ dựng; cờ `--install` mới thay sáu FBX và bản nguồn hiện tại. Bộ cài chỉ được chạy sau khi bản cuối đã qua hai lượt Character Review và được xem ảnh.
+Để dựng lại ảnh ghép, dùng `Tools/New-AuroraCharacterContactSheets.ps1` với thư mục `Before` từ commit `92e5c49`, thư mục ảnh mới, nhãn lượt chụp và thư mục đầu ra. Công cụ Blender `Tools/Blender/build_aurora_characters.py` mặc định chỉ dựng. Cờ `--install` thay sáu FBX và bản nguồn hiện tại. Bộ cài chỉ được chạy sau khi bản cuối đã qua hai lượt Character Review và được xem ảnh.

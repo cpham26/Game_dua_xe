@@ -13,8 +13,6 @@ namespace TeslaRoadster.UI
         private const float DefaultYaw = -34f;
         private const float DefaultPitch = 15.5f;
         private const float DefaultDistance = 7.2f;
-        private const float LaunchAutoOrbitSpeed = 6.2f;
-        private const float AutoOrbitResumeDelay = 2.0f;
 
         private static readonly string[] ShortModelSwitcherLabels = Array.ConvertAll(AuroraPlayerCars.All, car => car.ShortName);
         private static readonly string[] FinishShortLabels = { "Kim loại", "Mờ nhám", "Chrome" };
@@ -61,9 +59,7 @@ namespace TeslaRoadster.UI
         private float targetYaw = DefaultYaw;
         private float targetPitch = DefaultPitch;
         private float targetDistance = DefaultDistance;
-        private bool isOrbitDragging;
         private int capturedOrbitControl;
-        private float autoOrbitPauseTimer;
 
         private bool showLaunchScreen;
         private bool customizerCollapsed;
@@ -94,6 +90,7 @@ namespace TeslaRoadster.UI
         {
             islandWaitingForCar = null;
             hasEnteredHub = false;
+            CleanedLabelCache.Clear();
         }
 
         internal static void FetchCarForIsland(AuroraIslandCamera island)
@@ -112,7 +109,6 @@ namespace TeslaRoadster.UI
         public void ShowLaunchScreen()
         {
             showLaunchScreen = true;
-            autoOrbitPauseTimer = 0.6f;
         }
 
         public void SwitchModel(int modelIndex)
@@ -237,18 +233,6 @@ namespace TeslaRoadster.UI
             stage.SetResolution(Mathf.Max(320, Screen.width), Mathf.Max(180, Screen.height));
 
             float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0f, 0.1f);
-            bool modalOpen = AuroraSettingsOverlay.IsOpen;
-
-            if (autoOrbitPauseTimer > 0f && !isOrbitDragging)
-            {
-                autoOrbitPauseTimer = Mathf.Max(0f, autoOrbitPauseTimer - dt);
-            }
-
-            if (showLaunchScreen && !isOrbitDragging && !modalOpen && autoOrbitPauseTimer <= 0f)
-            {
-                targetYaw += LaunchAutoOrbitSpeed * dt;
-            }
-
             float damp = 1f - Mathf.Exp(-10f * dt);
             yaw = Mathf.Lerp(yaw, targetYaw, damp);
             pitch = Mathf.Lerp(pitch, targetPitch, damp);
@@ -633,10 +617,9 @@ namespace TeslaRoadster.UI
 
             float lightW = 78f;
             rightCursor -= (lightW + gap);
-            if (AuroraLiquidGlass.GlassButton(new Rect(rightCursor, btnY, lightW, btnH), "Đèn pha", active: headlightsOn))
+            if (AuroraLiquidGlass.GlassButton(new Rect(rightCursor, btnY, lightW, btnH), "Đèn pha", active: HeadlightsOn))
             {
-                headlightsOn = !headlightsOn;
-                appearance.UpdateDynamicLightStates(headlightsOn, false, false);
+                ToggleHeadlights();
             }
 
             // Center the model switcher in the available middle space.
@@ -858,10 +841,28 @@ namespace TeslaRoadster.UI
             GUI.EndScrollView();
         }
 
+        private int cachedSpecModel = -1;
+        private bool cachedSpecMph;
+        private string cachedTopSpeedLabel = string.Empty;
+        private string cachedMassLabel = string.Empty;
+        private static readonly Dictionary<string, string> CleanedLabelCache = new Dictionary<string, string>(24);
+
         private void DrawVehicleSpecCard(Rect rect)
         {
             AuroraLiquidGlass.DrawGlassPanel(rect, 12f, 0.78f);
-            AuroraPlayerCar model = AuroraPlayerCars.Get(appearance.CurrentCarModelIndex);
+            int modelIdx = appearance.CurrentCarModelIndex;
+            AuroraPlayerCar model = AuroraPlayerCars.Get(modelIdx);
+            bool useMph = AuroraGameSettings.HasInstance && AuroraGameSettings.Instance != null && AuroraGameSettings.Instance.UseMph;
+            if (cachedSpecModel != modelIdx || cachedSpecMph != useMph)
+            {
+                cachedSpecModel = modelIdx;
+                cachedSpecMph = useMph;
+                float topKmh = model.TopSpeed * 3.6f;
+                cachedTopSpeedLabel = useMph
+                    ? $"{Mathf.RoundToInt(topKmh * 0.621371f)} mph"
+                    : $"{Mathf.RoundToInt(topKmh)} km/h";
+                cachedMassLabel = $"{model.Mass:0} kg";
+            }
 
             float pad = 12f;
             float innerW = rect.width - pad * 2f;
@@ -874,9 +875,9 @@ namespace TeslaRoadster.UI
 
             DrawSpecRow(rect.x + pad, y, innerW, "Phong cách", model.Specialty);
             y += 21f;
-            DrawSpecRow(rect.x + pad, y, innerW, "Tốc độ tối đa", $"{Mathf.RoundToInt(model.TopSpeed * 3.6f)} km/h");
+            DrawSpecRow(rect.x + pad, y, innerW, "Tốc độ tối đa", cachedTopSpeedLabel);
             y += 21f;
-            DrawSpecRow(rect.x + pad, y, innerW, "Khối lượng", $"{model.Mass:0} kg");
+            DrawSpecRow(rect.x + pad, y, innerW, "Khối lượng", cachedMassLabel);
         }
 
         private static void DrawSpecRow(float x, float y, float w, string label, string value)
@@ -959,7 +960,6 @@ namespace TeslaRoadster.UI
             targetYaw = DefaultYaw;
             targetPitch = DefaultPitch;
             targetDistance = DefaultDistance;
-            autoOrbitPauseTimer = AutoOrbitResumeDelay;
         }
 
         private static void QuitGame()
@@ -1016,24 +1016,19 @@ namespace TeslaRoadster.UI
                 case EventType.MouseDown when input.button == 0 && !IsPointerOverUi(input.mousePosition) && GUIUtility.hotControl == 0:
                     capturedOrbitControl = orbitControl;
                     GUIUtility.hotControl = orbitControl;
-                    isOrbitDragging = true;
-                    autoOrbitPauseTimer = AutoOrbitResumeDelay;
                     input.Use();
                     break;
                 case EventType.MouseDrag when GUIUtility.hotControl == orbitControl:
-                    targetYaw -= input.delta.x * 0.38f;
+                    targetYaw += AuroraGameSettings.Instance.VehicleOrbitYawDelta(input.delta.x, .38f);
                     targetPitch = Mathf.Clamp(targetPitch + input.delta.y * 0.30f, 6f, 55f);
-                    autoOrbitPauseTimer = AutoOrbitResumeDelay;
                     input.Use();
                     break;
                 case EventType.MouseUp when input.button == 0 && GUIUtility.hotControl == orbitControl:
                     ReleaseOrbitControl();
-                    autoOrbitPauseTimer = AutoOrbitResumeDelay;
                     input.Use();
                     break;
                 case EventType.ScrollWheel when !IsPointerOverUi(input.mousePosition):
                     targetDistance = Mathf.Clamp(targetDistance + input.delta.y * 0.28f, 4.2f, 11.5f);
-                    autoOrbitPauseTimer = AutoOrbitResumeDelay;
                     input.Use();
                     break;
             }
@@ -1043,7 +1038,6 @@ namespace TeslaRoadster.UI
         {
             if (capturedOrbitControl != 0 && GUIUtility.hotControl == capturedOrbitControl) GUIUtility.hotControl = 0;
             capturedOrbitControl = 0;
-            isOrbitDragging = false;
         }
 
         private void EnsureSoftWashTexture()
@@ -1077,6 +1071,7 @@ namespace TeslaRoadster.UI
         private static string CleanLabel(string raw)
         {
             if (string.IsNullOrEmpty(raw)) return string.Empty;
+            if (CleanedLabelCache.TryGetValue(raw, out string cached)) return cached;
             var sb = new StringBuilder(raw.Length);
             bool started = false;
             for (int i = 0; i < raw.Length; i++)
@@ -1097,7 +1092,9 @@ namespace TeslaRoadster.UI
                 }
             }
             string cleaned = sb.ToString().Trim();
-            return string.IsNullOrEmpty(cleaned) ? raw.Trim() : cleaned;
+            string result = string.IsNullOrEmpty(cleaned) ? raw.Trim() : cleaned;
+            CleanedLabelCache[raw] = result;
+            return result;
         }
     }
 }

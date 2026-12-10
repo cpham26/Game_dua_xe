@@ -29,9 +29,12 @@ namespace TeslaRoadster.Vehicle
         private bool ready;
         private WingMode mode;
 
+        private RoadsterIslandDrive driveController;
         public WingMode Mode => mode;
         public bool IsDeployed => deployment > .995f;
         public bool IsRetracted => deployment < .005f;
+        public float Deployment => deployment;
+        public float AirbrakeFactor => Mathf.Clamp01(brakeAngle / 20f) * deployment;
 
         public static RoadsterActiveAero Ensure(Transform root)
         {
@@ -45,11 +48,15 @@ namespace TeslaRoadster.Vehicle
         public void Initialize(Transform root)
         {
             appearance = root.GetComponent<RoadsterColorCustomizer>();
+            driveController = root.GetComponent<RoadsterIslandDrive>();
             Transform shell = root.Find("TeslaRoadster_3D_Mesh");
             bool active = appearance != null && appearance.CurrentCarModelIndex == 1 && shell != null;
             if (!active)
             {
-                if (transform.Find(RootName) != null) transform.Find(RootName).gameObject.SetActive(false);
+                Transform existingInShell = shell != null ? shell.Find(RootName) : null;
+                if (existingInShell != null) existingInShell.gameObject.SetActive(false);
+                Transform existingOnRoot = transform.Find(RootName);
+                if (existingOnRoot != null) existingOnRoot.gameObject.SetActive(false);
                 if (wing != null && wing.parent != null) wing.parent.gameObject.SetActive(false);
                 return;
             }
@@ -80,6 +87,8 @@ namespace TeslaRoadster.Vehicle
 
         private void LateUpdate()
         {
+            // When RoadsterIslandDrive is actively driving, it ticks aero directly with live speed & braking.
+            if (driveController != null && driveController.isActiveAndEnabled && !driveController.IsShowcaseParked) return;
             if (Time.timeScale > 0f) TickMechanism(Time.unscaledDeltaTime, 0f, false, false);
         }
 
@@ -193,17 +202,17 @@ namespace TeslaRoadster.Vehicle
             item.localScale=new Vector3(thickness.x,Mathf.Max(.001f,d.magnitude),thickness.y);
         }
 
-        private Transform AddShared(Mesh mesh,Transform parent,string label,bool paint)
+        private Transform AddShared(Mesh mesh,Transform parent,string label,bool paint,bool castShadows=false)
         {
             var child=NewRoot(label,parent);
             child.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
             var renderer=child.gameObject.AddComponent<MeshRenderer>();
-            renderer.shadowCastingMode=ShadowCastingMode.On;
+            renderer.shadowCastingMode=castShadows?ShadowCastingMode.On:ShadowCastingMode.Off;
             (paint?paintRenderers:carbonRenderers).Add(renderer);
             return child;
         }
         private Mesh Own(Mesh mesh){meshes.Add(mesh);return mesh;}
-        private void AddSurface(Surface surface,Transform parent,string label,bool paint)=>AddShared(Own(surface.Mesh(label)),parent,label,paint);
+        private void AddSurface(Surface surface,Transform parent,string label,bool paint)=>AddShared(Own(surface.Mesh(label)),parent,label,paint,castShadows:true);
         private void RefreshMaterials(Transform shell)
         {
             Renderer body=shell.Find("TeslaRoadster_Body")?.GetComponent<Renderer>();

@@ -1,6 +1,7 @@
 """Export the three off-road vehicles and include the two original Roadsters in Blender."""
 from math import cos, pi, sin
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 
 import bmesh
@@ -102,6 +103,17 @@ def side(name, part, side_sign, points):
     return sheet(name, part, [(x * side_sign, y, z) for x, y, z in points])
 
 
+def mark_door(obj, sign, rear=False):
+    # Unity's OBJ importer reverses X when it converts the source handedness.
+    obj["closure"] = ("RearLeft" if sign > 0 else "RearRight") if rear else ("Leaf" if sign > 0 else "Passenger")
+    return obj
+
+
+def mark_cargo(obj):
+    obj["closure"] = "Cargo"
+    return obj
+
+
 def import_original_roadster(directory, prefix):
     with TemporaryDirectory(prefix="aurora-roadster-") as temp:
         for part in PARTS:
@@ -154,7 +166,10 @@ def utility(monster):
     box("Rear bumper", "Carbon", (0,.715+lift,rear-.053), (half*2.01,.20,.29), .052)
     if monster:
         box("Pickup bed", "Body", (0,.995+lift,-1.68), (half*1.84,.245,1.66), .065)
-        box("Tailgate", "Body", (0,deck+.035,rear+.088), (half*1.95,.390,.18), .052)
+        mark_cargo(box("Tailgate", "Body", (0,deck+.035,rear+.088), (half*1.95,.390,.18), .052))
+        mark_cargo(box("Tailgate handle", "Carbon", (0,deck+.132,rear-.015), (.30,.068,.052), .023))
+        for line in range(-5, 6):
+            box("Ribbed bed liner", "Carbon", (line*.136,deck+.052,-1.62), (.077,.022,1.50), .009)
         for sign in (-1, 1):
             box("Pickup bed side", "Body", (sign*half*.83,deck+.048,-1.70), (.234,.36,1.55), .043)
             for axle in (fx, rx):
@@ -163,15 +178,18 @@ def utility(monster):
                 tube("Coilover body", "Body", (sign*.69,1.27,axle-.16),
                      (sign*1.19,.79,axle), .061)
     else:
-        box("Tailgate", "Body", (0,.97,-1.66), (half*1.92,.47,.75), .076)
+        mark_cargo(box("Swing-out tailgate", "Body", (0,1.021,-2.02), (half*1.87,.42,.13), .046))
+        mark_cargo(box("Tailgate handle", "Carbon", (-.49,1.186,-2.102), (.20,.047,.042), .015))
+        box("Cargo loading sill", "Carbon", (0,.812,-1.99), (half*1.92,.09,.18), .021)
+        box("Cargo floor mat", "Carbon", (0,.811,-1.696), (half*1.75,.035,.55), .025)
         for sign in (-1, 1):
             tube("Roof rack rail", "Carbon", (sign*.65,1.92,-1.67), (sign*.65,1.92,.30), .026)
         for z in (-1.59,-1.13,-.66,-.19,.24):
             tube("Roof rack crossbar", "Carbon", (-.67,1.92,z), (.67,1.92,z), .023)
-        tube("Rear spare tyre", "Carbon", (0,1.18,rear-.06), (0,1.18,rear-.31), .33, 32)
-        tube("Spare wheel centre", "Body", (0,1.18,rear-.29), (0,1.18,rear-.34), .17, 20)
+        mark_cargo(tube("Rear spare tyre", "Carbon", (0,1.18,rear-.06), (0,1.18,rear-.31), .33, 32))
+        mark_cargo(tube("Spare wheel centre", "Body", (0,1.18,rear-.29), (0,1.18,rear-.34), .17, 20))
     roof_y = (2.15 if monster else 1.82) + lift
-    back = -.88 if monster else -1.81
+    back = -.88 if monster else -1.96
     roof_front, base_front = .32, .748
     pillar_w = half*.87
     box("Hardtop", "Body", (0,roof_y-.019,(back+roof_front)*.5),
@@ -180,33 +198,42 @@ def utility(monster):
         (half*1.95,.143,.156), .038)
     box("Sealed front footwell", "Carbon", (0,deck-.091,.714),
         (half*1.82,.31,.129), .030)
-    box("Cab rear bulkhead", "Carbon", (0,deck-.087,back-.045),
-        (half*1.90,.387,.130), .039)
+    if monster:
+        box("Cab rear bulkhead", "Carbon", (0,deck-.087,back-.045),
+            (half*1.90,.387,.130), .039)
     for sign in (-1, 1):
         x = sign*pillar_w
         box("Continuous side rocker", "Body", (sign*half*.947,.808+lift,(back+.81)*.5),
             (.128,.217,.81-back), .039)
-        box("Door panel", "Body", (sign*(half-.022),deck-.034,-.04),
-            (.105,.414,.98), .035)
+        mark_door(box("Door panel", "Body", (sign*(half-.022),deck-.034,-.04),
+            (.105,.414,.98), .035), sign)
         box("Front fender and pillar footing", "Body", (sign*half*.92,deck-.059,.63),
             (.158,.413,.449), .048)
-        box("Padded interior door trim", "Carbon", (sign*half*.905,deck+.039,-.05),
-            (.078,.253,1.08), .031)
-        box("Pull handle", "Carbon", (sign*(half+.04),deck+.11,-.36), (.045,.048,.15), .014)
+        mark_door(box("Padded interior door trim", "Carbon", (sign*half*.905,deck+.039,-.05),
+            (.078,.253,1.08), .031), sign)
+        mark_door(box("Pull handle", "Carbon", (sign*(half+.04),deck+.11,-.36), (.045,.048,.15), .014), sign)
+        mark_door(box("Lower door protection", "Carbon", (sign*(half+.028),deck-.144,-.045), (.035,.055,.84), .013), sign)
+        mark_door(box("Indoor pull grip", "Carbon", (sign*half*.84,deck+.075,-.19), (.09,.054,.30), .022), sign)
         for z, bottom in ((roof_front,base_front),(-.55,-.55),(back,back-.07)):
             tube("Cab pillar", "Body", (x,roof_y-.038,z), (sign*half*.96,deck+.096,bottom), .043)
-        side("Cab door glass", "Glass", sign, [(pillar_w,roof_y-.091,roof_front),
-            (pillar_w,roof_y-.091,-.51),(half*.956,deck+.177,-.51),(half*.956,deck+.177,base_front)])
+        mark_door(side("Cab door glass", "Glass", sign, [(pillar_w,roof_y-.091,roof_front),
+            (pillar_w,roof_y-.091,-.51),(half*.956,deck+.177,-.51),(half*.956,deck+.177,base_front)]), sign)
         if monster:
             box("Rear quarter of pickup cab", "Body", (sign*(half-.065),deck-.019,-.701),
                 (.148,.412,.365), .042)
             side("Pickup quarter window", "Glass", sign, [(pillar_w,roof_y-.091,-.58),
                 (pillar_w,roof_y-.091,back),(half*.954,deck+.177,back-.04),(half*.954,deck+.177,-.58)])
         else:
-            box("Cargo side below window", "Body", (sign*(half-.034),deck-.017,(back-.57)*.5),
-                (.115,.387,abs(back+.55)), .038)
-            side("Cargo window", "Glass", sign, [(pillar_w,roof_y-.091,-.61),
-                (pillar_w,roof_y-.091,back),(half*.954,deck+.177,back-.04),(half*.954,deck+.177,-.61)])
+            mark_door(sheet("Rear door outer skin", "Body", [(sign*(half-.018),deck+.152,-.58),
+                (sign*(half-.018),deck+.152,-1.54),(sign*(half-.018),deck-.03,-1.53),
+                (sign*(half-.018),deck-.227,-.96),(sign*(half-.018),deck-.23,-.59)], .085), sign, rear=True)
+            mark_door(box("Rear door interior", "Carbon", (sign*half*.91,deck+.072,-1.04), (.105,.16,.89), .038), sign, rear=True)
+            mark_door(box("Rear pull handle", "Carbon", (sign*(half+.042),deck+.109,-1.38), (.046,.050,.15), .014), sign, rear=True)
+            mark_door(side("Rear door window", "Glass", sign, [(pillar_w,roof_y-.091,-.59),
+                (pillar_w,roof_y-.091,-1.51),(half*.954,deck+.177,-1.54),(half*.954,deck+.177,-.59)]), sign, rear=True)
+            box("Cargo quarter shoulder", "Body", (sign*(half-.039),deck-.027,-1.765), (.116,.355,.414), .034)
+            side("Cargo quarter window", "Glass", sign, [(pillar_w,roof_y-.091,-1.56),
+                (pillar_w,roof_y-.091,back),(half*.954,deck+.177,back-.02),(half*.954,deck+.177,-1.56)])
         box("Mirror base seated on pillar footing", "Carbon", (sign*half*.97,deck+.092,.614),
             (.133,.151,.181), .027)
         tube("Mirror arm", "Carbon", (sign*half*.98,deck+.101,.619),
@@ -220,8 +247,15 @@ def utility(monster):
         box("Tall tail lamp", "Taillight", (sign*half*.86,deck-.005,rear-.018), (.112,.225,.055), .020)
     sheet("Upright windshield", "Glass", [(-pillar_w,roof_y-.076,roof_front),(pillar_w,roof_y-.076,roof_front),
           (half*.959,deck+.178,base_front),(-half*.959,deck+.178,base_front)])
-    sheet("Back window", "Glass", [(-pillar_w,roof_y-.068,back),(pillar_w,roof_y-.068,back),
+    back_glass = sheet("Back window", "Glass", [(-pillar_w,roof_y-.068,back),(pillar_w,roof_y-.068,back),
           (half*.94,deck+.167,back-.076),(-half*.94,deck+.167,back-.076)])
+    if not monster:
+        mark_cargo(back_glass)
+        for sign in (-1, 1):
+            mark_cargo(tube("Tailgate window frame", "Carbon", (sign*pillar_w,roof_y-.074,back),
+                (sign*half*.94,deck+.164,back-.077), .027))
+        mark_cargo(tube("Tailgate upper window frame", "Carbon", (-pillar_w,roof_y-.074,back),
+            (pillar_w,roof_y-.074,back), .026))
     for axle in (fx, rx):
         arch("Moulded wheel arch", "Carbon", axle, ro, ro+.115, half*.915, half+.12)
 
@@ -242,10 +276,12 @@ def buggy():
         low_front, high_front = (x,.78,.91),(sign*.578,1.65,.29)
         low_back, high_back = (x,.81,-1.27),(sign*.578,1.69,-.76)
         for a, b in ((low_front,high_front),(low_back,high_back),(high_front,high_back),
-                     (low_front,low_back),((x,.91,-1.25),(sign*.64,1.132,.659))):
+                     (low_front,low_back)):
             tube("Powder-coated roll cage", "Carbon", a,b,.048)
-        side("Angular door infill", "Body", sign, [(.709,.708,.86),(.707,1.088,.43),
-            (.707,.977,-.91),(.706,.708,-1.23)])
+        mark_door(tube("Powder-coated side door rail", "Carbon", (x,.91,-1.25),(sign*.64,1.132,.659), .048), sign)
+        mark_door(side("Angular door infill", "Body", sign, [(.709,.708,.86),(.707,1.088,.43),
+            (.707,.977,-.91),(.706,.708,-1.23)]), sign)
+        mark_door(box("Rally door pull", "Carbon", (sign*.719,.952,-.56), (.050,.051,.172), .015), sign)
         for z in (-1.34,1.34):
             tube("Exposed control arm", "Carbon", (sign*.34,.61,z+.28),(sign*1.0,.473,z), .052)
             tube("Coilover", "Body", (sign*.50,.868,z-.14),(sign*.96,.48,z), .040)
@@ -327,6 +363,19 @@ def export_obj(path, objects):
             evaluated.to_mesh_clear()
 
 
+def export_closures(directory, collection):
+    for part in ("Body", "Carbon", "Glass"):
+        objects = list(collection.children[f"{collection.name} {part}"].objects)
+        roles = sorted({obj["closure"] for obj in objects if "closure" in obj})
+        if not roles:
+            continue
+        fixed = [obj for obj in objects if "closure" not in obj]
+        filename = f"{collection.name}_{part}"
+        export_obj(directory / f"{filename}_Fixed.obj", fixed)
+        for role in roles:
+            export_obj(directory / f"{filename}_{role}.obj", [obj for obj in objects if obj.get("closure") == role])
+
+
 def create(name, model, tread=None):
     global active, materials
     active = bpy.data.collections.new(name)
@@ -361,11 +410,22 @@ def main():
         ("Buggy", buggy, (.475,.157,False)),
         ("Monster", lambda: utility(True), (.79,.35,True)),
     ]
+    doors_only = "--walkaround-doors" in sys.argv
+    utility_only = "--utility-meshes" in sys.argv
     for name, builder, tread in entries:
+        if (doors_only or utility_only) and tread is None:
+            continue
+        if doors_only:
+            collection = create(name, builder)
+            export_closures(offroad_dir / "Doors", collection)
+            continue
         collection = create(name, builder, tread)
         if tread:
             for part in (*PARTS, "Tread"):
                 export_obj(offroad_dir / f"{name}_{part}.obj", collection.children[f"{name} {part}"].objects)
+            export_closures(offroad_dir / "Doors", collection)
+        if utility_only:
+            continue
         values = {
             "Apex": (.805,.334,.349,1.253,-1.478,.137),
             "Thrust": (.805,.334,.349,1.253,-1.478,.137),
@@ -379,6 +439,8 @@ def main():
                        list(collection.children[f"{name} Tread"].objects))
         for obj in collection.children[f"{name} Tread"].objects:
             obj.hide_set(True)
+    if doors_only or utility_only:
+        return
     # Space the editable collections apart only in the Blender document.
     for i, (name, *_unused) in enumerate(entries):
         for obj in bpy.data.collections[name].all_objects:

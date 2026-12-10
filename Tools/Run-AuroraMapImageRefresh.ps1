@@ -1,13 +1,19 @@
 [CmdletBinding()]
 param(
-    [string]$UnityEditor = 'C:\Program Files\Unity\Hub\Editor\6000.6.5f1\Editor\Unity.exe',
+    [string]$UnityEditor,
     [ValidateRange(60, 1800)]
     [int]$TimeoutSeconds = 1800
 )
 
 $ErrorActionPreference = 'Stop'
 $source = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')).TrimEnd('\')
-$fixture = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'Temp\opencode\Aurora-FullAudit-20261127-Review')).TrimEnd('\')
+if (!$UnityEditor) {
+    $versionFile = Join-Path $source 'ProjectSettings\ProjectVersion.txt'
+    $version = ((Get-Content -LiteralPath $versionFile | Select-String '^m_EditorVersion:').Line -split ': ', 2)[1].Trim()
+    $UnityEditor = Join-Path $env:ProgramFiles "Unity\Hub\Editor\$version\Editor\Unity.exe"
+}
+$tempRoot = if (![string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { Join-Path $env:LOCALAPPDATA 'Temp' } else { [IO.Path]::GetTempPath() }
+$fixture = [IO.Path]::GetFullPath((Join-Path $tempRoot 'opencode\Aurora-FullAudit-20261127-Review')).TrimEnd('\')
 $fixtureMarker = Join-Path $fixture 'AuroraFullAudit.fixture'
 $sourceSnapshotPath = Join-Path $fixture 'AuroraMapImageRefresh-SourceSnapshot.json'
 $lockPath = Join-Path $fixture 'Temp\UnityLockfile'

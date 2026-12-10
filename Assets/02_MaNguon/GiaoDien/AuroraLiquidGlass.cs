@@ -651,8 +651,12 @@ namespace TeslaRoadster.UI
             return motion.SegmentPosition;
         }
 
-        public static int GlassSegmented(Rect rect, string[] labels, int selected)
+        public static int GlassSegmented(Rect rect, string[] labels, int selected) =>
+            GlassSegmented(rect, labels, selected, out _);
+
+        public static int GlassSegmented(Rect rect, string[] labels, int selected, out bool clicked)
         {
+            clicked = false;
             EnsureInitialized();
             if (labels == null || labels.Length == 0) return selected;
 
@@ -703,7 +707,11 @@ namespace TeslaRoadster.UI
                     else if (e.type == EventType.MouseUp && GUIUtility.hotControl == controlId)
                     {
                         GUIUtility.hotControl = 0;
-                        if (segRect.Contains(e.mousePosition)) next = i;
+                        if (segRect.Contains(e.mousePosition))
+                        {
+                            next = i;
+                            clicked = true;
+                        }
                         e.Use();
                     }
                 }
@@ -848,11 +856,9 @@ namespace TeslaRoadster.UI
         public static void DrawShadowedLabel(Rect rect, string text, GUIStyle style)
         {
             if (string.IsNullOrEmpty(text) || style == null) return;
+            if (Event.current == null || Event.current.type != EventType.Repaint) return;
             Color origTextColor = style.normal.textColor;
             Color prevGui = GUI.color;
-
-            style.normal.textColor = new Color(0.01f, 0.015f, 0.025f, 0.36f * origTextColor.a);
-            GUI.Label(new Rect(rect.x, rect.y + 2f, rect.width, rect.height), text, style);
 
             style.normal.textColor = new Color(0.01f, 0.015f, 0.025f, 0.78f * origTextColor.a);
             GUI.Label(new Rect(rect.x, rect.y + 1f, rect.width, rect.height), text, style);
@@ -906,6 +912,9 @@ namespace TeslaRoadster.UI
                 (settingsOpen ? settingsBackdrop != null : AuroraGlassBackdrop.HasValidBackdrop);
             Texture cleanTex = hasBackdrop ? settingsBackdrop ?? AuroraGlassBackdrop.CleanTexture : Texture2D.blackTexture;
             Texture blurTex = hasBackdrop ? settingsBackdrop ?? AuroraGlassBackdrop.BlurredTexture : Texture2D.blackTexture;
+            // When clean and blur point to the exact same texture (e.g. Settings backdrop), force blur=1
+            // so AuroraLiquidGlassUI.shader takes the single-sample path instead of fetching it twice.
+            float effectiveBlur = (hasBackdrop && ReferenceEquals(cleanTex, blurTex)) ? 1f : Mathf.Clamp01(blurAmount);
 
             glassMaterial.SetTexture(CleanBackdropTexId, cleanTex);
             glassMaterial.SetTexture(BackdropTexId, blurTex);
@@ -915,7 +924,7 @@ namespace TeslaRoadster.UI
             glassMaterial.SetVector(FillColorId, ToVec4(fillColor));
             glassMaterial.SetVector(DarkVeilColorId, ToVec4(darkVeil));
             glassMaterial.SetVector(RimColorId, ToVec4(rimColor));
-            glassMaterial.SetVector(SpecParamsId, new Vector4(Mathf.Clamp01(blurAmount), refract, sheen, Mathf.Clamp01(alphaMul)));
+            glassMaterial.SetVector(SpecParamsId, new Vector4(effectiveBlur, refract, sheen, Mathf.Clamp01(alphaMul)));
             glassMaterial.SetFloat(HasBackdropId, hasBackdrop ? 1f : 0f);
             glassMaterial.SetFloat(IsCircleId, isCircle ? 1f : 0f);
             glassMaterial.SetVector(TouchLightId, touchLight);

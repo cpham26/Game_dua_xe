@@ -32,9 +32,27 @@ namespace TeslaRoadster.EditorTools
                 Require((layout.RecoveryWarning.height > 0f) == (driving && warning), "Recovery notice visibility: " + context);
                 if (!driving) continue;
 
-                Rect speedometer = new Rect(size.x - 336f, size.y - 153f - (fps && corner == 2 ? 52f : 16f), 320f, 153f);
-                Rect minimap = new Rect(14f, size.y - (fps && corner == 3 ? 52f : 16f) - 170f,
-                    Mathf.Clamp(size.x * .22f, 182f, 254f), 170f);
+                var lower = AuroraIslandCamera.ComputeDriveLowerHudLayout(size.x, size.y, layout, corner);
+                var mirrorsOff = AuroraIslandCamera.ComputeDriveLowerHudLayout(size.x, size.y, layout, corner, false);
+                Require(mirrorsOff.LeftMirror == Rect.zero && mirrorsOff.RightMirror == Rect.zero &&
+                    mirrorsOff.Scale >= lower.Scale && mirrorsOff.Minimap.size == mirrorsOff.Speedometer.size,
+                    "Switching off mirrors frees their space and preserves instrument symmetry: " + context);
+                Rect speedometer = Scale(lower.Speedometer, lower.Scale);
+                Rect minimap = Scale(lower.Minimap, lower.Scale);
+                Rect leftMirror = Scale(lower.LeftMirror, lower.Scale);
+                Rect rightMirror = Scale(lower.RightMirror, lower.Scale);
+                Require(minimap.size == speedometer.size && Mathf.Approximately(minimap.y, speedometer.y) &&
+                    Mathf.Abs(minimap.xMin - (size.x - speedometer.xMax)) < .01f,
+                    "Minimap and speedometer have equal dimensions and symmetric margins: " + context);
+                Require(leftMirror.width > 0f && leftMirror.size == rightMirror.size &&
+                    Mathf.Approximately(leftMirror.y, rightMirror.y), "Mirror pair remains visible and aligned: " + context);
+                Require(Mathf.Approximately(leftMirror.center.x, minimap.center.x) && Mathf.Approximately(rightMirror.center.x, speedometer.center.x) &&
+                    leftMirror.yMax < minimap.yMin && rightMirror.yMax < speedometer.yMin,
+                    "Mirrors are above their corresponding instruments: " + context);
+                Require(Contains(new Rect(0f, 0f, size.x, size.y), leftMirror) &&
+                    Contains(new Rect(0f, 0f, size.x, size.y), rightMirror), "Mirrors stay inside the viewport: " + context);
+                RequireNoOverlap(leftMirror, "Left mirror", rightMirror, "Right mirror", context);
+                RequireNoOverlap(speedometer, "Speedometer", minimap, "Minimap", context);
                 Rect[] topRects = { layout.Panel, layout.CameraToast, layout.RecoveryWarning, layout.Fps };
                 string[] topNames = { "Panel", "CameraToast", "RecoveryWarning", "Fps" };
                 for (int i = 0; i < topRects.Length; i++)
@@ -44,13 +62,12 @@ namespace TeslaRoadster.EditorTools
                     Require(rect.width > 0f && rect.x >= 0f && rect.y >= 0f && rect.xMax <= size.x && rect.yMax <= size.y,
                         "Visible rectangle stays in viewport: " + context + "; " + Describe(topNames[i], rect));
                     Require(layout.BlocksPointer(rect.center), "Visible HUD blocks camera orbit: " + context);
+                    RequireNoOverlap(rect, topNames[i], leftMirror, "Left mirror", context);
+                    RequireNoOverlap(rect, topNames[i], rightMirror, "Right mirror", context);
                     for (int j = i + 1; j < topRects.Length; j++)
                         RequireNoOverlap(rect, topNames[i], topRects[j], topNames[j], "Top HUD rectangles overlap: " + context);
-                    if (i < 3)
-                    {
-                        RequireNoOverlap(rect, topNames[i], speedometer, "Speedometer", "Top HUD overlaps lower instruments: " + context);
-                        RequireNoOverlap(rect, topNames[i], minimap, "Minimap", "Top HUD overlaps lower instruments: " + context);
-                    }
+                    RequireNoOverlap(rect, topNames[i], speedometer, "Speedometer", "Top HUD overlaps lower instruments: " + context);
+                    RequireNoOverlap(rect, topNames[i], minimap, "Minimap", "Top HUD overlaps lower instruments: " + context);
                 }
                 Require(!layout.BlocksPointer(new Vector2(size.x * .5f, size.y * .5f)), "Scene center remains available for orbit: " + context);
                 if (race)
@@ -80,6 +97,8 @@ namespace TeslaRoadster.EditorTools
             Require(AuroraGameModeController.FormatRaceHudStatus(0f, true, 65.25f) == "Về đích · 01:05.25", "Finish status survives.");
             Debug.Log("Aurora HUD layout: PASS (" + cases + " driving cases plus menu visibility and status checks).");
         }
+
+        private static Rect Scale(Rect rect, float scale) => new Rect(rect.position * scale, rect.size * scale);
 
         private static bool Contains(Rect outer, Rect inner) => inner.x >= outer.x && inner.y >= outer.y &&
             inner.xMax <= outer.xMax && inner.yMax <= outer.yMax;

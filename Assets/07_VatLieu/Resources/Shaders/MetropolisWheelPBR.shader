@@ -13,7 +13,7 @@ Shader "Metropolis/WheelPBR"
     {
         Tags { "RenderType"="Opaque" "Queue"="Geometry" }
         LOD 300
-        
+
         // CULL OFF: Tuyệt đối hiển thị 2 mặt của đa giác, triệt tiêu 100% lỗi nhìn xuyên thấu qua lốp hay nan hoa mâm xe!
         Cull Off
 
@@ -33,8 +33,6 @@ Shader "Metropolis/WheelPBR"
             float2 uv_MainTex;
             float2 uv_BumpMap;
             float3 viewDir;
-            float3 worldNormal;
-            INTERNAL_DATA
         };
 
         void surf (Input IN, inout SurfaceOutputStandard o)
@@ -49,14 +47,13 @@ Shader "Metropolis/WheelPBR"
             half ndotv = clamp(abs(dot(vDir, o.Normal)), 0.001h, 1.0h);
             half fresnel = pow(max(1.0h - ndotv, 0.001h), 3.6h);
 
-            // Tăng độ sâu kim loại phay xước cho mâm/cùm phanh và giữ độ lì sâu đen cho lốp cao su
+            // Tăng độ sâu kim loại phay xước cho mâm/cùm phanh và giữ độ lì sâu đen cho lốp cao su (không tự phát sáng ban đêm)
             half metalMask = smoothstep(0.30, 0.85, _Metallic);
-            half rimSheen = fresnel * metalMask * 0.08;
 
             o.Albedo = saturate(baseCol * lerp(0.95, 1.05, ndotv));
-            o.Emission = baseCol * rimSheen;
+            o.Emission = half3(0.0h, 0.0h, 0.0h);
             o.Metallic = _Metallic;
-            o.Smoothness = saturate(_Glossiness + fresnel * metalMask * 0.05);
+            o.Smoothness = saturate(_Glossiness + fresnel * metalMask * 0.06h);
             o.Alpha = 1.0;
         }
         ENDCG

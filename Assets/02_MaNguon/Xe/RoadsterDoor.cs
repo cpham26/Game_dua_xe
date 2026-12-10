@@ -27,7 +27,9 @@ namespace TeslaRoadster.Vehicle
         private const float ButterflyRearEdge = -.96f;
         private const float ButterflyFrontEdge = .775f;
         private const float ButterflySillY = .265f;
-        private const int CurrentPreparedGeometryVersion = 5;
+        private const int CurrentPreparedGeometryVersion = 6;
+        private const float CargoLimit = 61f;
+        private static readonly Vector3 CargoHinge = new Vector3(0f, .768f, .96f);
 
         [SerializeField, Range(55f, 80f)] private float openAngle = 68f;
         [SerializeField, Min(15f)] private float degreesPerSecond = 105f;
@@ -39,7 +41,7 @@ namespace TeslaRoadster.Vehicle
         [SerializeField, HideInInspector] private List<PreparedMesh> preparedMeshes = new List<PreparedMesh>();
         [SerializeField, HideInInspector] private int preparedGeometryVersion;
 
-        private enum PartKind { Paint, Glass, MirrorMount, Tub }
+        private enum PartKind { Paint, Glass, MirrorMount, Tub, Cargo }
 
         [Serializable]
         private sealed class PreparedMesh
@@ -59,6 +61,8 @@ namespace TeslaRoadster.Vehicle
             public MeshFilter filter;
             public PreparedMesh prepared;
             public PreparedMesh passenger;
+            public PreparedMesh cargo;
+            public Mesh Stationary => cargo?.stationary ?? passenger?.stationary ?? prepared.stationary;
         }
 
         private struct DoorBox
@@ -85,6 +89,10 @@ namespace TeslaRoadster.Vehicle
         private Transform passengerVisualRoot, passengerRoot;
         private Rigidbody passengerBody;
         private float passengerAngle, passengerTargetAngle;
+        private Transform cargoVisual, cargoTray;
+        private BoxCollider cargoCollider;
+        private Bounds cargoBounds;
+        private float cargoAngle, cargoTarget;
         private BoxCollider chassis;
         private bool chassisWasEnabled;
         private bool apertureActive;
@@ -98,13 +106,34 @@ namespace TeslaRoadster.Vehicle
         private float nextInitializeTime;
         private string lastPreparation = "not initialized";
         private string lastObstruction = "none";
-        public string MechanismDiagnostics => $"initialized={initialized}, butterfly={butterflyStyle}, bindings={bindings.Count}, shapes={doorBoxes.Count}/{passengerBoxes.Count}, preparation={lastPreparation}, obstacle={lastObstruction}";
+        private Collider lastObstructionCollider;
+        private float lastObstructionAngle;
+        private Collider[] cachedVehicleColliders;
+        public string MechanismDiagnostics
+        {
+            get
+            {
+                string obstacleText = lastObstructionCollider != null
+                    ? lastObstructionCollider.name + " at " + lastObstructionAngle.ToString("F1") + " deg"
+                    : lastObstruction;
+                return $"initialized={initialized}, butterfly={butterflyStyle}, bindings={bindings.Count}, shapes={doorBoxes.Count}/{passengerBoxes.Count}, preparation={lastPreparation}, obstacle={obstacleText}";
+            }
+        }
 
         /// <summary>True only when the leaf has actually finished opening.</summary>
         public bool IsOpen => initialized && angle >= openAngle - 0.1f;
-        public bool IsClosed => angle <= 0.05f;
-        public bool IsPassengerOpen => butterflyStyle && initialized && passengerAngle >= openAngle-.1f;
-        public bool IsPassengerClosed => passengerAngle <= .05f;
+        public bool IsClosed => angle <= 0.05f && targetAngle <= .05f;
+        public bool IsPassengerOpen => initialized && passengerVisualRoot != null && passengerAngle >= openAngle-.1f;
+        public bool IsPassengerClosed => passengerAngle <= .05f && passengerTargetAngle <= .05f;
+        internal bool IsCargoOpen => cargoVisual != null && cargoAngle >= CargoLimit - .1f;
+        internal bool IsCargoClosed => cargoAngle <= .05f && cargoTarget <= .05f;
+        internal bool WantsOpen(AuroraAccessPoint access) => access switch
+        {
+            AuroraAccessPoint.Driver => targetAngle > .05f,
+            AuroraAccessPoint.FrontPassenger => passengerTargetAngle > .05f,
+            AuroraAccessPoint.Cargo => cargoTarget > .05f,
+            _ => false
+        };
 
         private void Start() { Initialize(); }
 
@@ -153,7 +182,7 @@ namespace TeslaRoadster.Vehicle
                     BindChild(cockpit, RoadsterQuickSetup.MONOCOQUE_CHASSIS_NAME, PartKind.Tub);
 
                 CreateDoorPhysics();
-                if(butterflyStyle)CreatePassengerPhysics();
+                CreatePassengerPhysics();
                 CreateApertureCollision();
                 initialized = true;
                 lastPreparation = "ready";
@@ -182,10 +211,23 @@ namespace TeslaRoadster.Vehicle
         public bool TryOpenPassenger()
         {
             Initialize();
-            if(!butterflyStyle || !initialized)return false;
+            if(!initialized || passengerVisualRoot == null || passengerBoxes.Count == 0)return false;
             Physics.SyncTransforms();
             if(!SwingIsClear(passengerAngle,openAngle,true))return false;
             passengerTargetAngle=openAngle;
+            return true;
+        }
+
+        internal void ClosePassenger() => passengerTargetAngle = 0f;
+        internal void CloseCargo() => cargoTarget = 0f;
+
+        internal bool TryOpenCargo()
+        {
+            Initialize();
+            if (!initialized || cargoVisual == null) return false;
+            Physics.SyncTransforms();
+            if (!CargoSweepClear(cargoAngle, CargoLimit)) return false;
+            cargoTarget = CargoLimit;
             return true;
         }
 
@@ -194,6 +236,8 @@ namespace TeslaRoadster.Vehicle
         {
             angle = targetAngle = 0f;
             passengerAngle=passengerTargetAngle=0f;
+            cargoAngle = cargoTarget = 0f;
+            if (cargoCollider != null) cargoCollider.enabled = false;
             SetApertureActive(false);
             if (doorRoot != null)
             {
@@ -243,17 +287,24 @@ namespace TeslaRoadster.Vehicle
         private void FixedUpdate()
         {
             if (!initialized || doorBody == null) return;
+            if (cargoVisual != null && !Mathf.Approximately(cargoAngle, cargoTarget))
+            {
+                float nextCargo = Mathf.MoveTowards(cargoAngle, cargoTarget, Time.fixedDeltaTime * 92f);
+                if (CargoSweepClear(cargoAngle, nextCargo)) cargoAngle = nextCargo;
+                cargoCollider.enabled = cargoAngle > 3f;
+            }
             // The original chassis owns all closed-door collision, including its
             // high-speed CCD. Do not drive a redundant kinematic body alongside it.
             if (angle <= 0.05f && targetAngle <= 0.05f && passengerAngle <= .05f && passengerTargetAngle <= .05f)
             {
                 angle = 0f;
+                passengerAngle = 0f;
                 SetApertureActive(false);
                 return;
             }
             float next = Mathf.MoveTowards(angle, targetAngle, degreesPerSecond * Time.fixedDeltaTime);
             if (!Mathf.Approximately(next, angle) && SwingIsClear(angle, next)) angle = next;
-            if(butterflyStyle)
+            if(passengerVisualRoot != null)
             {
                 float nextPassenger=Mathf.MoveTowards(passengerAngle,passengerTargetAngle,degreesPerSecond*Time.fixedDeltaTime);
                 if(!Mathf.Approximately(nextPassenger,passengerAngle) && SwingIsClear(passengerAngle,nextPassenger,true))passengerAngle=nextPassenger;
@@ -278,6 +329,12 @@ namespace TeslaRoadster.Vehicle
             // of the vehicle Rigidbody. A renderer under its visual frame follows
             // that suspension exactly, while the separate solid follows in FixedUpdate.
             if (doorVisualRoot == null) return;
+            if (cargoVisual != null)
+            {
+                cargoVisual.localRotation = CargoRotation(cargoAngle);
+                bool open = cargoAngle > .05f;
+                if (cargoTray != null && cargoTray.gameObject.activeSelf != open) cargoTray.gameObject.SetActive(open);
+            }
             float visualAngle = showroomPreview ? showroomPreviewAngle : angle;
             doorVisualRoot.localPosition = CurrentHinge;
             doorVisualRoot.localRotation = LeafRotation(visualAngle);
@@ -295,7 +352,7 @@ namespace TeslaRoadster.Vehicle
             for (int i = 0; i < bindings.Count; i++)
             {
                 Binding b = bindings[i];
-                if (b.filter == null || b.filter.sharedMesh != (b.passenger!=null?b.passenger.stationary:b.prepared.stationary)) return false;
+                if (b.filter == null || b.filter.sharedMesh != b.Stationary) return false;
             }
             return true;
         }
@@ -318,9 +375,11 @@ namespace TeslaRoadster.Vehicle
                 lastPreparation = "no moving geometry: " + kind;
                 return false;
             }
-            PreparedMesh passenger=null;
-            if(butterflyStyle)
-                passenger=GetPrepared(prepared.stationary,kind,visualFrame.worldToLocalMatrix*filter.transform.localToWorldMatrix,true,true);
+            Matrix4x4 toVehicle = visualFrame.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+            PreparedMesh passenger = GetPrepared(prepared.stationary, kind, toVehicle, butterflyStyle, true);
+            PreparedMesh cargo = kind == PartKind.Paint && passenger != null
+                ? GetPrepared(passenger.stationary, PartKind.Cargo, toVehicle, butterflyStyle) : null;
+            if (cargo?.moving == null) cargo = null;
 
             if (doorRoot == null)
             {
@@ -330,23 +389,22 @@ namespace TeslaRoadster.Vehicle
                 doorVisualRoot.localPosition = CurrentHinge;
                 jambRoot = NewRoot("DriverDoor_Jambs", visualFrame);
                 stationaryRoot = NewRoot("DriverDoor_Aperture", transform);
-                if(butterflyStyle)
-                {
-                    passengerRoot=NewRoot("PassengerDoor_Hinge",transform);
-                    passengerRoot.localPosition=PassengerHinge;
-                    passengerVisualRoot=NewRoot("PassengerDoor_VisualHinge",visualFrame);
-                    passengerVisualRoot.localPosition=PassengerHinge;
-                }
+                passengerRoot=NewRoot("PassengerDoor_Hinge",transform);
+                passengerRoot.localPosition=PassengerHinge;
+                passengerVisualRoot=NewRoot("PassengerDoor_VisualHinge",visualFrame);
+                passengerVisualRoot.localPosition=PassengerHinge;
             }
-            filter.sharedMesh = passenger!=null?passenger.stationary:prepared.stationary;
-            bindings.Add(new Binding { filter = filter, prepared = prepared, passenger=passenger });
+            var binding = new Binding { filter = filter, prepared = prepared, passenger = passenger, cargo = cargo };
+            filter.sharedMesh = binding.Stationary;
+            bindings.Add(binding);
             string label = kind == PartKind.Glass ? "Glass" :
                 kind == PartKind.Tub ? "Monocoque_Carbon" : kind == PartKind.MirrorMount ? "Mirror_Carbon" : "Paint";
             CreateRenderer(doorVisualRoot, "DriverDoor_" + label, prepared.moving, sourceRenderer.sharedMaterials, -CurrentHinge, sourceRenderer);
             if(passenger!=null && passenger.moving!=null)
             {
                 CreateRenderer(passengerVisualRoot,"PassengerDoor_"+label,passenger.moving,sourceRenderer.sharedMaterials,-PassengerHinge,sourceRenderer);
-                AddButterflyDoorBoxes(passenger.moving,true);
+                if (butterflyStyle) AddButterflyDoorBoxes(passenger.moving, true);
+                else if (kind == PartKind.Paint || kind == PartKind.Glass) AddDoorBoxes(passenger.moving, kind, true);
                 if(passenger.lining!=null)CreateRenderer(passengerVisualRoot,"PassengerDoor_Inner_Carbon",passenger.lining,CarbonMaterials(sourceRenderer.sharedMaterials),-PassengerHinge,sourceRenderer);
                 if(passenger.jamb!=null)CreateRenderer(jambRoot,"PassengerDoor_Jamb_Carbon",passenger.jamb,CarbonMaterials(sourceRenderer.sharedMaterials),Vector3.zero,sourceRenderer);
             }
@@ -359,18 +417,19 @@ namespace TeslaRoadster.Vehicle
             }
             if (butterflyStyle && prepared.butterfly) AddButterflyDoorBoxes(prepared.moving);
             else if (kind == PartKind.Paint || kind == PartKind.Glass) AddDoorBoxes(prepared.moving, kind);
+            if (cargo != null) CreateCargo(cargo, sourceRenderer);
             return true;
         }
 
         private bool showroomPreview;
         private float showroomPreviewAngle;
         private Vector3 CurrentHinge => butterflyStyle ? ButterflyDriverHinge : Hinge;
-        private Vector3 PassengerHinge => new Vector3(-ButterflyDriverHinge.x,ButterflyDriverHinge.y,ButterflyDriverHinge.z);
+        private Vector3 PassengerHinge => new Vector3(-CurrentHinge.x,CurrentHinge.y,CurrentHinge.z);
         private Quaternion LeafRotation(float degrees,bool passenger=false) => butterflyStyle
             ? Quaternion.AngleAxis(degrees*(passenger?.21f:-.21f), Vector3.forward) *
               Quaternion.AngleAxis(degrees*1.08f, Vector3.right) *
               Quaternion.AngleAxis(degrees*(passenger?-.13f:.13f), Vector3.up)
-            : Quaternion.AngleAxis(degrees, Vector3.up);
+            : Quaternion.AngleAxis(passenger ? -degrees : degrees, Vector3.up);
 
         private static float CanopyTop(float z)
         {
@@ -496,7 +555,7 @@ namespace TeslaRoadster.Vehicle
             renderer.lightProbeUsage = source.lightProbeUsage;
         }
 
-        private void AddDoorBoxes(Mesh mesh, PartKind kind)
+        private void AddDoorBoxes(Mesh mesh, PartKind kind, bool passenger = false)
         {
             // Thin longitudinal bands follow both sculpted variants. Separate glass
             // bands follow its inward lean; no huge invisible rectangular wing.
@@ -517,6 +576,7 @@ namespace TeslaRoadster.Vehicle
                     for (int i = 0; i < vertices.Length; i++)
                     {
                         Vector3 v = vertices[i];
+                        if (passenger) v.x = -v.x;
                         if (v.z < z0 - 0.025f || v.z > z1 + 0.025f || v.y < y0 - 0.025f || v.y > y1 + 0.025f) continue;
                         if (!found) { bounds = new Bounds(v, Vector3.zero); found = true; }
                         else bounds.Encapsulate(v);
@@ -534,12 +594,103 @@ namespace TeslaRoadster.Vehicle
                     max.y = Mathf.Min(top, Mathf.Max(max.y, y1));
                     Vector3 size = max - min;
                     size.x = Mathf.Max(size.x, 0.035f);
-                    doorBoxes.Add(new DoorBox { center = (min + max) * 0.5f - Hinge, size = size });
+                    Vector3 center = (min + max) * .5f;
+                    if (passenger) center.x = -center.x;
+                    (passenger ? passengerBoxes : doorBoxes).Add(new DoorBox { center = center - (passenger ? PassengerHinge : Hinge), size = size });
                 }
             }
             if (kind == PartKind.Paint)
-                doorBoxes.Add(new DoorBox { center = new Vector3(-0.94f, 0.82f, 0.575f) - Hinge,
+                (passenger ? passengerBoxes : doorBoxes).Add(new DoorBox { center = new Vector3(passenger ? .94f : -.94f, .82f, .575f) - (passenger ? PassengerHinge : Hinge),
                     size = new Vector3(0.22f, 0.13f, 0.19f) });
+        }
+
+        private static Quaternion CargoRotation(float degrees) => Quaternion.AngleAxis(-degrees, Vector3.right);
+
+        private void CreateCargo(PreparedMesh cargo, MeshRenderer source)
+        {
+            cargoVisual = NewRoot("FrontTrunk_Hinge", visualFrame);
+            cargoVisual.localPosition = CargoHinge;
+            cargoBounds = cargo.moving.bounds;
+            CreateRenderer(cargoVisual, "FrontTrunk_Paint", cargo.moving, source.sharedMaterials, -CargoHinge, source);
+            Material[] lining = CarbonMaterials(source.sharedMaterials);
+            CreateRenderer(cargoVisual, "FrontTrunk_Inner", cargo.lining, lining, -CargoHinge, source);
+            cargoCollider = cargoVisual.gameObject.AddComponent<BoxCollider>();
+            cargoCollider.center = cargoBounds.center - CargoHinge;
+            cargoCollider.size = cargoBounds.size;
+            cargoCollider.enabled = false;
+
+            cargoTray = NewRoot("FrontTrunk_LinedTray", visualFrame);
+            Material material = lining[0];
+            var trayVerts = new List<Vector3>(19 * 24);
+            var trayNorms = new List<Vector3>(19 * 24);
+            var trayUvs = new List<Vector2>(19 * 24);
+            var trayTris = new List<int>(19 * 36);
+            AddTrayPiece(new Vector3(0f, .245f, 1.405f), new Vector3(1.23f, .065f, .85f));
+            AddTrayPiece(new Vector3(0f, .443f, .989f), new Vector3(1.25f, .385f, .055f));
+            AddTrayPiece(new Vector3(0f, .364f, 1.825f), new Vector3(1.25f, .235f, .046f));
+            foreach (float side in new[] { -1f, 1f })
+            {
+                AddTrayPiece(new Vector3(side * .603f, .389f, 1.41f), new Vector3(.047f, .280f, .84f));
+                AddTrayPiece(new Vector3(side * .627f, .638f, 1.427f), new Vector3(.148f, .026f, .891f), 9f);
+            }
+            AddTrayPiece(new Vector3(0f, .708f, .987f), new Vector3(1.28f, .033f, .115f));
+            AddTrayPiece(new Vector3(0f, .568f, 1.842f), new Vector3(1.28f, .034f, .137f));
+            for (int i = -5; i <= 5; i++)
+                AddTrayPiece(new Vector3(i * .099f, .286f, 1.41f), new Vector3(.048f, .021f, .76f));
+
+            var trayMesh = new Mesh { name = "Mesh_FrontTrunk_LinedTray", hideFlags = HideFlags.DontSave };
+            trayMesh.SetVertices(trayVerts);
+            trayMesh.SetNormals(trayNorms);
+            trayMesh.SetUVs(0, trayUvs);
+            trayMesh.SetTriangles(trayTris, 0);
+            trayMesh.RecalculateBounds();
+            TrackMesh(trayMesh);
+            cargoTray.gameObject.AddComponent<MeshFilter>().sharedMesh = trayMesh;
+            MeshRenderer trayRenderer = cargoTray.gameObject.AddComponent<MeshRenderer>();
+            trayRenderer.sharedMaterial = material;
+            trayRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            trayRenderer.receiveShadows = true;
+
+            void AddTrayPiece(Vector3 position, Vector3 size, float pitch = 0f)
+            {
+                Matrix4x4 xform = Matrix4x4.TRS(position, Quaternion.Euler(pitch, 0f, 0f), size);
+                Matrix4x4 normalM = xform.inverse.transpose;
+                Vector3[] normals = { Vector3.forward, Vector3.back, Vector3.right, Vector3.left, Vector3.up, Vector3.down };
+                Vector3[] uDirs = { Vector3.right, Vector3.left, Vector3.back, Vector3.forward, Vector3.right, Vector3.right };
+                Vector3[] vDirs = { Vector3.up, Vector3.up, Vector3.up, Vector3.up, Vector3.back, Vector3.forward };
+                for (int f = 0; f < 6; f++)
+                {
+                    int b = trayVerts.Count;
+                    Vector3 n = normals[f];
+                    Vector3 u = uDirs[f] * 0.5f;
+                    Vector3 v = vDirs[f] * 0.5f;
+                    Vector3 c = n * 0.5f;
+                    Vector3 wn = normalM.MultiplyVector(n).normalized;
+                    trayVerts.Add(xform.MultiplyPoint3x4(c - u - v)); trayNorms.Add(wn); trayUvs.Add(Vector2.zero);
+                    trayVerts.Add(xform.MultiplyPoint3x4(c + u - v)); trayNorms.Add(wn); trayUvs.Add(Vector2.right);
+                    trayVerts.Add(xform.MultiplyPoint3x4(c + u + v)); trayNorms.Add(wn); trayUvs.Add(Vector2.one);
+                    trayVerts.Add(xform.MultiplyPoint3x4(c - u + v)); trayNorms.Add(wn); trayUvs.Add(Vector2.up);
+                    trayTris.Add(b); trayTris.Add(b + 2); trayTris.Add(b + 1);
+                    trayTris.Add(b); trayTris.Add(b + 3); trayTris.Add(b + 2);
+                }
+            }
+        }
+
+        private bool CargoSweepClear(float from, float to)
+        {
+            int steps = Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(to - from) / 3f));
+            Vector3 offset = cargoBounds.center - CargoHinge;
+            float pad = .02f + (offset.magnitude + cargoBounds.extents.magnitude) * Mathf.Abs(to - from) * Mathf.Deg2Rad / (steps * 2f);
+            for (int i = 0; i < steps; i++)
+            {
+                Quaternion rotation = CargoRotation(Mathf.Lerp(from, to, (i + .5f) / steps));
+                int count = Physics.OverlapBoxNonAlloc(visualFrame.TransformPoint(CargoHinge + rotation * offset),
+                    cargoBounds.extents + Vector3.one * pad, overlaps, visualFrame.rotation * rotation, obstructionLayers, QueryTriggerInteraction.Ignore);
+                if (count >= overlaps.Length) return false;
+                for (int hit = 0; hit < count; hit++)
+                    if (overlaps[hit] != null && !overlaps[hit].transform.IsChildOf(transform)) return false;
+            }
+            return true;
         }
 
         private void CreateDoorPhysics()
@@ -589,8 +740,8 @@ namespace TeslaRoadster.Vehicle
             float front = butterflyStyle ? ButterflyFrontEdge : FrontEdge;
             AddApertureBox(new Vector3(min.x, min.y, min.z), new Vector3(max.x, max.y, rear));
             AddApertureBox(new Vector3(min.x, min.y, front), max);
-            AddApertureBox(new Vector3(-0.05f, min.y, rear), new Vector3(butterflyStyle?.05f:max.x, max.y, front));
-            AddApertureBox(new Vector3(min.x, min.y, rear), new Vector3(butterflyStyle?max.x:-.05f, butterflyStyle ? .24f : .285f, front));
+            AddApertureBox(new Vector3(-0.05f, min.y, rear), new Vector3(.05f, max.y, front));
+            AddApertureBox(new Vector3(min.x, min.y, rear), new Vector3(max.x, butterflyStyle ? .24f : .285f, front));
             AddStationaryRoofCollision();
 
             for (int i = 0; i < leafColliders.Count; i++)
@@ -738,14 +889,19 @@ namespace TeslaRoadster.Vehicle
             {
                 // Reapply after enabling: disabling a collider can discard its
                 // per-pair ignore state. World and avatar collision stay enabled.
-                Collider[] all = GetComponentsInChildren<Collider>(true);
+                if (cachedVehicleColliders == null) cachedVehicleColliders = GetComponentsInChildren<Collider>(true);
+                Collider[] all = cachedVehicleColliders;
                 for (int i = 0; i < leafColliders.Count; i++)
                     for (int j = 0; j < all.Length; j++)
                         if (all[j] != null && !all[j].transform.IsChildOf(doorRoot))
                             Physics.IgnoreCollision(leafColliders[i], all[j]);
-                foreach(var leaf in passengerColliders)
-                    foreach(var other in all)
-                        if(other!=null && !other.transform.IsChildOf(passengerRoot))Physics.IgnoreCollision(leaf,other);
+                for (int i = 0; i < passengerColliders.Count; i++)
+                {
+                    BoxCollider leaf = passengerColliders[i];
+                    for (int j = 0; j < all.Length; j++)
+                        if (all[j] != null && !all[j].transform.IsChildOf(passengerRoot))
+                            Physics.IgnoreCollision(leaf, all[j]);
+                }
             }
         }
 
@@ -753,41 +909,51 @@ namespace TeslaRoadster.Vehicle
         {
             PhysicsScene physicsScene = gameObject.scene.GetPhysicsScene();
             if (!physicsScene.IsValid()) physicsScene = Physics.defaultPhysicsScene;
-            int steps = Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(to - from) / 2f));
+            int steps = Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(to - from) / 3.5f));
             Transform frame = visualFrame != null ? visualFrame : transform;
             Vector3 scale = frame.lossyScale;
             scale = new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
             float maxScale = Mathf.Max(scale.x, Mathf.Max(scale.y, scale.z));
+            var shapes = passenger ? passengerBoxes : doorBoxes;
+            Vector3 hinge = passenger ? PassengerHinge : CurrentHinge;
             for (int step = 0; step < steps; step++)
             {
                 float a = Mathf.Lerp(from, to, step / (float)steps);
                 float b = Mathf.Lerp(from, to, (step + 1f) / steps);
-                Quaternion rotation = LeafRotation((a + b) * .5f,passenger);
-                var shapes=passenger?passengerBoxes:doorBoxes;
-                Vector3 hinge=passenger?PassengerHinge:CurrentHinge;
+                float mid = (a + b) * .5f;
+                Quaternion rotation = LeafRotation(mid, passenger);
+                Quaternion worldRot = frame.rotation * rotation;
+                float stepArcScale = Mathf.Abs(b - a) * (butterflyStyle ? 1.5f : 1f) * Mathf.Deg2Rad * 0.5f;
                 for (int i = 0; i < shapes.Count; i++)
                 {
                     DoorBox box = shapes[i];
                     // Bound every corner's arc about the hinge, including between
                     // samples. A thin post cannot slip between endpoint overlaps.
                     float radius = (box.center.magnitude + box.size.magnitude * 0.5f) * maxScale;
-                    float arcPad = radius * Mathf.Abs(b - a) * (butterflyStyle ? 1.5f : 1f) * Mathf.Deg2Rad * 0.5f;
+                    float arcPad = radius * stepArcScale;
                     Vector3 half = Vector3.Scale(box.size * 0.5f, scale) +
                         Vector3.one * (clearancePadding + arcPad);
                     int count = physicsScene.OverlapBox(frame.TransformPoint(hinge + rotation * box.center),
-                        half, overlaps, frame.rotation * rotation, obstructionLayers, QueryTriggerInteraction.Ignore);
-                    if (count >= overlaps.Length) { lastObstruction = "query capacity"; return false; }
+                        half, overlaps, worldRot, obstructionLayers, QueryTriggerInteraction.Ignore);
+                    if (count >= overlaps.Length)
+                    {
+                        lastObstructionCollider = null;
+                        lastObstruction = "query capacity";
+                        return false;
+                    }
                     for (int hit = 0; hit < count; hit++)
                     {
                         Collider obstacle = overlaps[hit];
                         if (obstacle != null && !obstacle.transform.IsChildOf(transform))
                         {
-                            lastObstruction = obstacle.name + " at " + ((a + b) * .5f).ToString("F1") + " deg";
+                            lastObstructionCollider = obstacle;
+                            lastObstructionAngle = mid;
                             return false;
                         }
                     }
                 }
             }
+            lastObstructionCollider = null;
             lastObstruction = "none";
             return true;
         }
@@ -806,7 +972,7 @@ namespace TeslaRoadster.Vehicle
             for (int i = 0; i < bindings.Count; i++)
             {
                 Binding b = bindings[i];
-                if (b.filter != null && b.filter.sharedMesh == (b.passenger!=null?b.passenger.stationary:b.prepared.stationary))
+                if (b.filter != null && b.filter.sharedMesh == b.Stationary)
                     b.filter.sharedMesh = b.prepared.source;
             }
             bindings.Clear();
@@ -820,6 +986,8 @@ namespace TeslaRoadster.Vehicle
             if (doorVisualRoot != null) { doorVisualRoot.gameObject.SetActive(false); DestroyOwned(doorVisualRoot.gameObject); }
             if (jambRoot != null) { jambRoot.gameObject.SetActive(false); DestroyOwned(jambRoot.gameObject); }
             if (stationaryRoot != null) { stationaryRoot.gameObject.SetActive(false); DestroyOwned(stationaryRoot.gameObject); }
+            if (cargoVisual != null) { cargoVisual.gameObject.SetActive(false); DestroyOwned(cargoVisual.gameObject); }
+            if (cargoTray != null) { cargoTray.gameObject.SetActive(false); DestroyOwned(cargoTray.gameObject); }
             doorRoot = stationaryRoot = null;
             visualFrame = doorVisualRoot = jambRoot = null;
             doorBody = null;
@@ -828,7 +996,12 @@ namespace TeslaRoadster.Vehicle
             angle = targetAngle = 0f;
             passengerAngle=passengerTargetAngle=0f;
             passengerRoot=passengerVisualRoot=null;passengerBody=null;
-            showroomPreview=false;
+            cargoVisual = cargoTray = null;
+            cargoCollider = null;
+            cargoAngle = cargoTarget = 0f;
+            showroomPreview = false;
+            lastObstructionCollider = null;
+            cachedVehicleColliders = null;
         }
 
         private static void DestroyOwned(UnityEngine.Object obj)
@@ -840,6 +1013,7 @@ namespace TeslaRoadster.Vehicle
 
         private PreparedMesh GetPrepared(Mesh mesh, PartKind kind, Matrix4x4 toVehicle, bool butterfly = false,bool passenger=false)
         {
+            if (mesh == null) return null;
             for (int i = 0; i < preparedMeshes.Count; i++)
                 if (preparedMeshes[i].source == mesh && preparedMeshes[i].kind == kind &&
                     preparedMeshes[i].butterfly == butterfly && preparedMeshes[i].passenger==passenger) return preparedMeshes[i];
@@ -936,7 +1110,8 @@ namespace TeslaRoadster.Vehicle
                     MeshBuilder innerBuilder = new MeshBuilder(1);
                     MeshBuilder jambBuilder = new MeshBuilder(1);
                     var edges = new Dictionary<EdgeKey, BoundaryEdge>();
-                    Plane[] planes = butterfly ? ButterflyPlanes() : AperturePlanes(kind);
+                    bool cargo = kind == PartKind.Cargo;
+                    Plane[] planes = cargo ? CargoPlanes() : butterfly ? ButterflyPlanes() : AperturePlanes(kind);
                     Matrix4x4 clipMatrix=passenger?Matrix4x4.Scale(new Vector3(-1f,1f,1f))*toVehicle:toVehicle;
                     Matrix4x4 normalMatrix = toVehicle.inverse.transpose;
                     var candidate = new List<Vertex>(12);
@@ -972,7 +1147,8 @@ namespace TeslaRoadster.Vehicle
                                     continue;
                                 }
                                 bool oldStyle = !butterfly && (kind == PartKind.MirrorMount || kind == PartKind.Glass && !sideGlass);
-                                bool newStyleFixed = butterfly && !IsButterflyLeaf(kind, ra, rb, rc, faceNormal, sideGlass, mirror);
+                                bool newStyleFixed = cargo ? Mathf.Abs(faceNormal.y) < .22f :
+                                    butterfly && !IsButterflyLeaf(kind, ra, rb, rc, faceNormal, sideGlass, mirror);
                                 if (oldStyle || newStyleFixed)
                                 {
                                     fixedBuilder.Triangle(a, b, c, submesh);
@@ -991,9 +1167,10 @@ namespace TeslaRoadster.Vehicle
                                     Vertex vb = InVehicle(candidate[v], toVehicle, normalMatrix);
                                     Vertex vc = InVehicle(candidate[v + 1], toVehicle, normalMatrix);
                                     leafBuilder.Triangle(va, vb, vc, submesh);
-                                    if (kind == PartKind.Paint)
+                                    if (kind == PartKind.Paint || cargo)
                                     {
-                                        Vertex ia = Inner(va,passenger), ib = Inner(vb,passenger), ic = Inner(vc,passenger);
+                                        Vector3 inset = cargo ? Vector3.down * .028f : Vector3.right * (passenger ? -.065f : .065f);
+                                        Vertex ia = Inner(va, inset), ib = Inner(vb, inset), ic = Inner(vc, inset);
                                         innerBuilder.Triangle(ia, ic, ib, 0);
                                         AddBoundary(edges, va, vb); AddBoundary(edges, vb, vc); AddBoundary(edges, vc, va);
                                     }
@@ -1004,8 +1181,8 @@ namespace TeslaRoadster.Vehicle
                     foreach (BoundaryEdge edge in edges.Values)
                     {
                         if (edge.count != 1) continue;
-                        AddReturn(innerBuilder, edge.a, edge.b, passenger?-.065f:.065f);
-                        AddReturn(jambBuilder, edge.b, edge.a, passenger?-.04f:.04f);
+                        AddReturn(innerBuilder, edge.a, edge.b, cargo ? Vector3.down * .028f : Vector3.right * (passenger ? -.065f : .065f));
+                        if (!cargo) AddReturn(jambBuilder, edge.b, edge.a, Vector3.right * (passenger ? -.04f : .04f));
                     }
                     var result = new PreparedMesh { source = mesh, kind = kind, butterfly = butterfly,passenger=passenger,
                         stationary = fixedBuilder.Build(mesh.name + "_DoorAperture"),
@@ -1027,6 +1204,12 @@ namespace TeslaRoadster.Vehicle
                 new Plane(Vector3.up, -(kind == PartKind.Glass ? 1.20f : BeltHeight)),
                 new Plane(Vector3.back, RearEdge), new Plane(Vector3.forward, -FrontEdge) };
         }
+
+        private static Plane[] CargoPlanes() => new[]
+        {
+            new Plane(Vector3.right, -.64f), new Plane(Vector3.left, -.64f),
+            new Plane(Vector3.back, .96f), new Plane(Vector3.forward, -1.885f), new Plane(Vector3.down, .515f)
+        };
 
         private static bool IsMirror(Vector3 p)
         {
@@ -1074,9 +1257,9 @@ namespace TeslaRoadster.Vehicle
             builder.Triangle(InVehicle(a, matrix, normals), InVehicle(b, matrix, normals), InVehicle(c, matrix, normals), submesh);
         }
 
-        private static Vertex Inner(Vertex v,bool passenger=false)
+        private static Vertex Inner(Vertex v, Vector3 inset)
         {
-            v.position.x += passenger?-.065f:.065f; v.normal = -v.normal; v.tangent.w = -v.tangent.w;
+            v.position += inset; v.normal = -v.normal; v.tangent.w = -v.tangent.w;
             return v;
         }
 
@@ -1104,10 +1287,10 @@ namespace TeslaRoadster.Vehicle
             else edges.Add(key, new BoundaryEdge { a = a, b = b, count = 1 });
         }
 
-        private static void AddReturn(MeshBuilder builder, Vertex a, Vertex b, float thickness)
+        private static void AddReturn(MeshBuilder builder, Vertex a, Vertex b, Vector3 thickness)
         {
             Vertex ia = a, ib = b;
-            ia.position.x += thickness; ib.position.x += thickness;
+            ia.position += thickness; ib.position += thickness;
             Vector3 normal = Vector3.Cross(b.position - a.position, ia.position - a.position).normalized;
             a.normal = b.normal = ia.normal = ib.normal = normal;
             builder.Triangle(a, b, ia, 0); builder.Triangle(b, ib, ia, 0);
@@ -1131,8 +1314,15 @@ namespace TeslaRoadster.Vehicle
                     if (mesh == null) throw new UnityEditor.Build.BuildFailedException("RoadsterDoor model mesh is missing: " + field);
                     bool retained = butterflyStyle;
                     butterflyStyle = field == "cachedClassicMeshes";
-                    var driver=GetPrepared(mesh, (PartKind)i, Matrix4x4.identity, butterflyStyle);
-                    if(butterflyStyle)GetPrepared(driver.stationary,(PartKind)i,Matrix4x4.identity,true,true);
+                    PartKind kind = (PartKind)i;
+                    PreparedMesh driver = GetPrepared(mesh, kind, Matrix4x4.identity, butterflyStyle);
+                    PreparedMesh passenger = GetPrepared(driver?.stationary, kind, Matrix4x4.identity, butterflyStyle, true);
+                    if (kind == PartKind.Paint)
+                    {
+                        PreparedMesh cargo = GetPrepared(passenger?.stationary, PartKind.Cargo, Matrix4x4.identity, butterflyStyle);
+                        if (driver?.moving == null || passenger?.moving == null || cargo?.moving == null)
+                            throw new UnityEditor.Build.BuildFailedException("Cannot prepare both doors and front trunk for " + field);
+                    }
                     butterflyStyle = retained;
                 }
             }

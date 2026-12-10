@@ -14,6 +14,7 @@ namespace TeslaRoadster.UI
             public int entryPoint, exitPoint, junction;
             public int signalOffset; // -1 for an uncontrolled crossing
             public bool eastWest, turning, busStop;
+            public AuroraBusStop stop;
         }
 
         [Serializable]
@@ -26,6 +27,8 @@ namespace TeslaRoadster.UI
             public bool highway;
             public int population;
             public float speed;
+            public int serviceLine;
+            public int laneFromMedian; // One-based; zero for legacy/unclassified routes.
             [NonSerialized] public float[] stations;
             [NonSerialized] public int[] gateUids;
             [NonSerialized] public float[] roadHeights;
@@ -83,12 +86,31 @@ namespace TeslaRoadster.UI
             internal float halfWidth;
         }
 
+        private enum PedestrianPersonality
+        {
+            Relaxed,
+            Commuter,
+            Cautious,
+            Friendly,
+            Jogger,
+            Tourist
+        }
+
+        private enum DriverPersonality
+        {
+            Cautious,
+            Normal,
+            Assertive
+        }
+
         private sealed class Actor
         {
             internal Lane lane;
             internal Transform root;
+            internal Transform visualRoot;
             internal Rigidbody body;
             internal AuroraTravellerVisuals visuals;
+            internal AuroraTrafficDriver trafficDriver;
             internal Vector3 position, forward;
             internal double distance, gateDistance;
             internal float speed, cruise, halfLength, halfWidth, dwellUntil;
@@ -96,9 +118,10 @@ namespace TeslaRoadster.UI
             internal double obstacleStation = double.PositiveInfinity;
             internal float nextObstacleCheck, yieldUntil;
             internal int priority;
+            internal int densityTier;
             internal int gateIndex, pendingGateUid;
             internal long ticket;
-            internal bool isBus, dwelling, readyForGate;
+            internal bool isBus, isEmergency, dwelling, readyForGate;
             internal float accelRate = 2.5f, comfortBrake = 4.5f, timeHeadway = 1.15f;
             internal float startDelay;
             internal float laneChangeStartOffset, laneChangeElapsed, laneChangeDuration;
@@ -106,6 +129,25 @@ namespace TeslaRoadster.UI
             internal float laneChangeDelay;
             internal int laneChangeSide;
             internal Lane returnLane;
+            internal string modelName;
+            internal Lane indicatedLane;
+            internal float indicateSince, indicationExpiry;
+            internal int indicatedSide;
+            internal AuroraBusBoarding busService;
+            internal PedestrianPersonality pedPersonality;
+            internal DriverPersonality driverPersonality;
+            internal float hornPitch = 1f;
+            internal float panicJogUntil, waveUntil, startleUntil, scenicPauseUntil, scenicPauseCooldown;
+            internal float blockedByPlayerTime, nextHornTime, highBeamFlashUntil;
+            internal float scanPhase, driftPhase;
+            internal Vector3 lastRenderedPosition;
+            internal float lookYaw, lookPitch, visualLateralShift;
+            internal bool posing, shieldRain, waving, startled, holdUmbrella, holdPhone, photoTaking;
+            internal float visualStepAccum, lastAccelMs2;
+            internal bool lastBraking;
+            internal int lastTurnSignal;
+            internal MeshRenderer emergencyBeaconL, emergencyBeaconR;
+            internal bool emergencyBeaconLitL, emergencyBeaconLitR;
             internal readonly List<ActiveReservation> reservations = new List<ActiveReservation>(3);
         }
 
@@ -134,15 +176,23 @@ namespace TeslaRoadster.UI
         [SerializeField] private Lane[] lanes;
         [SerializeField] private GameObject[] vehicles, people;
         private readonly List<Actor> actors = new List<Actor>();
+        private readonly List<Actor> dormantVehicles = new List<Actor>();
         private readonly HashSet<Rigidbody> actorBodies = new HashSet<Rigidbody>();
         private readonly AuroraTrafficAvoidance avoidance = new AuroraTrafficAvoidance();
         private const float CellSize = 72f;
         private const float AdjacencySampleStep = 6f;
         private const float LaneChangeDuration = 1.8f;
         private const float VehicleStandstillGap = 2.1f;
+        private const float MaxObstacleLookAhead = 72f;
+        private const float WalkingObstacleSegment = .75f;
+        private const float VehicleObstacleSegment = 3f;
         private readonly Dictionary<Vector2Int, List<Actor>> cells = new Dictionary<Vector2Int, List<Actor>>();
         private readonly List<Actor> neighbours = new List<Actor>();
+        private readonly Dictionary<int, List<Actor>> junctionWaiters = new Dictionary<int, List<Actor>>();
         private readonly Dictionary<Lane, LaneAdjacency> laneAdjacencies = new Dictionary<Lane, LaneAdjacency>();
+        // An actor checks several obstacles against the same path before committing its move.
+        private readonly Vector3[] obstacleRouteSamples = new Vector3[(int)(MaxObstacleLookAhead / WalkingObstacleSegment)];
+        private int obstacleRouteSampleCount;
         private Transform viewCamera;
         private GateMeta[] gateMetas = Array.Empty<GateMeta>();
         private sbyte[] gateTurnSigns = Array.Empty<sbyte>();
@@ -152,15 +202,62 @@ namespace TeslaRoadster.UI
         private RoadsterIslandDrive player;
         private Rigidbody playerBody;
         private BoxCollider playerChassis;
+        private CharacterController footPlayer;
+        private bool footPlayerPresent;
+        private Vector3 footPosition, footVelocity, footForward;
+        private int appliedPedestrianDensity = -1;
+        private int appliedTrafficDensity = -1;
+        private int simTickCounter;
+        private bool junctionWaitersActive;
+        private List<GameObject> activePeoplePool;
+        private List<GameObject> activeVehiclePool;
+        private List<GameObject> cachedHighwayVehicles;
+        private Material emergencyRedMat, emergencyBlueMat;
+        private Mesh sharedBeaconCube;
         private bool raceClosed;
         private bool laneAdjacencyBuilt;
         private float signalTime;
+        private float trafficClock;
+
+        internal static AuroraStreetTraffic Current { get; private set; }
+        internal IReadOnlyList<GameObject> SharedPeoplePool => GetActivePeoplePool();
+#if UNITY_EDITOR
+        public Lane[] BakedLanes => lanes;
+        public void SetBakedLanes(Lane[] value) => lanes = value;
+#endif
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Current = null;
+        }
+
+        private Vector3 lastPlayerHornPos;
+        private Vector3 lastPlayerHornForward = Vector3.forward;
+        private float lastPlayerHornTime = -99f;
+        private float globalNpcHornCooldown;
+
+        internal void NotifyPlayerHorn(Vector3 position, Vector3 forward)
+        {
+            lastPlayerHornPos = position;
+            lastPlayerHornForward = forward.sqrMagnitude > 1e-4f ? forward.normalized : Vector3.forward;
+            lastPlayerHornTime = Time.time;
+        }
+
+        private const int NpcHeadlightPoolSize = 6;
+        private const int NpcHeadlightShadowCount = 2;
+        private const float NpcHeadlightMaxDistance = 85f;
+        private Transform npcHeadlightRoot;
+        private Light[] npcHeadlightPool;
+        private readonly Actor[] nearestHeadlightActors = new Actor[NpcHeadlightPoolSize];
+        private readonly float[] nearestHeadlightDistSq = new float[NpcHeadlightPoolSize];
 
         public void SetRaceClosed(bool closed)
         {
             if (raceClosed == closed) return;
             raceClosed = closed;
-            foreach (Actor actor in actors) actor.root.gameObject.SetActive(!closed);
+            foreach (Actor actor in actors)
+                actor.root.gameObject.SetActive(!closed);
         }
 
         public void SetPlayer(RoadsterIslandDrive driver)
@@ -170,27 +267,172 @@ namespace TeslaRoadster.UI
             playerChassis = driver != null ? driver.GetComponent<BoxCollider>() : null;
         }
 
+        internal void SetFootPlayer(CharacterController walker) => footPlayer = walker;
+
         public void Configure(Lane[] paths, GameObject[] roadModels, GameObject[] pedestrianModels)
         {
             lanes = paths;
             vehicles = roadModels;
             people = pedestrianModels;
+            activePeoplePool = null;
+            activeVehiclePool = null;
             laneAdjacencyBuilt = false;
             laneAdjacencies.Clear();
         }
 
+        private List<GameObject> GetActiveVehiclePool()
+        {
+            if (activeVehiclePool != null) return activeVehiclePool;
+            activeVehiclePool = new List<GameObject>();
+            bool hasShippedFleet = false;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            if (vehicles != null)
+            {
+                foreach (GameObject v in vehicles)
+                {
+                    if (v == null) continue;
+                    activeVehiclePool.Add(v);
+                    seen.Add(v.name);
+                    if (v.name == "Sedan" || v.name == "Taxi" || v.name == "Suv")
+                        hasShippedFleet = true;
+                }
+                if (hasShippedFleet)
+                {
+                    GameObject[] extended = Resources.LoadAll<GameObject>("AuroraTraffic");
+                    Array.Sort(extended, (a, b) => string.CompareOrdinal(a != null ? a.name : "", b != null ? b.name : ""));
+                    foreach (GameObject v in extended)
+                    {
+                        if (v == null) continue;
+                        if (v.name == "Ferry" || v.name == "FishingBoat" || v.name == "Helicopter") continue;
+                        if (seen.Add(v.name))
+                            activeVehiclePool.Add(v);
+                    }
+                }
+            }
+            return activeVehiclePool;
+        }
+
+        private static readonly string[] UrbanTrafficSchedule =
+        {
+            "Sedan", "Scooter", "Hatchback", "Taxi", "Suv", "Coupe",
+            "Motorcycle", "Pickup", "Minivan", "Hatchback", "Scooter", "Sedan",
+            "DeliveryVan", "Convertible", "Bicycle", "Taxi", "PoliceCar", "Suv",
+            "Bus", "Motorcycle", "Sedan", "Hatchback", "Ambulance", "Pickup",
+            "Truck", "Supercar", "FireEngine", "Minivan", "Bicycle", "Coupe"
+        };
+
+        private static readonly string[] HighwayTrafficSchedule =
+        {
+            "Sedan", "Suv", "Hatchback", "Pickup", "Minivan", "Coupe",
+            "DeliveryVan", "Truck", "Convertible", "Taxi", "Sedan", "Motorcycle",
+            "Supercar", "Suv", "Bus", "Pickup", "PoliceCar", "Hatchback",
+            "Sedan", "Ambulance", "Truck", "Coupe", "FireEngine", "Minivan"
+        };
+
+        private static GameObject PickTrafficModel(List<GameObject> pool, int index, bool highway)
+        {
+            if (pool == null || pool.Count == 0) return null;
+            if (pool.Count >= 12)
+            {
+                string[] schedule = highway ? HighwayTrafficSchedule : UrbanTrafficSchedule;
+                string desired = schedule[Mathf.Abs(index) % schedule.Length];
+                for (int i = 0; i < pool.Count; i++)
+                {
+                    if (pool[i] != null && pool[i].name == desired)
+                        return pool[i];
+                }
+            }
+            return pool[Mathf.Abs(index) % pool.Count];
+        }
+
+        private static bool Permitted(string model, Lane lane)
+        {
+            if (model == "Bus") return lane.serviceLine > 0;
+            if (lane.serviceLine > 0) return false;
+            if (lane.laneFromMedian == 0) return true;
+            if (model == "Bicycle") return !lane.highway && lane.laneFromMedian == 4;
+            if (model == "Scooter" || model == "Motorcycle") return lane.laneFromMedian >= 3;
+            if (model == "Truck" || model == "DeliveryVan") return lane.laneFromMedian >= 2;
+            return true;
+        }
+
+        private static GameObject PickLaneVehicle(List<GameObject> pool, int index, Lane lane)
+        {
+            if (lane.serviceLine > 0) return pool.Find(m => m && m.name == "Bus");
+            var pick = PickTrafficModel(pool,index,lane.highway);
+            if (!pick || Permitted(pick.name,lane)) return pick;
+            for (int i=0;i<pool.Count;i++)
+            {
+                var candidate = pool[(index+i)%pool.Count];
+                if (candidate && Permitted(candidate.name,lane)) return candidate;
+            }
+            return null;
+        }
+
+        private List<GameObject> GetActivePeoplePool()
+        {
+            if (activePeoplePool != null) return activePeoplePool;
+            activePeoplePool = new List<GameObject>();
+            bool hasShippedResidents = false;
+            if (people != null)
+            {
+                var seenPeople = new HashSet<string>(StringComparer.Ordinal);
+                foreach (GameObject person in people)
+                {
+                    if (person == null) continue;
+                    activePeoplePool.Add(person);
+                    seenPeople.Add(person.name);
+                    if (person.name == "NPC_Duy" || person.name == "NPC_Lan" || person.name == "NPC_Khoa")
+                        hasShippedResidents = true;
+                }
+                if (hasShippedResidents)
+                {
+                    GameObject[] extended = Resources.LoadAll<GameObject>("AuroraStreetNPCs");
+                    Array.Sort(extended, (a, b) => string.CompareOrdinal(a != null ? a.name : "", b != null ? b.name : ""));
+                    foreach (GameObject person in extended)
+                    {
+                        if (person != null && seenPeople.Add(person.name))
+                            activePeoplePool.Add(person);
+                    }
+                }
+            }
+            return activePeoplePool;
+        }
+
         private void OnDestroy()
         {
+            if (Current == this) Current = null;
+            AuroraGameSettings.Changed -= RefreshDensitySettings;
             foreach (Actor actor in actors)
             {
+                actor.trafficDriver?.Dispose();
+                actor.trafficDriver = null;
+                actor.visuals?.Dispose();
+                actor.visuals = null;
+            }
+            foreach (Actor actor in dormantVehicles)
+            {
+                actor.trafficDriver?.Dispose();
+                actor.trafficDriver = null;
                 actor.visuals?.Dispose();
                 actor.visuals = null;
             }
             actors.Clear();
+            dormantVehicles.Clear();
             actorBodies.Clear();
             cells.Clear();
+            junctionWaiters.Clear();
             laneAdjacencies.Clear();
             neighbours.Clear();
+            if (npcHeadlightRoot != null)
+            {
+                RoadsterQuickSetup.SafeDestroy(npcHeadlightRoot.gameObject);
+                npcHeadlightRoot = null;
+            }
+            npcHeadlightPool = null;
+            if (emergencyRedMat != null) { RoadsterQuickSetup.SafeDestroy(emergencyRedMat); emergencyRedMat = null; }
+            if (emergencyBlueMat != null) { RoadsterQuickSetup.SafeDestroy(emergencyBlueMat); emergencyBlueMat = null; }
+            sharedBeaconCube = null;
         }
 
         // Migrate legacy walking loops before measuring stations or spawning actors.
@@ -436,12 +678,19 @@ namespace TeslaRoadster.UI
             if (paths == null || surfaces == null) return;
             surfaces = Array.FindAll(surfaces, IsRoadSurfaceMesh);
             if (surfaces.Length == 0) return;
+            var roadSurfaces = new (MeshCollider collider, Vector3 min, Vector3 max)[surfaces.Length];
+            for (int i = 0; i < surfaces.Length; i++)
+            {
+                Bounds bounds = surfaces[i].bounds;
+                bounds.Expand(.02f);
+                roadSurfaces[i] = (surfaces[i], bounds.min, bounds.max);
+            }
             foreach (Lane lane in paths)
             {
                 if (lane == null || lane.walking || !lane.highway || lane.stations == null || lane.roadHeights != null) continue;
                 bool stale = false;
                 foreach (Vector3 point in lane.points)
-                    if (TryRoadHeight(point, surfaces, out float y) && Mathf.Abs(y - point.y) > .10f)
+                    if (TryRoadHeight(point, roadSurfaces, out float y) && Mathf.Abs(y - point.y) > .10f)
                     { stale = true; break; }
                 if (!stale) continue;
 
@@ -450,22 +699,24 @@ namespace TeslaRoadster.UI
                 for (int i = 0; i < count; i++)
                 {
                     Vector3 point = lane.At(lane.Length * ((double)i / count), out _);
-                    heights[i] = TryRoadHeight(point, surfaces, out float y) ? y : float.NaN;
+                    heights[i] = TryRoadHeight(point, roadSurfaces, out float y) ? y : float.NaN;
                 }
                 heights[count] = heights[0];
                 lane.roadHeights = heights;
             }
         }
 
-        private static bool TryRoadHeight(Vector3 point, MeshCollider[] surfaces, out float height)
+        private static bool TryRoadHeight(Vector3 point,
+            (MeshCollider collider, Vector3 min, Vector3 max)[] surfaces, out float height)
         {
             height = point.y;
             float closest = float.PositiveInfinity;
             var ray = new Ray(point + Vector3.up * 8f, Vector3.down);
-            foreach (MeshCollider surface in surfaces)
+            foreach (var surface in surfaces)
             {
-                if (!IsRoadSurfaceMesh(surface)) continue;
-                if (!surface.Raycast(ray, out RaycastHit hit, 16f) || hit.normal.y < .80f) continue;
+                if (point.x < surface.min.x || point.x > surface.max.x || point.z < surface.min.z || point.z > surface.max.z)
+                    continue;
+                if (!surface.collider.Raycast(ray, out RaycastHit hit, 16f) || hit.normal.y < .80f) continue;
                 float delta = Mathf.Abs(hit.point.y - point.y);
                 if (delta >= closest) continue;
                 height = hit.point.y;
@@ -476,18 +727,21 @@ namespace TeslaRoadster.UI
 
         private void Start()
         {
+            Current = this;
             if (lanes == null || lanes.Length == 0) return;
             var camera = Camera.main;
             if (camera != null) viewCamera = camera.transform;
 
+            List<GameObject> activeVehicles = GetActiveVehiclePool();
             var highwayVehicles = new List<GameObject>();
-            if (vehicles != null)
+            if (activeVehicles.Count > 0)
             {
-                foreach (var model in vehicles)
+                foreach (var model in activeVehicles)
                     if (model != null && model.name != "Bicycle" && model.name != "Scooter")
                         highwayVehicles.Add(model);
-                if (highwayVehicles.Count == 0) highwayVehicles.AddRange(vehicles);
+                if (highwayVehicles.Count == 0) highwayVehicles.AddRange(activeVehicles);
             }
+            cachedHighwayVehicles = highwayVehicles;
 
             AlignSharedWalkingDirections(lanes);
             foreach (Lane lane in lanes) lane.Measure();
@@ -495,29 +749,44 @@ namespace TeslaRoadster.UI
             BuildGateConflictGraph();
             BuildLaneAdjacency();
 
+            List<GameObject> activePeople = GetActivePeoplePool();
+            bool hasVehicles = activeVehicles.Count > 0;
+            bool hasHighwayVehicles = highwayVehicles.Count > 0;
+            bool hasPeople = activePeople.Count > 0;
             int urbanRoadIndex = 0, highwayRoadIndex = 0, personIndex = 0;
             foreach (Lane lane in lanes)
             {
+                if (lane == null || lane.population <= 0) continue;
+                if (lane.walking && !hasPeople) continue;
+                if (!lane.walking && (!hasVehicles || (lane.highway && !hasHighwayVehicles))) continue;
                 for (int i = 0; i < lane.population; i++)
                 {
                     GameObject model;
                     if (lane.walking)
                     {
-                        model = people[personIndex++ % people.Length];
+                        model = activePeople[personIndex++ % activePeople.Count];
                     }
                     else if (lane.highway)
                     {
-                        model = highwayVehicles[highwayRoadIndex++ % highwayVehicles.Count];
+                        model = PickLaneVehicle(highwayVehicles, highwayRoadIndex++, lane);
                     }
                     else
                     {
-                        model = vehicles[urbanRoadIndex++ % vehicles.Length];
+                        model = PickLaneVehicle(activeVehicles, urbanRoadIndex++, lane);
                     }
+                    if (model == null) continue;
                     // Start spread out on the closed lane, clear of junctions and existing actors.
                     double distance = lane.Length * ((i + .39) / lane.population);
+                    if (lane.serviceLine > 0)
+                    {
+                        var first = Array.Find(lane.gates, g=>g.stop && g.stop.firstLine == lane.serviceLine &&
+                            (AuroraBusStop.OnDuty ? !g.stop.depot : g.stop.depot));
+                        distance = lane.stations[first.entryPoint] - (AuroraBusStop.OnDuty ? 32f : .04f);
+                        if (distance<0) distance+=lane.Length;
+                    }
                     float step = lane.walking ? 2.1f : 9.7f;
                     int attempts = Mathf.Clamp(Mathf.CeilToInt(lane.Length / step), 40, 260);
-                    bool clear = ClearStart(lane, distance);
+                    bool clear = (lane.serviceLine > 0 && !AuroraBusStop.OnDuty) || ClearStart(lane, distance);
                     for (int attempt = 0; attempt < attempts && !clear; attempt++)
                     {
                         distance = (distance + step) % lane.Length;
@@ -525,8 +794,189 @@ namespace TeslaRoadster.UI
                     }
                     if (!clear) throw new InvalidOperationException("No safe start on " + lane.label);
                     Spawn(lane, model, distance, i);
+                    if (!lane.walking) actors[actors.Count - 1].densityTier = (i & 1) == 0 ? 0 : 1;
                 }
             }
+            RefreshDensitySettings();
+            AuroraGameSettings.Changed += RefreshDensitySettings;
+            Transform initialCam = ResolveViewCamera();
+            if (initialCam != null) UpdateVehicleVisuals(0.016f, initialCam);
+        }
+
+        private void RefreshDensitySettings()
+        {
+            RefreshPedestrianDensity();
+            RefreshTrafficDensity();
+        }
+
+        private void RefreshPedestrianDensity()
+        {
+            AuroraGameSettings settings = AuroraGameSettings.HasInstance ? AuroraGameSettings.Instance : null;
+            int density = settings != null ? settings.PedestrianDensity : 1;
+            List<GameObject> activePeople = GetActivePeoplePool();
+            if (density == appliedPedestrianDensity || activePeople.Count == 0) return;
+            int previous = Mathf.Max(0, appliedPedestrianDensity);
+            appliedPedestrianDensity = density;
+            for (int i = actors.Count - 1; i >= 0; i--)
+            {
+                Actor actor = actors[i];
+                if (!actor.lane.walking || actor.densityTier <= density) continue;
+                RemoveAndDestroyActor(i);
+            }
+            if (density <= previous) return;
+
+            for (int tier = previous + 1; tier <= density; tier++)
+            for (int laneIndex = 0; laneIndex < lanes.Length; laneIndex++)
+            {
+                Lane lane = lanes[laneIndex];
+                int count = BaySidewalkBonus(lane);
+                for (int i = 0; i < count; i++)
+                {
+                    double distance = lane.Length * ((i + .22d + tier * .19d) / count);
+                    int attempt = 0;
+                    while (attempt < 100 && !ClearStart(lane, distance))
+                    {
+                        distance = (distance + 3.1d) % lane.Length;
+                        attempt++;
+                    }
+                    if (attempt == 100) continue;
+                    int variety = lane.population + laneIndex + i + tier * 3;
+                    Spawn(lane, activePeople[variety % activePeople.Count], distance, variety);
+                    actors[actors.Count - 1].densityTier = tier;
+                }
+            }
+        }
+
+        private void RefreshTrafficDensity()
+        {
+            List<GameObject> activeVehicles = GetActiveVehiclePool();
+            if (lanes == null || lanes.Length == 0 || activeVehicles.Count == 0) return;
+            AuroraGameSettings settings = AuroraGameSettings.HasInstance ? AuroraGameSettings.Instance : null;
+            int density = settings != null ? settings.TrafficDensity : 1;
+            if (density == appliedTrafficDensity) return;
+            appliedTrafficDensity = density;
+
+            // Remove bonus tier-2 vehicles when dropping below High density.
+            if (density < 2)
+            {
+                for (int i = actors.Count - 1; i >= 0; i--)
+                {
+                    Actor actor = actors[i];
+                    if (!actor.lane.walking && actor.densityTier >= 2) RemoveAndDestroyActor(i);
+                }
+            }
+
+            if (density == 0)
+            {
+                // Park tier-1 base vehicles off the active actor list so CheckTrafficOpen stays invariant.
+                for (int i = actors.Count - 1; i >= 0; i--)
+                {
+                    Actor actor = actors[i];
+                    if (actor.lane.walking || actor.densityTier != 1) continue;
+                    ReleaseActorReservations(actor);
+                    if (cells.TryGetValue(CellAt(actor.position), out var cellList)) cellList.Remove(actor);
+                    if (actor.body != null) actorBodies.Remove(actor.body);
+                    if (actor.root != null) actor.root.gameObject.SetActive(false);
+                    actors.RemoveAt(i);
+                    dormantVehicles.Add(actor);
+                }
+            }
+            else if (dormantVehicles.Count > 0)
+            {
+                for (int i = dormantVehicles.Count - 1; i >= 0; i--)
+                {
+                    Actor actor = dormantVehicles[i];
+                    dormantVehicles.RemoveAt(i);
+                    if (actor.root == null) continue;
+                    actor.speed = 0f;
+                    actor.nextObstacleCheck = Time.time + (actor.priority % 10) * .02f;
+                    SyncActorGate(actor, actor.lane, actor.distance);
+                    actor.root.gameObject.SetActive(!raceClosed);
+                    if (actor.body != null) actorBodies.Add(actor.body);
+                    AddToCell(CellAt(actor.position), actor);
+                    actors.Add(actor);
+                }
+            }
+
+            if (density >= 2)
+            {
+                bool hasTier2 = false;
+                for (int i = 0; i < actors.Count; i++)
+                    if (!actors[i].lane.walking && actors[i].densityTier >= 2) { hasTier2 = true; break; }
+                if (!hasTier2)
+                {
+                    var highwayPool = cachedHighwayVehicles != null && cachedHighwayVehicles.Count > 0
+                        ? cachedHighwayVehicles : activeVehicles;
+                    for (int laneIndex = 0; laneIndex < lanes.Length; laneIndex++)
+                    {
+                        Lane lane = lanes[laneIndex];
+                        if (lane == null || lane.walking || lane.population < 5 || lane.Length < 140f) continue;
+                        int bonus = Mathf.Clamp(lane.population / 3, 1, 4);
+                        for (int i = 0; i < bonus; i++)
+                        {
+                            double distance = lane.Length * ((i + .17d) / bonus);
+                            int attempt = 0;
+                            while (attempt < 80 && !ClearStart(lane, distance))
+                            {
+                                distance = (distance + 11.3d) % lane.Length;
+                                attempt++;
+                            }
+                            if (attempt == 80) continue;
+                            int idx = lane.population + laneIndex * 3 + i;
+                            GameObject model = lane.highway
+                                ? PickLaneVehicle(highwayPool, idx, lane)
+                                : PickLaneVehicle(activeVehicles, idx, lane);
+                            if (model == null) continue;
+                            Spawn(lane, model, distance, idx);
+                            actors[actors.Count - 1].densityTier = 2;
+                        }
+                    }
+                }
+            }
+        }
+
+        private void ReleaseActorReservations(Actor actor)
+        {
+            for (int r = 0; r < actor.reservations.Count; r++)
+            {
+                int uid = actor.reservations[r].gateUid;
+                if (uid >= 0 && uid < activeReservationCounts.Length)
+                    activeReservationCounts[uid] = Mathf.Max(0, activeReservationCounts[uid] - 1);
+            }
+            actor.reservations.Clear();
+            actor.ticket = 0;
+            actor.pendingGateUid = -1;
+            actor.readyForGate = false;
+        }
+
+        private void RemoveAndDestroyActor(int index)
+        {
+            Actor actor = actors[index];
+            ReleaseActorReservations(actor);
+            if (cells.TryGetValue(CellAt(actor.position), out var cellList)) cellList.Remove(actor);
+            if (actor.body != null) actorBodies.Remove(actor.body);
+            actor.trafficDriver?.Dispose();
+            actor.trafficDriver = null;
+            actor.visuals?.Dispose();
+            actor.visuals = null;
+            if (actor.root != null)
+            {
+                actor.root.gameObject.SetActive(false);
+                RoadsterQuickSetup.SafeDestroy(actor.root.gameObject);
+            }
+            actors.RemoveAt(index);
+        }
+
+        private static int BaySidewalkBonus(Lane lane)
+        {
+            if (lane == null || !lane.walking || lane.population == 0 || lane.points == null || lane.points.Length == 0) return 0;
+            if (lane.Length < 160f) return 0;
+            Vector3 center = Vector3.zero;
+            foreach (Vector3 point in lane.points) center += point;
+            center /= lane.points.Length;
+            if (center.x >= 2100f && center.x <= 3340f && center.z >= -540f && center.z <= -65f) return 3;
+            if (center.x >= 1750f && center.x <= 3520f && center.z >= -755f && center.z <= 330f) return 2;
+            return lane.Length >= 220f ? 1 : 0;
         }
 
         private void BuildGateConflictGraph()
@@ -663,7 +1113,7 @@ namespace TeslaRoadster.UI
             for (int l = 0; l < lanes.Length; l++)
             {
                 Lane lane = lanes[l];
-                if (lane == null || lane.walking || lane.points == null || lane.points.Length < 2) continue;
+                if (lane == null || lane.walking || lane.serviceLine > 0 || lane.points == null || lane.points.Length < 2) continue;
                 if (lane.stations == null) lane.Measure();
                 float len = lane.Length;
                 if (len < 1f) continue;
@@ -899,8 +1349,14 @@ namespace TeslaRoadster.UI
                 case "Bicycle":     return new VehicleProfile { cruiseMultiplier = .42f, accel = 1.6f, brake = 3.5f, headway = 1.00f };
                 case "Scooter":     return new VehicleProfile { cruiseMultiplier = .78f, accel = 2.4f, brake = 4.5f, headway = 1.05f };
                 case "Motorcycle":  return new VehicleProfile { cruiseMultiplier = 1.08f, accel = 3.6f, brake = 5.5f, headway = .95f };
+                case "Hatchback":   return new VehicleProfile { cruiseMultiplier = .98f, accel = 2.7f, brake = 4.8f, headway = 1.15f };
                 case "Sedan":       return new VehicleProfile { cruiseMultiplier = 1.00f, accel = 2.8f, brake = 4.8f, headway = 1.20f };
+                case "Coupe":       return new VehicleProfile { cruiseMultiplier = 1.08f, accel = 3.2f, brake = 5.2f, headway = 1.12f };
+                case "Convertible": return new VehicleProfile { cruiseMultiplier = 1.06f, accel = 3.1f, brake = 5.1f, headway = 1.14f };
+                case "Supercar":    return new VehicleProfile { cruiseMultiplier = 1.22f, accel = 4.2f, brake = 6.2f, headway = 1.08f };
                 case "Suv":         return new VehicleProfile { cruiseMultiplier = .98f, accel = 2.5f, brake = 4.5f, headway = 1.25f };
+                case "Minivan":     return new VehicleProfile { cruiseMultiplier = .92f, accel = 2.2f, brake = 4.3f, headway = 1.32f };
+                case "Pickup":      return new VehicleProfile { cruiseMultiplier = .95f, accel = 2.4f, brake = 4.4f, headway = 1.30f };
                 case "Taxi":        return new VehicleProfile { cruiseMultiplier = 1.04f, accel = 2.9f, brake = 4.9f, headway = 1.10f };
                 case "PoliceCar":   return new VehicleProfile { cruiseMultiplier = 1.14f, accel = 3.5f, brake = 5.8f, headway = 1.05f };
                 case "DeliveryVan": return new VehicleProfile { cruiseMultiplier = .88f, accel = 2.0f, brake = 4.0f, headway = 1.45f };
@@ -934,20 +1390,42 @@ namespace TeslaRoadster.UI
             var root = new GameObject(model.name + " · " + lane.label + " " + (index + 1));
             root.transform.SetParent(transform, false);
             var visual = Instantiate(model, root.transform, false);
+            int seed = index * 17 + actors.Count * 31;
+            var pedP = (PedestrianPersonality)(Math.Abs(seed) % 6);
+            var drvP = (DriverPersonality)(Math.Abs(seed + 1) % 3);
             float cadence = lane.walking ? (.90f + ((index * 5) % 12) * (.22f / 11f)) : 1f;
+            if (lane.walking)
+            {
+                if (pedP == PedestrianPersonality.Jogger && lane.Length >= 160f) cadence *= 1.42f;
+                else if (pedP == PedestrianPersonality.Tourist) cadence *= 0.90f;
+            }
             VehicleProfile profile = lane.walking ? default : GetVehicleProfile(model.name);
+            bool emergency = !lane.walking && (model.name == "PoliceCar" || model.name == "Ambulance" || model.name == "FireEngine");
+            float hornTone = model.name == "Bus" || model.name == "Truck" || model.name == "FireEngine"
+                ? 0.72f
+                : (model.name == "Motorcycle" || model.name == "Scooter" ? 1.28f : 0.94f + (Math.Abs(seed) % 5) * 0.04f);
+
             var actor = new Actor
             {
                 lane = lane,
                 root = root.transform,
+                visualRoot = visual.transform,
                 distance = distance,
                 isBus = model.name == "Bus",
+                modelName = model.name,
+                isEmergency = emergency,
+                pedPersonality = pedP,
+                driverPersonality = drvP,
+                hornPitch = hornTone,
+                scanPhase = (Math.Abs(seed) % 37) * 0.27f,
+                driftPhase = (Math.Abs(seed + 5) % 29) * 0.31f,
+                scenicPauseCooldown = Time.time + 16f + (Math.Abs(seed) % 19) * 2.2f,
                 cruise = lane.walking
                     ? lane.speed * cadence
                     : lane.speed * profile.cruiseMultiplier * (.94f + .02f * (index % 7)),
-                accelRate = lane.walking ? 1.5f : profile.accel,
+                accelRate = lane.walking ? 1.5f : profile.accel * (drvP == DriverPersonality.Cautious ? 0.94f : (drvP == DriverPersonality.Assertive ? 1.08f : 1f)),
                 comfortBrake = lane.walking ? 3f : profile.brake,
-                timeHeadway = lane.walking ? .5f : profile.headway
+                timeHeadway = lane.walking ? .5f : profile.headway * (drvP == DriverPersonality.Cautious ? 1.12f : (drvP == DriverPersonality.Assertive ? 0.92f : 1f))
             };
             if (model.name == "Bicycle") actor.cruise = Mathf.Min(5.3f, actor.cruise);
             else if (model.name == "Scooter") actor.cruise = Mathf.Min(11.5f, actor.cruise);
@@ -975,16 +1453,37 @@ namespace TeslaRoadster.UI
             if (lane.walking)
             {
                 actor.visuals.ApplyOutfitTint(index);
-                actor.visuals.SetCadenceScale(cadence);
+                actor.visuals.SetCadenceScale(cadence, actor.scanPhase + 1f);
+                actor.visuals.SetUmbrellaVariant(Math.Abs(seed));
             }
-            else if (model.name != "Bicycle")
+            else
             {
-                actor.visuals.InitVehicleIndicators(root.transform, box.center, actor.halfWidth, actor.halfLength, box.size.y);
+                actor.visuals.ApplyTrafficMaterialsAndPaint(model.name, index);
+                if (model.name != "Bicycle")
+                {
+                    actor.visuals.InitVehicleIndicatorsForModel(root.transform, model.name, box.center, actor.halfWidth, actor.halfLength, box.size.y);
+                    if (emergency) AttachEmergencyBeacons(actor, box.center, box.size, model.name);
+                }
             }
             actor.position = lane.At(distance, out actor.forward);
             actor.root.SetPositionAndRotation(actor.position, Quaternion.LookRotation(actor.forward));
             actor.body.position = actor.position;
             actor.body.rotation = actor.root.rotation;
+            if (lane.serviceLine > 0 && actor.isBus)
+                actor.busService = new AuroraBusBoarding(actor.root, visual.transform, lane.serviceLine);
+            if (!lane.walking)
+            {
+                actor.trafficDriver = new AuroraTrafficDriver(visual.transform, model.name, GetActivePeoplePool(), seed);
+                if (Application.isPlaying)
+                {
+                    Transform cam = ResolveViewCamera();
+                    if (cam != null)
+                    {
+                        float camDistSq = (cam.position - actor.position).sqrMagnitude;
+                        actor.trafficDriver.Step(camDistSq, 0f, 0f, 0f, 0f, 0.016f, Vector3.zero, false);
+                    }
+                }
+            }
             SyncActorGate(actor, lane, distance);
             root.SetActive(!raceClosed);
             actors.Add(actor);
@@ -1011,15 +1510,367 @@ namespace TeslaRoadster.UI
             return neighbours;
         }
 
+        private void AttachEmergencyBeacons(Actor actor, Vector3 boxCenter, Vector3 boxSize, string modelName)
+        {
+            if (sharedBeaconCube == null)
+            {
+                GameObject tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                if (tmp.TryGetComponent(out MeshFilter mf)) sharedBeaconCube = mf.sharedMesh;
+                RoadsterQuickSetup.SafeDestroy(tmp);
+            }
+            if (sharedBeaconCube == null) return;
+            if (emergencyRedMat == null)
+            {
+                Shader shader = Shader.Find("Standard") ?? Shader.Find("Diffuse");
+                emergencyRedMat = new Material(shader) { name = "Aurora Emergency Beacon Red", hideFlags = HideFlags.DontSave, color = new Color(1f, .12f, .10f) };
+                if (emergencyRedMat.HasProperty("_EmissionColor")) { emergencyRedMat.EnableKeyword("_EMISSION"); emergencyRedMat.SetColor("_EmissionColor", new Color(2.6f, .22f, .18f)); }
+                emergencyBlueMat = new Material(shader) { name = "Aurora Emergency Beacon Blue", hideFlags = HideFlags.DontSave, color = new Color(.14f, .52f, 1f) };
+                if (emergencyBlueMat.HasProperty("_EmissionColor")) { emergencyBlueMat.EnableKeyword("_EMISSION"); emergencyBlueMat.SetColor("_EmissionColor", new Color(.25f, 1.35f, 2.8f)); }
+            }
+            Transform beaconAnchorL = null, beaconAnchorR = null;
+            if (actor.visualRoot != null)
+            {
+                Transform[] all = actor.visualRoot.GetComponentsInChildren<Transform>(true);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    string n = all[i].name;
+                    if (beaconAnchorL == null && n.StartsWith("Beacon_L", StringComparison.Ordinal)) beaconAnchorL = all[i];
+                    else if (beaconAnchorR == null && n.StartsWith("Beacon_R", StringComparison.Ordinal)) beaconAnchorR = all[i];
+                }
+            }
+            Material rightMat = modelName == "FireEngine" ? emergencyRedMat : emergencyBlueMat;
+            if (beaconAnchorL != null && beaconAnchorR != null)
+            {
+                var anchorScale = new Vector3(.34f, .085f, .16f);
+                actor.emergencyBeaconL = CreateBeaconMesh(beaconAnchorL, "EmergencyBeacon_L", Vector3.zero, anchorScale, emergencyRedMat, actor.root.rotation);
+                actor.emergencyBeaconR = CreateBeaconMesh(beaconAnchorR, "EmergencyBeacon_R", Vector3.zero, anchorScale, rightMat, actor.root.rotation);
+                return;
+            }
+            // Place flush on the roof lightbar top (boxSize.y already includes the roof lightbar mesh).
+            float roofY = boxCenter.y + boxSize.y * .5f - .032f;
+            float zOff = modelName == "FireEngine" ? boxSize.z * .28f : (modelName == "Ambulance" ? boxSize.z * .16f : -.15f);
+            float xOff = Mathf.Clamp(actor.halfWidth * .28f, .18f, .42f);
+            var scale = new Vector3(.34f, .072f, .15f);
+            actor.emergencyBeaconL = CreateBeaconMesh(actor.root, "EmergencyBeacon_L", new Vector3(-xOff, roofY, zOff), scale, emergencyRedMat);
+            actor.emergencyBeaconR = CreateBeaconMesh(actor.root, "EmergencyBeacon_R", new Vector3(xOff, roofY, zOff), scale, rightMat);
+        }
+
+        private MeshRenderer CreateBeaconMesh(Transform parent, string label, Vector3 localPos, Vector3 scale, Material mat, Quaternion? worldRotation = null)
+        {
+            var go = new GameObject(label) { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            if (worldRotation.HasValue) go.transform.rotation = worldRotation.Value;
+            go.transform.localScale = scale;
+            go.AddComponent<MeshFilter>().sharedMesh = sharedBeaconCube;
+            MeshRenderer mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            mr.enabled = false;
+            return mr;
+        }
+
+        private Transform ResolveViewCamera()
+        {
+            if (viewCamera != null && viewCamera.gameObject.activeInHierarchy) return viewCamera;
+            Camera main = Camera.main;
+            viewCamera = main != null ? main.transform : null;
+            return viewCamera;
+        }
+
         private void FixedUpdate() => SimulateTraffic(Time.fixedDeltaTime, Time.timeSinceLevelLoad);
+
+        private void LateUpdate()
+        {
+            Transform cam = ResolveViewCamera();
+            float dt = Time.deltaTime;
+            UpdatePedestrianPoses(dt, cam);
+            UpdateVehicleVisuals(dt, cam);
+            UpdateNpcHeadlightPool(cam);
+        }
+
+        private void UpdatePedestrianPoses(float dt, Transform cam)
+        {
+            if (raceClosed || dt <= 0f || actors.Count == 0 || cam == null) return;
+            Vector3 view = cam.position;
+            int preset = AuroraGameSettings.HasInstance && AuroraGameSettings.Instance != null ? AuroraGameSettings.Instance.EffectiveQualityPreset : 2;
+            float contactRange = preset <= 1 ? 20f : 38f;
+            float contactRangeSq = contactRange * contactRange;
+            float now = Time.time;
+            for (int i = 0; i < actors.Count; i++)
+            {
+                Actor actor = actors[i];
+                if (!actor.lane.walking || actor.root == null || !actor.root.gameObject.activeInHierarchy) continue;
+                Vector3 position = actor.root.position;
+                float distanceSq = (view - position).sqrMagnitude;
+                if (distanceSq > 105f * 105f)
+                {
+                    actor.posing = false;
+                    continue;
+                }
+
+                Vector3 move = position - actor.lastRenderedPosition;
+                bool validMove = actor.posing && move.sqrMagnitude < 2.25f;
+                float metres = validMove ? Mathf.Sqrt(move.x * move.x + move.z * move.z) : 0f;
+                actor.lastRenderedPosition = position;
+                actor.posing = true;
+                bool close = distanceSq < 45f * 45f;
+                bool propRange = distanceSq < 56f * 56f;
+                if (actor.visualRoot != null)
+                {
+                    Vector3 lp = actor.visualRoot.localPosition;
+                    float targetX = close ? actor.visualLateralShift : 0f;
+                    lp.x = Mathf.MoveTowards(lp.x, targetX, dt * .85f);
+                    actor.visualRoot.localPosition = lp;
+                }
+                actor.visuals.SetHumanActivity(
+                    actor.photoTaking && propRange
+                        ? HumanActivityMode.TakePhoto
+                        : (actor.holdPhone && propRange ? HumanActivityMode.CheckPhone : HumanActivityMode.Walk),
+                    propRange && actor.holdUmbrella,
+                    propRange && actor.holdPhone,
+                    now);
+                actor.visuals.SetHumanExpression(close ? actor.lookYaw : 0f, close ? actor.lookPitch : 0f,
+                    close && actor.shieldRain, close && actor.waving, close && actor.startled, dt);
+                actor.visuals.StepHuman(metres, actor.speed, dt, distanceSq < contactRangeSq);
+            }
+        }
+
+        private bool TryDriverLookTarget(Actor actor, out Vector3 lookTarget)
+        {
+            if (footPlayerPresent)
+            {
+                Vector3 toWalker = footPosition - actor.position;
+                if (toWalker.sqrMagnitude < 16f * 16f && Vector3.Dot(toWalker, actor.forward) > -1.5f)
+                {
+                    lookTarget = footPosition + Vector3.up * 1.45f;
+                    return true;
+                }
+            }
+            if (playerBody != null && player != null && player.gameObject.activeInHierarchy)
+            {
+                Vector3 toPlayer = playerBody.position - actor.position;
+                if (toPlayer.sqrMagnitude < 20f * 20f && Vector3.Dot(toPlayer, actor.forward) > -2f)
+                {
+                    lookTarget = playerBody.position + Vector3.up * 1.15f;
+                    return true;
+                }
+            }
+            lookTarget = Vector3.zero;
+            return false;
+        }
+
+        private void UpdateVehicleVisuals(float dt, Transform cam)
+        {
+            if (raceClosed || dt <= 0f || actors.Count == 0 || cam == null) return;
+            Vector3 camPos = cam.position;
+            AuroraEnvironmentController env = AuroraEnvironmentController.Current;
+            bool nightLights = env != null && env.ShouldAutoHeadlights;
+            float indicatorRangeSq = nightLights ? (500f * 500f) : (180f * 180f);
+            float now = Time.time;
+            bool liveWorld = player != null;
+
+            for (int i = 0; i < actors.Count; i++)
+            {
+                Actor actor = actors[i];
+                if (actor.lane.walking || actor.visuals == null || actor.root == null) continue;
+                float stepDist = actor.visualStepAccum;
+                actor.visualStepAccum = 0f;
+                float camDistSq = (camPos - actor.position).sqrMagnitude;
+
+                float steerAngle = 0f;
+                if (camDistSq < 180f * 180f)
+                {
+                    if (actor.speed > .05f)
+                    {
+                        float axle = Mathf.Clamp(actor.halfLength * .8f, .65f, 3f);
+                        Vector3 middle = DrivingPosition(actor, axle);
+                        Vector3 next = DrivingPosition(actor, axle * 2f);
+                        steerAngle = Mathf.Clamp(Vector3.SignedAngle(middle - actor.position, next - middle, Vector3.up), -34f, 34f);
+                    }
+                    if (camDistSq < 75f * 75f)
+                    {
+                        float lateralDrift = (liveWorld && actor.laneChangeElapsed >= actor.laneChangeDuration && actor.speed > 2f)
+                            ? Mathf.Sin(now * .45f + actor.driftPhase) * .07f
+                            : 0f;
+                        actor.visuals.ApplyVehicleBodyMotion(actor.lastAccelMs2, actor.speed, steerAngle, lateralDrift, dt);
+                    }
+                    actor.visuals.Step(stepDist, actor.speed, dt, steerAngle);
+                }
+
+                if (actor.trafficDriver != null)
+                {
+                    Vector3 lookPos = Vector3.zero;
+                    bool hasLook = camDistSq < 36f * 36f && TryDriverLookTarget(actor, out lookPos);
+                    actor.trafficDriver.Step(camDistSq, stepDist, actor.speed, steerAngle, actor.lastAccelMs2, dt, lookPos, hasLook);
+                }
+
+                bool showIndicators = camDistSq < indicatorRangeSq;
+                bool headlightsLit = nightLights || (!nightLights && now < actor.highBeamFlashUntil);
+                actor.visuals.UpdateIndicatorsWithHeadlights(actor.lastBraking, actor.lastTurnSignal, showIndicators, now, headlightsLit);
+
+                if (actor.isEmergency && actor.emergencyBeaconL != null)
+                {
+                    bool beaconVisible = camDistSq < 340f * 340f;
+                    bool phaseA = beaconVisible && Mathf.Repeat(now * 3.2f + (actor.priority % 7) * .17f, 1f) < .5f;
+                    bool wantL = beaconVisible && phaseA;
+                    bool wantR = beaconVisible && !phaseA;
+                    if (actor.emergencyBeaconLitL != wantL) { actor.emergencyBeaconLitL = wantL; actor.emergencyBeaconL.enabled = wantL; }
+                    if (actor.emergencyBeaconR != null && actor.emergencyBeaconLitR != wantR) { actor.emergencyBeaconLitR = wantR; actor.emergencyBeaconR.enabled = wantR; }
+                }
+            }
+        }
+
+        private void UpdateNpcHeadlightPool(Transform cam)
+        {
+            AuroraEnvironmentController env = AuroraEnvironmentController.Current;
+            bool active = !raceClosed && env != null && env.ShouldAutoHeadlights;
+            if (!active || cam == null || actors.Count == 0)
+            {
+                if (npcHeadlightPool != null)
+                {
+                    for (int i = 0; i < npcHeadlightPool.Length; i++)
+                    {
+                        if (npcHeadlightPool[i] != null && npcHeadlightPool[i].enabled) npcHeadlightPool[i].enabled = false;
+                    }
+                }
+                return;
+            }
+
+            Vector3 camPos = cam.position;
+            Vector3 camFwd = cam.forward;
+            float maxDistSq = NpcHeadlightMaxDistance * NpcHeadlightMaxDistance;
+            int selected = 0;
+            for (int i = 0; i < actors.Count; i++)
+            {
+                Actor actor = actors[i];
+                if (actor.lane.walking || actor.visuals == null || !actor.visuals.HasHeadlights || actor.root == null) continue;
+                Vector3 d = actor.position - camPos;
+                float dSq = d.x * d.x + d.y * d.y + d.z * d.z;
+                if (dSq > maxDistSq) continue;
+                // Prioritize vehicles in front of the camera (or very close behind so passing beams still illuminate).
+                float aheadDot = d.x * camFwd.x + d.y * camFwd.y + d.z * camFwd.z;
+                if (aheadDot < -10f && dSq > 22f * 22f) continue;
+                float score = aheadDot >= 0f ? dSq : dSq * 2.25f;
+
+                if (selected < NpcHeadlightPoolSize)
+                {
+                    int pos = selected;
+                    while (pos > 0 && score < nearestHeadlightDistSq[pos - 1])
+                    {
+                        nearestHeadlightDistSq[pos] = nearestHeadlightDistSq[pos - 1];
+                        nearestHeadlightActors[pos] = nearestHeadlightActors[pos - 1];
+                        pos--;
+                    }
+                    nearestHeadlightDistSq[pos] = score;
+                    nearestHeadlightActors[pos] = actor;
+                    selected++;
+                }
+                else if (score < nearestHeadlightDistSq[NpcHeadlightPoolSize - 1])
+                {
+                    int pos = NpcHeadlightPoolSize - 1;
+                    while (pos > 0 && score < nearestHeadlightDistSq[pos - 1])
+                    {
+                        nearestHeadlightDistSq[pos] = nearestHeadlightDistSq[pos - 1];
+                        nearestHeadlightActors[pos] = nearestHeadlightActors[pos - 1];
+                        pos--;
+                    }
+                    nearestHeadlightDistSq[pos] = score;
+                    nearestHeadlightActors[pos] = actor;
+                }
+            }
+
+            if (selected > 0 && npcHeadlightPool == null)
+            {
+                EnsureNpcHeadlightPool();
+            }
+            if (npcHeadlightPool == null) return;
+
+            bool shadowsAllowed = AuroraGameSettings.HasInstance && AuroraGameSettings.Instance.ShadowQuality >= 1;
+            Quaternion pitchRot = Quaternion.Euler(10.5f, 0f, 0f);
+            float now = Time.time;
+            for (int i = 0; i < NpcHeadlightPoolSize; i++)
+            {
+                Light lt = npcHeadlightPool[i];
+                if (lt == null) continue;
+                if (i >= selected)
+                {
+                    if (lt.enabled) lt.enabled = false;
+                    nearestHeadlightActors[i] = null;
+                    continue;
+                }
+
+                Actor actor = nearestHeadlightActors[i];
+                float dist = Vector3.Distance(actor.position, camPos);
+                float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(60f, NpcHeadlightMaxDistance, dist));
+                bool twoWheeler = actor.visuals.IsTwoWheeler;
+                bool highBeamFlash = now < actor.highBeamFlashUntil;
+                lt.transform.SetPositionAndRotation(
+                    actor.root.TransformPoint(actor.visuals.HeadlightLocalPos),
+                    actor.root.rotation * (highBeamFlash ? Quaternion.Euler(4.5f, 0f, 0f) : pitchRot));
+                lt.intensity = (twoWheeler ? 0.85f : (highBeamFlash ? 1.95f : 1.15f)) * fade;
+                lt.range = twoWheeler ? 24f : (highBeamFlash ? 46f : 34f);
+                LightShadows shadowMode = (shadowsAllowed && i < NpcHeadlightShadowCount) ? LightShadows.Hard : LightShadows.None;
+                if (lt.shadows != shadowMode) lt.shadows = shadowMode;
+                bool wantEnabled = fade > 0.02f;
+                if (lt.enabled != wantEnabled) lt.enabled = wantEnabled;
+                nearestHeadlightActors[i] = null;
+            }
+        }
+
+        private void EnsureNpcHeadlightPool()
+        {
+            if (npcHeadlightPool != null) return;
+            var rootGo = new GameObject("Aurora_NpcHeadlightPool") { hideFlags = HideFlags.DontSave };
+            rootGo.transform.SetParent(transform, false);
+            npcHeadlightRoot = rootGo.transform;
+            npcHeadlightPool = new Light[NpcHeadlightPoolSize];
+
+            Color warmBeam = new Color(1.0f, 0.94f, 0.82f);
+            for (int i = 0; i < NpcHeadlightPoolSize; i++)
+            {
+                var lightGo = new GameObject($"NPC_Headlight_Spot_{i:00}") { hideFlags = HideFlags.DontSave };
+                lightGo.transform.SetParent(npcHeadlightRoot, false);
+                Light lt = lightGo.AddComponent<Light>();
+                lt.type = LightType.Spot;
+                lt.color = warmBeam;
+                lt.spotAngle = 54f;
+                lt.innerSpotAngle = 24f;
+                lt.range = 34f;
+                lt.intensity = 1.15f;
+                lt.shadows = LightShadows.None;
+                lt.shadowStrength = 0.72f;
+                lt.shadowBias = 0.04f;
+                lt.shadowNormalBias = 0.35f;
+                lt.shadowNearPlane = 0.3f;
+                lt.renderMode = LightRenderMode.Auto;
+                lt.enabled = false;
+                npcHeadlightPool[i] = lt;
+            }
+        }
 
         private void SimulateTraffic(float dt, float seconds)
         {
             if (raceClosed || actors.Count == 0) return;
             EnsureLaneAdjacency();
             signalTime = seconds;
-            foreach (var actor in actors)
+            trafficClock += dt;
+            bool endBusShift = !AuroraBusStop.OnDuty;
+            simTickCounter++;
+            footPlayerPresent = footPlayer != null && footPlayer.enabled && footPlayer.gameObject.activeInHierarchy;
+            if (footPlayerPresent)
             {
+                footPosition = footPlayer.transform.position;
+                footVelocity = footPlayer.velocity;
+                footForward = footPlayer.transform.forward;
+            }
+            foreach (var list in junctionWaiters.Values) list.Clear();
+            junctionWaitersActive = true;
+            for (int i = 0; i < actors.Count; i++)
+            {
+                Actor actor = actors[i];
+                if (endBusShift) actor.busService?.EndShift();
                 for (int r = actor.reservations.Count - 1; r >= 0; r--)
                 {
                     ActiveReservation res = actor.reservations[r];
@@ -1031,23 +1882,139 @@ namespace TeslaRoadster.UI
                 }
             }
             // Queue tickets from the same snapshot before evaluating intersection priority.
-            foreach (var actor in actors)
+            for (int i = 0; i < actors.Count; i++)
             {
-                if (actor.lane.gates == null || actor.lane.gates.Length == 0 || actor.ticket != 0) continue;
-                float requestWindow = actor.lane.walking ? 2.2f : Mathf.Max(2f, actor.speed * .7f);
-                if (actor.gateDistance - actor.distance - actor.halfLength < requestWindow)
+                Actor actor = actors[i];
+                if (actor.lane.gates != null && actor.lane.gates.Length > 0)
                 {
-                    actor.pendingGateUid = actor.lane.gateUids[actor.gateIndex];
-                    actor.ticket = ++nextTicket;
+                    if (actor.ticket == 0)
+                    {
+                        float requestWindow = actor.lane.walking ? 2.2f : Mathf.Max(2f, actor.speed * .7f);
+                        if (actor.gateDistance - actor.distance - actor.halfLength < requestWindow)
+                        {
+                            actor.pendingGateUid = actor.lane.gateUids[actor.gateIndex];
+                            actor.ticket = ++nextTicket;
+                        }
+                    }
+                    if (actor.ticket != 0 && actor.pendingGateUid >= 0 && actor.pendingGateUid < gateMetas.Length)
+                    {
+                        int jid = gateMetas[actor.pendingGateUid].gate.junction;
+                        if (!junctionWaiters.TryGetValue(jid, out var bucket))
+                            junctionWaiters[jid] = bucket = new List<Actor>(6);
+                        bucket.Add(actor);
+                    }
                 }
             }
-            foreach (var actor in actors) Advance(actor, dt);
+
+            Transform cam = Application.isPlaying ? ResolveViewCamera() : null;
+            bool useDistanceLod = Application.isPlaying && cam != null;
+            Vector3 camPos = useDistanceLod ? cam.position : Vector3.zero;
+
+            for (int i = 0; i < actors.Count; i++)
+            {
+                Actor actor = actors[i];
+                if (!useDistanceLod)
+                {
+                    AdvanceActor(actor, dt, skipStaticProbe: false, deferVisuals: false);
+                    continue;
+                }
+
+                Vector3 d = actor.position - camPos;
+                float distSq = d.x * d.x + d.y * d.y + d.z * d.z;
+                if (distSq < 180f * 180f)
+                {
+                    AdvanceActor(actor, dt, skipStaticProbe: false, deferVisuals: true);
+                }
+                else if (distSq < 450f * 450f)
+                {
+                    if (((actor.priority + simTickCounter) & 1) == 0)
+                        AdvanceActor(actor, dt * 2f, skipStaticProbe: true, deferVisuals: true);
+                }
+                else
+                {
+                    if (((actor.priority + simTickCounter) & 7) == 0)
+                        AdvanceFarLod(actor, dt * 8f);
+                }
+            }
+            junctionWaitersActive = false;
         }
 
-        private void Advance(Actor actor, float dt)
+        private void AdvanceFarLod(Actor actor, float dt)
         {
             bool walking = actor.lane.walking;
-            if (!walking) EnsureLaneAdjacency();
+            obstacleRouteSampleCount = 0;
+            float gap = float.PositiveInfinity;
+            float target = actor.cruise;
+            float gateToLine = float.PositiveInfinity;
+            int intersectionUid = -1;
+            actor.readyForGate = false;
+
+            if (actor.lane.gates != null && actor.lane.gates.Length != 0)
+            {
+                Gate gate = actor.lane.gates[actor.gateIndex];
+                int gateUid = actor.lane.gateUids[actor.gateIndex];
+                float toLine = (float)(actor.gateDistance - actor.distance) - (gate.stop ? 0f : actor.halfLength + .22f);
+                gateToLine = toLine;
+                if (gate.busStop)
+                {
+                    if (gate.stop) gap = BusStopGap(actor,gate.stop,toLine,dt);
+                    else if (!actor.isBus) NextGate(actor);
+                    else if (actor.dwelling && Time.time >= actor.dwellUntil) { actor.dwelling = false; NextGate(actor); }
+                    else
+                    {
+                        gap = Mathf.Max(0f, toLine);
+                        if (toLine < .18f && !actor.dwelling) { actor.dwellUntil = Time.time + 5f; actor.dwelling = true; }
+                    }
+                }
+                else intersectionUid = gateUid;
+            }
+
+            foreach (var other in Nearby(actor.position, CellSize))
+            {
+                if (other == actor || other.lane != actor.lane) continue;
+                float alongLane = Mathf.Repeat((float)((other.distance - actor.distance) % actor.lane.Length), actor.lane.Length);
+                float laneSpace = Mathf.Max(0f, alongLane - actor.halfLength - other.halfLength - (walking ? .35f : VehicleStandstillGap));
+                if (laneSpace < gap) gap = laneSpace;
+            }
+
+            if (intersectionUid >= 0 && !ClearToCross(actor, intersectionUid, gateToLine, gap, float.PositiveInfinity))
+                gap = Mathf.Min(gap, Mathf.Max(0f, gateToLine));
+
+            float brake = walking ? 3f : actor.comfortBrake;
+            target = Mathf.Min(target, Mathf.Sqrt(2f * brake * gap));
+            actor.speed = Mathf.MoveTowards(actor.speed, target, (target < actor.speed ? brake : actor.accelRate) * dt);
+            float step = Mathf.Min(actor.speed * dt, gap);
+            actor.speed = dt > 1e-5f ? step / dt : 0f;
+            actor.lastBraking = actor.speed < .25f && gap < 4f;
+            actor.lastTurnSignal = actor.laneChangeElapsed < actor.laneChangeDuration ? actor.laneChangeSide : 0;
+            if (step <= 0f) return;
+
+            var oldCell = CellAt(actor.position);
+            actor.distance += step;
+            if (actor.laneChangeElapsed < actor.laneChangeDuration)
+                actor.laneChangeElapsed = Mathf.Min(actor.laneChangeDuration,
+                    actor.laneChangeElapsed + step * actor.laneChangeDuration / actor.laneChangeLength);
+            actor.position = DrivingPosition(actor, 0f);
+            float lookDist = walking ? .35f : 1.8f;
+            Vector3 heading = DrivingPosition(actor, lookDist) - DrivingPosition(actor, -lookDist);
+            AlignToTravel(actor,heading,step);
+
+            var newCell = CellAt(actor.position);
+            if (oldCell != newCell)
+            {
+                if (cells.TryGetValue(oldCell, out var list)) list.Remove(actor);
+                AddToCell(newCell, actor);
+            }
+            // Skip kinematic Rigidbody broadphase sync beyond 450m; update transform directly.
+            actor.root.SetPositionAndRotation(actor.position, Quaternion.LookRotation(actor.forward));
+        }
+
+        private void Advance(Actor actor, float dt) => AdvanceActor(actor, dt, skipStaticProbe: false, deferVisuals: false);
+
+        private void AdvanceActor(Actor actor, float dt, bool skipStaticProbe, bool deferVisuals)
+        {
+            bool walking = actor.lane.walking;
+            obstacleRouteSampleCount = 0;
 
             float gap = float.PositiveInfinity;
             float trafficAheadGap = float.PositiveInfinity;
@@ -1065,11 +2032,16 @@ namespace TeslaRoadster.UI
             {
                 Gate gate = actor.lane.gates[actor.gateIndex];
                 int gateUid = actor.lane.gateUids[actor.gateIndex];
-                float toLine = (float)(actor.gateDistance - actor.distance) - actor.halfLength - .22f;
+                float toLine = (float)(actor.gateDistance - actor.distance) - (gate.stop ? 0f : actor.halfLength + .22f);
                 gateToLine = toLine;
                 if (gate.busStop)
                 {
-                    if (!actor.isBus) NextGate(actor);
+                    if (gate.stop)
+                    {
+                        gap = BusStopGap(actor,gate.stop,toLine,dt);
+                        if (!float.IsPositiveInfinity(gap)) leadSpeed=0;
+                    }
+                    else if (!actor.isBus) NextGate(actor);
                     else if (actor.dwelling && Time.time >= actor.dwellUntil)
                     {
                         actor.dwelling = false;
@@ -1111,6 +2083,8 @@ namespace TeslaRoadster.UI
             }
 
             // Longitudinal car-following AND cross-modal yield to pedestrians already on roadway.
+            bool walkerCloseBehind = false;
+            bool yieldForEmergency = false;
             foreach (var other in Nearby(actor.position, CellSize))
             {
                 if (other == actor) continue;
@@ -1121,6 +2095,10 @@ namespace TeslaRoadster.UI
                 if (other.lane == actor.lane)
                 {
                     float alongLane = Mathf.Repeat((float)((other.distance - actor.distance) % actor.lane.Length), actor.lane.Length);
+                    float behindLane = actor.lane.Length - alongLane;
+                    if (walking && behindLane > .05f && behindLane < 5.5f) walkerCloseBehind = true;
+                    if (!walking && !actor.isEmergency && other.isEmergency && behindLane > .5f && behindLane < 34f && other.speed > actor.speed + .5f)
+                        yieldForEmergency = true;
                     float laneSpace = Mathf.Max(0f, alongLane - actor.halfLength - other.halfLength - (walking ? .35f : VehicleStandstillGap));
                     if (laneSpace < gap) { gap = laneSpace; leadSpeed = other.speed; }
                     if (laneSpace < trafficAheadGap)
@@ -1172,11 +2150,13 @@ namespace TeslaRoadster.UI
                 if (walking && space < actor.speed * .95f) target = Mathf.Min(target, other.speed);
             }
 
+            bool liveWorld = Application.isPlaying && player != null;
             bool playerApproachingBehind = false;
             bool playerPassingLeft = false;
+            float pGap = float.PositiveInfinity;
             if (player != null && playerBody != null && player.gameObject.activeInHierarchy)
             {
-                float pGap = PlayerGap(actor);
+                pGap = PlayerGap(actor);
                 float pFwdSpeed = Mathf.Max(0f, Vector3.Dot(playerBody.linearVelocity, actor.forward));
                 if (pGap < gap) { gap = pGap; leadSpeed = pFwdSpeed; }
                 if (pGap < trafficAheadGap)
@@ -1187,14 +2167,18 @@ namespace TeslaRoadster.UI
                 if (!walking)
                 {
                     Vector3 delta = playerBody.position - actor.position;
-                    if (delta.sqrMagnitude <= 38f * 38f && Mathf.Abs(delta.y) < 3.5f)
+                    if (delta.sqrMagnitude <= 44f * 44f && Mathf.Abs(delta.y) < 3.5f)
                     {
                         float ahead = Vector3.Dot(delta, actor.forward);
                         Vector3 actorRight = new Vector3(actor.forward.z, 0f, -actor.forward.x);
                         float signedSide = Vector3.Dot(delta, actorRight);
-                        if (ahead < -actor.halfLength && Mathf.Abs(signedSide) < actor.halfWidth + 1.4f &&
-                            pFwdSpeed > actor.speed + 2.5f &&
-                            (player.NitroActive || playerBody.linearVelocity.magnitude > actor.cruise * 1.15f))
+                        bool playerHonkedRecently = Time.time - lastPlayerHornTime < 1.5f;
+                        if (ahead < -actor.halfLength && Mathf.Abs(signedSide) < actor.halfWidth + 1.5f &&
+                            (pFwdSpeed > actor.speed + 2.5f ||
+                             player.NitroActive ||
+                             player.HighBeamOn ||
+                             playerHonkedRecently ||
+                             playerBody.linearVelocity.magnitude > actor.cruise * 1.15f))
                         {
                             playerApproachingBehind = true;
                             playerPassingLeft = signedSide < 0f;
@@ -1203,7 +2187,19 @@ namespace TeslaRoadster.UI
                 }
             }
 
-            if (Time.time >= actor.nextObstacleCheck)
+            if (footPlayerPresent)
+            {
+                float footGap = RouteObstacleGap(actor, footPosition, footForward,
+                    AuroraWalkaround.FootRadius, AuroraWalkaround.FootRadius, footVelocity, true);
+                if (footGap < gap) { gap = footGap; leadSpeed = 0f; }
+                if (footGap < trafficAheadGap) { trafficAheadGap = footGap; trafficAheadTarget = 0f; }
+            }
+
+            if (skipStaticProbe)
+            {
+                actor.obstacleStation = double.PositiveInfinity;
+            }
+            else if (Time.time >= actor.nextObstacleCheck)
             {
                 actor.nextObstacleCheck = Time.time + .20f;
                 actor.obstacleStation = actor.distance + StaticObstacleGap(actor);
@@ -1226,17 +2222,19 @@ namespace TeslaRoadster.UI
 
             // Keep the queues in their approach lanes, and pass only where the merge can finish before a crossing.
             actor.laneChangeDelay = Mathf.Max(0f, actor.laneChangeDelay - dt);
-            if (!walking && actor.laneChangeElapsed >= actor.laneChangeDuration &&
+            if (!walking && !skipStaticProbe && actor.laneChangeElapsed >= actor.laneChangeDuration &&
                 actor.laneChangeDelay <= 0f && actor.reservations.Count == 0 && gateToLine > 24f &&
                 !actor.isBus)
             {
                 float lookForPassing = Mathf.Clamp(actor.speed * 2.4f + 12f, 18f, 65f);
                 bool impeded = trafficAheadGap < lookForPassing && trafficAheadTarget < actor.cruise - 1.8f;
-                bool returning = !impeded && !playerApproachingBehind && actor.returnLane != null;
-                if (impeded || playerApproachingBehind || returning)
+                bool yielding = playerApproachingBehind || yieldForEmergency;
+                bool returning = !impeded && !yielding && actor.returnLane != null;
+                if (impeded || yielding || returning)
                 {
                     actor.laneChangeDelay = .18f + (actor.priority % 5) * .025f;
-                    if (TryEvaluateLaneChange(actor, trafficAheadGap, returning, playerApproachingBehind, playerPassingLeft,
+                    if (TryEvaluateLaneChange(actor, trafficAheadGap, returning, yielding,
+                        playerApproachingBehind ? playerPassingLeft : false,
                         out float newGap, out float newLeadSpeed))
                     {
                         gap = newGap;
@@ -1246,10 +2244,169 @@ namespace TeslaRoadster.UI
                 }
             }
 
+            float humanLookYaw = 0f;
+            float humanLookPitch = 0f;
+            bool shieldRain = false;
+            bool holdUmbrella = false;
+            bool holdPhone = false;
+            bool photoTaking = false;
+            bool waving = false;
+            bool startled = false;
+            float lateralVisual = 0f;
+
             if (walking)
             {
+                if (liveWorld)
+                {
+                    float hour = AuroraGameSettings.HasInstance && AuroraGameSettings.Instance != null
+                        ? AuroraGameSettings.Instance.TimeOfDayHours
+                        : 11.5f;
+                    if (hour < 5.2f || hour > 22.5f) target *= 0.86f;
+                    else if ((hour >= 7.0f && hour <= 9.0f) || (hour >= 16.5f && hour <= 18.5f)) target *= 1.08f;
+
+                    float rain = AuroraEnvironmentController.Current != null ? AuroraEnvironmentController.Current.RainIntensity : 0f;
+                    if (rain > .22f)
+                    {
+                        target *= actor.pedPersonality == PedestrianPersonality.Commuter ? 1.32f : 1.18f;
+                        holdUmbrella = (actor.priority % 5) != 0;
+                        shieldRain = !holdUmbrella;
+                        actor.scenicPauseUntil = 0f;
+                    }
+
+                    if (actor.reservations.Count > 0)
+                    {
+                        int resUid = actor.reservations[0].gateUid;
+                        Gate crossGate = (resUid >= 0 && resUid < gateMetas.Length)
+                            ? gateMetas[resUid].gate
+                            : actor.lane.gates[actor.gateIndex];
+                        bool redAtCross = crossGate.signalOffset >= 0 && AuroraTrafficSignal.ColourAt(crossGate.eastWest, crossGate.signalOffset, signalTime) != 2;
+                        bool fastCarNear = playerBody != null && (playerBody.position - actor.position).sqrMagnitude < 34f * 34f &&
+                            playerBody.linearVelocity.magnitude > 7f;
+                        if (redAtCross || fastCarNear)
+                        {
+                            actor.panicJogUntil = Mathf.Max(actor.panicJogUntil, Time.time + 1.2f);
+                        }
+                    }
+
+                    if (Time.time - lastPlayerHornTime < 1.2f)
+                    {
+                        Vector3 toHorn = lastPlayerHornPos - actor.position;
+                        if (toHorn.sqrMagnitude < 24f * 24f && Mathf.Abs(toHorn.y) < 4f)
+                        {
+                            humanLookYaw = Vector3.SignedAngle(actor.forward, Vector3.ProjectOnPlane(toHorn, Vector3.up), Vector3.up);
+                            actor.startleUntil = Mathf.Max(actor.startleUntil, Time.time + .75f);
+                            actor.scenicPauseUntil = 0f;
+                            float fwdProject = Vector3.Dot(actor.position - lastPlayerHornPos, lastPlayerHornForward);
+                            if (actor.reservations.Count > 0 || (fwdProject > 0f && fwdProject < 14f && toHorn.sqrMagnitude < 12f * 12f))
+                            {
+                                actor.panicJogUntil = Mathf.Max(actor.panicJogUntil, Time.time + 2.5f);
+                            }
+                        }
+                    }
+
+                    if (Time.time < actor.panicJogUntil)
+                    {
+                        target = Mathf.Max(target, 2.75f);
+                    }
+                    else if (rain < .20f && actor.reservations.Count == 0 && gateToLine > 10f &&
+                             (actor.pedPersonality == PedestrianPersonality.Relaxed ||
+                              actor.pedPersonality == PedestrianPersonality.Friendly ||
+                              actor.pedPersonality == PedestrianPersonality.Tourist))
+                    {
+                        if (Time.time < actor.scenicPauseUntil)
+                        {
+                            if (walkerCloseBehind) actor.scenicPauseUntil = 0f;
+                            else
+                            {
+                                target = 0f;
+                                humanLookYaw = (actor.priority % 2 == 0 ? 44f : -44f);
+                                if (actor.pedPersonality == PedestrianPersonality.Tourist)
+                                {
+                                    photoTaking = true;
+                                    holdPhone = true;
+                                }
+                            }
+                        }
+                        else if (!walkerCloseBehind && Time.time >= actor.scenicPauseCooldown && actor.speed > .5f)
+                        {
+                            float trigger = actor.pedPersonality == PedestrianPersonality.Tourist ? .024f : .012f;
+                            if (Mathf.Repeat(Time.time * .08f + actor.scanPhase, 1f) < trigger)
+                            {
+                                actor.scenicPauseUntil = Time.time + 2.6f + (actor.priority % 4) * .5f;
+                                actor.scenicPauseCooldown = actor.scenicPauseUntil + 24f + (actor.priority % 7) * 3.2f;
+                            }
+                        }
+                    }
+
+                    if (!holdUmbrella && !photoTaking &&
+                        (actor.pedPersonality == PedestrianPersonality.Commuter || actor.pedPersonality == PedestrianPersonality.Relaxed))
+                    {
+                        if (actor.speed < .25f && intersectionUid >= 0 && gateToLine < 4.5f)
+                        {
+                            holdPhone = (actor.priority % 3) != 0;
+                            humanLookPitch = holdPhone ? 18f : 0f;
+                        }
+                        else if (Mathf.Sin(Time.time * .24f + actor.scanPhase) > .78f && actor.reservations.Count == 0)
+                        {
+                            holdPhone = true;
+                            humanLookPitch = 16f;
+                        }
+                    }
+
+                    if (intersectionUid >= 0 && gateToLine > 0f && gateToLine < 4.5f && actor.speed < .8f)
+                    {
+                        if (!holdPhone) humanLookYaw = Mathf.Sin(Time.time * 2.4f + actor.scanPhase) * 48f;
+                    }
+                    else if (footPlayerPresent)
+                    {
+                        Vector3 toWalker = footPosition - actor.position;
+                        float distSq = toWalker.sqrMagnitude;
+                        if (distSq < 7.0f * 7.0f && Mathf.Abs(toWalker.y) < 3f && Vector3.Dot(toWalker, actor.forward) > -1f)
+                        {
+                            humanLookYaw = Vector3.SignedAngle(actor.forward, Vector3.ProjectOnPlane(toWalker, Vector3.up), Vector3.up);
+                            holdPhone = false;
+                            humanLookPitch = 0f;
+                            if (distSq < 4.0f * 4.0f)
+                            {
+                                Vector3 rightVec = new Vector3(actor.forward.z, 0f, -actor.forward.x);
+                                lateralVisual = Vector3.Dot(toWalker, rightVec) >= 0f ? -.24f : .24f;
+                            }
+                            if (distSq < 4.2f * 4.2f &&
+                                (actor.pedPersonality == PedestrianPersonality.Friendly || (actor.priority % 4) == 0) &&
+                                Time.time > actor.waveUntil + 8f)
+                            {
+                                actor.waveUntil = Time.time + 2.1f;
+                            }
+                        }
+                    }
+                    else if (playerBody != null)
+                    {
+                        Vector3 toCar = playerBody.position - actor.position;
+                        if (toCar.sqrMagnitude < 20f * 20f && Mathf.Abs(toCar.y) < 3f &&
+                            (player.NitroActive || playerBody.linearVelocity.magnitude > 12f))
+                        {
+                            humanLookYaw = Vector3.SignedAngle(actor.forward, Vector3.ProjectOnPlane(toCar, Vector3.up), Vector3.up);
+                            if (actor.pedPersonality == PedestrianPersonality.Tourist && !holdUmbrella)
+                            {
+                                photoTaking = true;
+                                holdPhone = true;
+                            }
+                        }
+                    }
+
+                    if (lateralVisual == 0f && actor.reservations.Count == 0 && gateToLine > 6f &&
+                        (actor.pedPersonality == PedestrianPersonality.Relaxed || actor.pedPersonality == PedestrianPersonality.Friendly))
+                    {
+                        lateralVisual = (actor.priority % 2 == 0 ? 0.13f : -0.13f);
+                    }
+
+                    waving = Time.time < actor.waveUntil;
+                    startled = Time.time < actor.startleUntil;
+                }
+
                 target = Mathf.Min(target, Mathf.Sqrt(2f * deceleration * gap));
-                actor.speed = Mathf.MoveTowards(actor.speed, target, (target < actor.speed ? deceleration : 1.5f) * dt);
+                float pedAccel = (Time.time < actor.panicJogUntil || target > 2.2f) ? 3.2f : 1.5f;
+                actor.speed = Mathf.MoveTowards(actor.speed, target, (target < actor.speed ? deceleration : pedAccel) * dt);
             }
             else
             {
@@ -1314,24 +2471,85 @@ namespace TeslaRoadster.UI
 
             float step = Mathf.Min(actor.speed * dt, gap);
             actor.speed = dt > 1e-5f ? step / dt : 0f;
-            bool animate = viewCamera == null || (viewCamera.position - actor.position).sqrMagnitude < 180f * 180f;
-            if (animate)
+
+            if (!walking && liveWorld)
             {
-                float steerAngle = 0f;
-                if (!walking && actor.speed > .05f)
+                bool blockedAtGreen = pGap < 6.8f && actor.speed < 1.0f &&
+                    playerBody != null && playerBody.linearVelocity.sqrMagnitude < 6.25f &&
+                    (intersectionUid < 0 || CanProceedOnSignal(actor, actor.lane.gates[actor.gateIndex], gateToLine));
+                if (blockedAtGreen) actor.blockedByPlayerTime += dt;
+                else actor.blockedByPlayerTime = Mathf.Max(0f, actor.blockedByPlayerTime - dt * 1.5f);
+
+                float hornWait = actor.driverPersonality == DriverPersonality.Assertive ? 1.9f
+                    : (actor.driverPersonality == DriverPersonality.Normal ? 2.8f : 4.2f);
+                if (actor.blockedByPlayerTime >= hornWait && Time.time >= actor.nextHornTime && Time.time >= globalNpcHornCooldown &&
+                    viewCamera != null && (viewCamera.position - actor.position).sqrMagnitude < 32f * 32f)
                 {
-                    float axle = Mathf.Clamp(actor.halfLength * .8f, .65f, 3f);
-                    Vector3 middle = DrivingPosition(actor, axle);
-                    Vector3 next = DrivingPosition(actor, axle * 2f);
-                    steerAngle = Mathf.Clamp(Vector3.SignedAngle(middle - actor.position, next - middle, Vector3.up), -34f, 34f);
+                    AuroraAudioSystem.Current?.PlayNpcHorn(actor.position, actor.hornPitch, .44f);
+                    actor.nextHornTime = Time.time + 9.5f + (actor.priority % 5) * 1.4f;
+                    globalNpcHornCooldown = Time.time + 2.4f;
+                    if (actor.driverPersonality == DriverPersonality.Assertive)
+                        actor.highBeamFlashUntil = Time.time + .55f;
                 }
-                actor.visuals.Step(step, actor.speed, dt, steerAngle);
             }
-            if (!walking)
+
+            float accelMs2 = dt > 1e-4f ? (actor.speed - previousSpeed) / dt : 0f;
+            if (walking)
+            {
+                actor.lookYaw = humanLookYaw;
+                actor.lookPitch = humanLookPitch;
+                actor.shieldRain = shieldRain;
+                actor.holdUmbrella = holdUmbrella;
+                actor.holdPhone = holdPhone;
+                actor.photoTaking = photoTaking;
+                actor.visualLateralShift = lateralVisual;
+                actor.waving = waving;
+                actor.startled = startled;
+            }
+            else
             {
                 bool braking = previousSpeed - actor.speed > .8f * dt || (actor.speed < .25f && gap < 4f) || actor.dwelling;
                 if (actor.laneChangeElapsed < actor.laneChangeDuration) turnSignal = actor.laneChangeSide;
-                actor.visuals.UpdateIndicators(braking, turnSignal, animate, Time.time);
+                else if (actor.indicatedLane != null && trafficClock <= actor.indicationExpiry) turnSignal=actor.indicatedSide;
+                actor.lastAccelMs2 = accelMs2;
+                actor.lastBraking = braking;
+                actor.lastTurnSignal = turnSignal;
+                actor.visualStepAccum += step;
+
+                if (!deferVisuals)
+                {
+                    float camDistSq = viewCamera != null ? (viewCamera.position - actor.position).sqrMagnitude : 0f;
+                    bool animate = viewCamera == null || camDistSq < 180f * 180f;
+                    float steerAngle = 0f;
+                    if (animate)
+                    {
+                        if (actor.speed > .05f)
+                        {
+                            float axle = Mathf.Clamp(actor.halfLength * .8f, .65f, 3f);
+                            Vector3 middle = DrivingPosition(actor, axle);
+                            Vector3 next = DrivingPosition(actor, axle * 2f);
+                            steerAngle = Mathf.Clamp(Vector3.SignedAngle(middle - actor.position, next - middle, Vector3.up), -34f, 34f);
+                        }
+                        if (viewCamera == null || camDistSq < 75f * 75f)
+                        {
+                            float lateralDrift = (liveWorld && actor.laneChangeElapsed >= actor.laneChangeDuration && actor.speed > 2f)
+                                ? Mathf.Sin(Time.time * .45f + actor.driftPhase) * .07f
+                                : 0f;
+                            actor.visuals.ApplyVehicleBodyMotion(accelMs2, actor.speed, steerAngle, lateralDrift, dt);
+                        }
+                        actor.visuals.Step(step, actor.speed, dt, steerAngle);
+                    }
+                    if (actor.trafficDriver != null)
+                    {
+                        Vector3 lookPos = Vector3.zero;
+                        bool hasLook = camDistSq < 36f * 36f && TryDriverLookTarget(actor, out lookPos);
+                        actor.trafficDriver.Step(camDistSq, step, actor.speed, steerAngle, accelMs2, dt, lookPos, hasLook);
+                    }
+                    bool darkHeadlights = (AuroraEnvironmentController.Current != null && AuroraEnvironmentController.Current.ShouldAutoHeadlights)
+                        || Time.time < actor.highBeamFlashUntil;
+                    actor.visuals.UpdateIndicatorsWithHeadlights(braking, turnSignal, animate, Time.time, darkHeadlights);
+                    actor.visualStepAccum = 0f;
+                }
             }
             if (step <= 0f) return;
 
@@ -1344,7 +2562,7 @@ namespace TeslaRoadster.UI
             float lookDist = walking ? .35f : Mathf.Clamp(actor.halfLength * .55f + actor.speed * .10f, .9f, 3f);
             actor.position = DrivingPosition(actor, 0f);
             Vector3 heading = DrivingPosition(actor, lookDist) - DrivingPosition(actor, -lookDist);
-            if (heading.sqrMagnitude > .0001f) actor.forward = heading.normalized;
+            AlignToTravel(actor,heading,step);
 
             var newCell = CellAt(actor.position);
             if (oldCell != newCell)
@@ -1354,6 +2572,14 @@ namespace TeslaRoadster.UI
             }
             actor.body.MovePosition(actor.position);
             actor.body.MoveRotation(Quaternion.LookRotation(actor.forward));
+        }
+
+        private static void AlignToTravel(Actor actor,Vector3 heading,float metres)
+        {
+            if (heading.sqrMagnitude<.0001f) return;
+            if (actor.lane.walking) actor.forward=heading.normalized;
+            else actor.forward=Vector3.RotateTowards(actor.forward,heading.normalized,
+                metres/Mathf.Max(3.6f,actor.halfLength*1.55f),0).normalized;
         }
 
         private static Vector3 LanePosition(Lane lane, double distance, float offset, float fraction)
@@ -1381,7 +2607,7 @@ namespace TeslaRoadster.UI
 
             // Prefer overtaking on the left when impeded, or moving away from a passing player.
             bool firstRight = yielding && playerPassingLeft;
-            float mergeLength = Mathf.Clamp(actor.speed * LaneChangeDuration, 8f, 45f);
+            float mergeLength = Mathf.Clamp(actor.speed * 2.8f, 29f, 76f);
             float gateClearance = Mathf.Max(24f, mergeLength + 8f);
             if (NextGateDistance(actor.lane, (float)(actor.distance % actor.lane.Length), actor.halfLength) <= gateClearance)
                 return false;
@@ -1391,10 +2617,13 @@ namespace TeslaRoadster.UI
                 if (!TryGetAdjacentLane(actor.lane, actor.distance, goRight, out Lane targetLane, out float targetStation, out float lateral))
                     continue;
                 if (returning && targetLane != actor.returnLane) continue;
+                if (!Permitted(actor.modelName,targetLane)) continue;
 
                 if (!TryGetAdjacentLane(actor.lane, actor.distance + mergeLength, goRight, out Lane aheadLane, out _, out _) ||
                     aheadLane != targetLane)
                     continue;
+                if (!TryGetAdjacentLane(actor.lane, actor.distance + mergeLength*.5f, goRight,out var middleLane,out _,out float midOffset) ||
+                    middleLane!=targetLane || Mathf.Abs(midOffset-lateral)>.45f) continue;
 
                 if (NextGateDistance(targetLane, targetStation, actor.halfLength) <= gateClearance) continue;
 
@@ -1495,6 +2724,16 @@ namespace TeslaRoadster.UI
                 float staticTargetGap = ProbeLaneStaticGap(actor, targetLane, targetStation, actor.position, staticProbeRange, -lateral, mergeLength);
                 if (staticTargetGap < staticProbeRange) continue;
 
+                if (actor.indicatedLane != targetLane || trafficClock > actor.indicationExpiry)
+                {
+                    actor.indicatedLane = targetLane;
+                    actor.indicatedSide = goRight ? 1 : -1;
+                    actor.indicateSince = trafficClock;
+                }
+                actor.indicationExpiry = trafficClock + .48f;
+                if (trafficClock - actor.indicateSince < 1.3f) return false;
+                actor.indicatedLane = null;
+
                 // Commit smooth lane change while updating actor route & gate state cleanly.
                 actor.returnLane = returning || targetLane == actor.returnLane ? null : actor.returnLane ?? actor.lane;
                 actor.lane = targetLane;
@@ -1518,6 +2757,18 @@ namespace TeslaRoadster.UI
 
         private static float MergeRearClearance(float speed, float rearSpeed) =>
             Mathf.Max(8f, Mathf.Max(rearSpeed * .9f + 3f, (rearSpeed - speed) * 2.2f + 4f));
+
+        private static float BusStopGap(Actor actor, AuroraBusStop stop, float toLine, float dt)
+        {
+            if (actor.busService == null || actor.busService.CanPass(stop)) { NextGate(actor); return float.PositiveInfinity; }
+            if (!actor.dwelling && toLine > .10f && (toLine > 1.2f || actor.speed > .45f))
+                return Mathf.Max(0,toLine);
+            actor.dwelling = true;
+            if (!actor.busService.Serve(stop,dt)) return 0f;
+            actor.dwelling = false;
+            NextGate(actor);
+            return float.PositiveInfinity;
+        }
 
         private static bool MergeIntersects(Actor actor, Lane lane, float station, float offset, float length,
             Vector3 obstacle, Vector3 obstacleForward, float halfLength, float halfWidth, Vector3 velocity)
@@ -1546,6 +2797,10 @@ namespace TeslaRoadster.UI
             for (int i = 0; i < lane.gates.Length; i++)
             {
                 if (lane.gates[i].busStop) continue;
+                float entry=lane.stations[lane.gates[i].entryPoint];
+                float exit=lane.stations[lane.gates[i].exitPoint];
+                float travelled=Mathf.Repeat(station-entry,lane.Length);
+                if (travelled <= Mathf.Repeat(exit-entry,lane.Length)+halfLength+5f) return 0f;
                 float d = Mathf.Repeat(lane.stations[lane.gates[i].entryPoint] - station, lane.Length) - halfLength - .22f;
                 if (d >= 0f && d < best) best = d;
             }
@@ -1575,11 +2830,13 @@ namespace TeslaRoadster.UI
             return other.priority < actor.priority;
         }
 
-        private static float LookAhead(Actor actor) =>
-            Mathf.Clamp(Mathf.Max(actor.speed, actor.cruise) * Mathf.Max(actor.speed, actor.cruise) /
-                (actor.lane.walking ? 6f : 9f) + Mathf.Max(actor.speed, actor.cruise) * .5f + 6f, 6f, 72f);
+        private static float LookAhead(Actor actor)
+        {
+            float speed = Mathf.Max(actor.speed, actor.cruise);
+            return Mathf.Clamp(speed * speed / (actor.lane.walking ? 6f : 9f) + speed * .5f + 6f, 6f, MaxObstacleLookAhead);
+        }
 
-        private static float RouteObstacleGap(Actor actor, Vector3 obstacle, Vector3 obstacleForward,
+        private float RouteObstacleGap(Actor actor, Vector3 obstacle, Vector3 obstacleForward,
             float halfLength, float halfWidth, Vector3 velocity, bool predict)
         {
             float range = LookAhead(actor);
@@ -1588,19 +2845,32 @@ namespace TeslaRoadster.UI
             if ((obstacle - actor.position).sqrMagnitude > reach * reach || Mathf.Abs(obstacle.y - actor.position.y) > 3.5f)
                 return float.PositiveInfinity;
             float comfort = actor.lane.walking ? .4f : 1.5f;
-            float segmentLength = actor.lane.walking ? .75f : 3f;
+            float segmentLength = actor.lane.walking ? WalkingObstacleSegment : VehicleObstacleSegment;
             float predictionSpeed = Mathf.Max(.5f, actor.speed);
+            bool movingObstacle = predict && velocity.sqrMagnitude > .01f;
             float gap = float.PositiveInfinity;
             Vector3 start = actor.position;
-            for (float travelled = 0f; travelled < range; travelled += segmentLength)
+            int segment = 0;
+            for (float travelled = 0f; travelled < range; travelled += segmentLength, segment++)
             {
-                float next = Mathf.Min(range, travelled + segmentLength);
-                Vector3 end = DrivingPosition(actor, next);
+                float fullStep = travelled + segmentLength;
+                float next = Mathf.Min(range, fullStep);
+                Vector3 end;
+                if (next == fullStep)
+                {
+                    if (segment == obstacleRouteSampleCount)
+                        obstacleRouteSamples[obstacleRouteSampleCount++] = DrivingPosition(actor, next);
+                    end = obstacleRouteSamples[segment];
+                }
+                else
+                {
+                    end = DrivingPosition(actor, next);
+                }
                 float local = AuroraTrafficAvoidance.FootprintGap(start, end, actor.halfLength + .08f, actor.halfWidth + .08f,
                     obstacle, obstacleForward, halfLength, halfWidth, Vector3.zero);
                 gap = Mathf.Min(gap, travelled + local);
                 float time = travelled / predictionSpeed;
-                if (predict && time < 2.2f && velocity.sqrMagnitude > .01f)
+                if (movingObstacle && time < 2.2f)
                 {
                     float duration = Mathf.Min((next - travelled) / predictionSpeed, 2.2f - time);
                     Vector3 predictedEnd = Vector3.Lerp(start, end, duration * predictionSpeed / (next - travelled));
@@ -1709,8 +2979,15 @@ namespace TeslaRoadster.UI
             int[] conflicts = conflictingGateUids[gateUid];
             if (conflicts.Length > 0)
             {
-                foreach (var other in actors)
+                List<Actor> candidates = actors;
+                if (junctionWaitersActive)
                 {
+                    if (!junctionWaiters.TryGetValue(gate.junction, out candidates) || candidates.Count == 0)
+                        return true;
+                }
+                for (int c = 0; c < candidates.Count; c++)
+                {
+                    Actor other = candidates[c];
                     if (other == actor || !other.readyForGate || other.ticket == 0 || other.ticket >= actor.ticket) continue;
                     bool isConflicting = false;
                     for (int i = 0; i < conflicts.Length; i++)

@@ -1,0 +1,1960 @@
+[
+  {
+    "id": "Townhouse_Teal",
+    "name": "Nhà phố Tiệm Lụa",
+    "group": "Nhà phố & cửa hàng",
+    "collection": "Townhouse_Teal",
+    "vertices": 21251,
+    "triangles": 31001,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -3.547499895095825,
+      -5.51601505279541,
+      0.0
+    ],
+    "bounds_max": [
+      3.547499895095825,
+      4.605000019073486,
+      10.48859977722168
+    ],
+    "dimensions_m": [
+      7.095,
+      10.121,
+      10.489
+    ],
+    "true_window_openings": 11,
+    "individual_roof_tiles": 616,
+    "individual_leaves": 350,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Townhouse_Peach",
+    "name": "Nhà phố Nhà Vườn",
+    "group": "Nhà phố & cửa hàng",
+    "collection": "Townhouse_Peach",
+    "vertices": 21412,
+    "triangles": 31166,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -3.547499895095825,
+      -5.467748165130615,
+      0.0
+    ],
+    "bounds_max": [
+      3.547499895095825,
+      4.605000019073486,
+      10.76039981842041
+    ],
+    "dimensions_m": [
+      7.095,
+      10.073,
+      10.76
+    ],
+    "true_window_openings": 11,
+    "individual_roof_tiles": 616,
+    "individual_leaves": 350,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Bay_Cafe",
+    "name": "Quán cà phê ven vịnh",
+    "group": "Nhà phố & cửa hàng",
+    "collection": "Bay_Cafe",
+    "vertices": 8927,
+    "triangles": 14471,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -4.644999980926514,
+      -4.9375,
+      0.0
+    ],
+    "bounds_max": [
+      4.644999980926514,
+      3.7149999141693115,
+      4.625
+    ],
+    "dimensions_m": [
+      9.29,
+      8.652,
+      4.625
+    ],
+    "true_window_openings": 5,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 350,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Harbour_Market",
+    "name": "Chợ bến tàu",
+    "group": "Nhà phố & cửa hàng",
+    "collection": "Harbour_Market",
+    "vertices": 19975,
+    "triangles": 24519,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -5.622499942779541,
+      -6.148604393005371,
+      0.0
+    ],
+    "bounds_max": [
+      5.622499942779541,
+      4.445000171661377,
+      5.284499645233154
+    ],
+    "dimensions_m": [
+      11.245,
+      10.594,
+      5.284
+    ],
+    "true_window_openings": 7,
+    "individual_roof_tiles": 990,
+    "individual_leaves": 350,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Waterfront_Hotel",
+    "name": "Khách sạn ven vịnh",
+    "group": "Nhà phố & cửa hàng",
+    "collection": "Waterfront_Hotel",
+    "vertices": 40148,
+    "triangles": 68416,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -6.230000019073486,
+      -5.949999809265137,
+      0.0
+    ],
+    "bounds_max": [
+      6.199999809265137,
+      4.809999942779541,
+      16.704999923706055
+    ],
+    "dimensions_m": [
+      12.43,
+      10.76,
+      16.705
+    ],
+    "true_window_openings": 19,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 1190,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Pit_Garage",
+    "name": "Xưởng và khu pit trường đua",
+    "group": "Trường đua",
+    "collection": "Pit_Garage",
+    "vertices": 6836,
+    "triangles": 11944,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -8.039999961853027,
+      -5.46999979019165,
+      0.0
+    ],
+    "bounds_max": [
+      8.039999961853027,
+      4.349999904632568,
+      7.019999980926514
+    ],
+    "dimensions_m": [
+      16.08,
+      9.82,
+      7.02
+    ],
+    "true_window_openings": 6,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Street_Lamp",
+    "name": "Đèn đường",
+    "group": "Hạ tầng & tiện ích",
+    "collection": "Street_Lamp",
+    "vertices": 320,
+    "triangles": 584,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -0.24500000476837158,
+      -1.649999976158142,
+      0.0
+    ],
+    "bounds_max": [
+      0.24500000476837158,
+      0.24500000476837158,
+      6.264999866485596
+    ],
+    "dimensions_m": [
+      0.49,
+      1.895,
+      6.265
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Traffic_Signal",
+    "name": "Cột đèn tín hiệu",
+    "group": "Hạ tầng & tiện ích",
+    "collection": "Traffic_Signal",
+    "vertices": 816,
+    "triangles": 1520,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -0.32499998807907104,
+      -0.546999990940094,
+      0.0
+    ],
+    "bounds_max": [
+      3.630000114440918,
+      0.32499998807907104,
+      5.789999961853027
+    ],
+    "dimensions_m": [
+      3.955,
+      0.872,
+      5.79
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Bus_Shelter",
+    "name": "Nhà chờ xe buýt",
+    "group": "Hạ tầng & tiện ích",
+    "collection": "Bus_Shelter",
+    "vertices": 2049,
+    "triangles": 3185,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -2.0999999046325684,
+      -0.9520000219345093,
+      0.0
+    ],
+    "bounds_max": [
+      2.0999999046325684,
+      0.8500000238418579,
+      2.875
+    ],
+    "dimensions_m": [
+      4.2,
+      1.802,
+      2.875
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Bench",
+    "name": "Ghế vỉa hè",
+    "group": "Hạ tầng & tiện ích",
+    "collection": "Bench",
+    "vertices": 1280,
+    "triangles": 2348,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -0.9750000238418579,
+      -0.32499998807907104,
+      0.0
+    ],
+    "bounds_max": [
+      0.9750000238418579,
+      0.39722684025764465,
+      0.9465344548225403
+    ],
+    "dimensions_m": [
+      1.95,
+      0.722,
+      0.947
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Street_Bin",
+    "name": "Thùng rác",
+    "group": "Hạ tầng & tiện ích",
+    "collection": "Street_Bin",
+    "vertices": 532,
+    "triangles": 858,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -0.2849999964237213,
+      -0.28700000047683716,
+      0.0
+    ],
+    "bounds_max": [
+      0.2849999964237213,
+      0.2849999964237213,
+      0.8960000276565552
+    ],
+    "dimensions_m": [
+      0.57,
+      0.572,
+      0.896
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Bollard",
+    "name": "Trụ chắn vỉa hè",
+    "group": "Hạ tầng & tiện ích",
+    "collection": "Bollard",
+    "vertices": 186,
+    "triangles": 356,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -0.15000000596046448,
+      -0.15000000596046448,
+      0.0
+    ],
+    "bounds_max": [
+      0.15000000596046448,
+      0.15000000596046448,
+      0.7540000081062317
+    ],
+    "dimensions_m": [
+      0.3,
+      0.3,
+      0.754
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Palm",
+    "name": "Cây cọ ven biển",
+    "group": "Cây xanh",
+    "collection": "Palm",
+    "vertices": 17264,
+    "triangles": 16216,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -2.5157461166381836,
+      -3.397101402282715,
+      -0.0013775102561339736
+    ],
+    "bounds_max": [
+      3.7553634643554688,
+      2.9864091873168945,
+      8.10760498046875
+    ],
+    "dimensions_m": [
+      6.271,
+      6.384,
+      8.109
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 1748,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Pine",
+    "name": "Cây thông đường đèo",
+    "group": "Cây xanh",
+    "collection": "Pine",
+    "vertices": 393656,
+    "triangles": 327096,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -2.360593795776367,
+      -2.5662543773651123,
+      -0.009195083752274513
+    ],
+    "bounds_max": [
+      2.705016613006592,
+      2.654165506362915,
+      7.700625896453857
+    ],
+    "dimensions_m": [
+      5.066,
+      5.22,
+      7.71
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 76200,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Race_Barrier",
+    "name": "Rào chắn trường đua",
+    "group": "Hạ tầng & tiện ích",
+    "collection": "Race_Barrier",
+    "vertices": 1440,
+    "triangles": 2700,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -1.1269999742507935,
+      -0.38499999046325684,
+      0.0
+    ],
+    "bounds_max": [
+      1.1269999742507935,
+      0.38499999046325684,
+      0.7799999713897705
+    ],
+    "dimensions_m": [
+      2.254,
+      0.77,
+      0.78
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Shop_Bakery",
+    "name": "Tiệm bánh Aurora",
+    "group": "Nhà phố & cửa hàng",
+    "collection": "Shop_Bakery",
+    "vertices": 35792,
+    "triangles": 53866,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -4.300000190734863,
+      -5.085000038146973,
+      0.0
+    ],
+    "bounds_max": [
+      4.300000190734863,
+      4.306153297424316,
+      9.829999923706055
+    ],
+    "dimensions_m": [
+      8.6,
+      9.391,
+      9.83
+    ],
+    "true_window_openings": 24,
+    "individual_roof_tiles": 840,
+    "individual_leaves": 640,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Shop_Bookstore",
+    "name": "Nhà sách Hải Vân",
+    "group": "Nhà phố & cửa hàng",
+    "collection": "Shop_Bookstore",
+    "vertices": 32480,
+    "triangles": 60588,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -4.699999809265137,
+      -5.045000076293945,
+      0.0
+    ],
+    "bounds_max": [
+      4.699999809265137,
+      4.400000095367432,
+      10.600000381469727
+    ],
+    "dimensions_m": [
+      9.4,
+      9.445,
+      10.6
+    ],
+    "true_window_openings": 36,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Shop_Pharmacy",
+    "name": "Nhà thuốc An Khang",
+    "group": "Nhà phố & cửa hàng",
+    "collection": "Shop_Pharmacy",
+    "vertices": 27116,
+    "triangles": 50452,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -4.099999904632568,
+      -4.989999771118164,
+      0.0
+    ],
+    "bounds_max": [
+      4.099999904632568,
+      4.199999809265137,
+      11.180000305175781
+    ],
+    "dimensions_m": [
+      8.2,
+      9.19,
+      11.18
+    ],
+    "true_window_openings": 32,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Shop_Seafood_Bistro",
+    "name": "Nhà hàng Biển Xanh",
+    "group": "Nhà phố & cửa hàng",
+    "collection": "Shop_Seafood_Bistro",
+    "vertices": 37193,
+    "triangles": 58579,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -6.199999809265137,
+      -5.565000057220459,
+      0.0
+    ],
+    "bounds_max": [
+      6.199999809265137,
+      4.800000190734863,
+      9.470000267028809
+    ],
+    "dimensions_m": [
+      12.4,
+      10.365,
+      9.47
+    ],
+    "true_window_openings": 24,
+    "individual_roof_tiles": 1000,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Shop_Fashion_Boutique",
+    "name": "Thời trang Ánh Dương",
+    "group": "Nhà phố & cửa hàng",
+    "collection": "Shop_Fashion_Boutique",
+    "vertices": 33432,
+    "triangles": 62086,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -5.099999904632568,
+      -5.369999885559082,
+      0.0
+    ],
+    "bounds_max": [
+      5.099999904632568,
+      4.5,
+      12.800000190734863
+    ],
+    "dimensions_m": [
+      10.2,
+      9.87,
+      12.8
+    ],
+    "true_window_openings": 36,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Shop_EV_Showroom",
+    "name": "Showroom Xe Điện",
+    "group": "Nhà phố & cửa hàng",
+    "collection": "Shop_EV_Showroom",
+    "vertices": 28746,
+    "triangles": 53360,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -6.800000190734863,
+      -5.880000114440918,
+      0.0
+    ],
+    "bounds_max": [
+      6.800000190734863,
+      5.0,
+      8.779999732971191
+    ],
+    "dimensions_m": [
+      13.6,
+      10.88,
+      8.78
+    ],
+    "true_window_openings": 33,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Shop_Gelato_Tea",
+    "name": "Trà & Kem Ven Vịnh",
+    "group": "Nhà phố & cửa hàng",
+    "collection": "Shop_Gelato_Tea",
+    "vertices": 25517,
+    "triangles": 46179,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -4.0,
+      -4.90500020980835,
+      0.0
+    ],
+    "bounds_max": [
+      4.0,
+      4.099999904632568,
+      8.90999984741211
+    ],
+    "dimensions_m": [
+      8.0,
+      9.005,
+      8.91
+    ],
+    "true_window_openings": 23,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 200,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Shop_Convenience",
+    "name": "Siêu thị Mini 24H",
+    "group": "Nhà phố & cửa hàng",
+    "collection": "Shop_Convenience",
+    "vertices": 31956,
+    "triangles": 59574,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -5.300000190734863,
+      -5.199999809265137,
+      0.0
+    ],
+    "bounds_max": [
+      5.300000190734863,
+      4.400000095367432,
+      11.600000381469727
+    ],
+    "dimensions_m": [
+      10.6,
+      9.6,
+      11.6
+    ],
+    "true_window_openings": 34,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Shop_Electronics",
+    "name": "Trung tâm Công nghệ",
+    "group": "Nhà phố & cửa hàng",
+    "collection": "Shop_Electronics",
+    "vertices": 32932,
+    "triangles": 61162,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -5.699999809265137,
+      -5.440000057220459,
+      0.0
+    ],
+    "bounds_max": [
+      5.699999809265137,
+      4.599999904632568,
+      13.399999618530273
+    ],
+    "dimensions_m": [
+      11.4,
+      10.04,
+      13.4
+    ],
+    "true_window_openings": 42,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Shop_Florist_Studio",
+    "name": "Tiệm hoa Đảo Ngọc",
+    "group": "Nhà phố & cửa hàng",
+    "collection": "Shop_Florist_Studio",
+    "vertices": 38706,
+    "triangles": 55230,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -4.199999809265137,
+      -4.980000019073486,
+      0.0
+    ],
+    "bounds_max": [
+      4.199999809265137,
+      4.207767009735107,
+      9.675000190734863
+    ],
+    "dimensions_m": [
+      8.4,
+      9.188,
+      9.675
+    ],
+    "true_window_openings": 24,
+    "individual_roof_tiles": 888,
+    "individual_leaves": 1340,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Shop_Art_Gallery",
+    "name": "Phòng tranh Aurora",
+    "group": "Nhà phố & cửa hàng",
+    "collection": "Shop_Art_Gallery",
+    "vertices": 25842,
+    "triangles": 47746,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -5.400000095367432,
+      -4.78000020980835,
+      0.0
+    ],
+    "bounds_max": [
+      5.400000095367432,
+      4.5,
+      10.380000114440918
+    ],
+    "dimensions_m": [
+      10.8,
+      9.28,
+      10.38
+    ],
+    "true_window_openings": 22,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Shop_Sport_Moto",
+    "name": "Thể thao Tốc độ",
+    "group": "Nhà phố & cửa hàng",
+    "collection": "Shop_Sport_Moto",
+    "vertices": 28656,
+    "triangles": 53254,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -5.900000095367432,
+      -5.570000171661377,
+      0.0
+    ],
+    "bounds_max": [
+      5.900000095367432,
+      4.699999809265137,
+      11.0
+    ],
+    "dimensions_m": [
+      11.8,
+      10.27,
+      11.0
+    ],
+    "true_window_openings": 33,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Residence_Limestone_Villa",
+    "name": "Biệt thự phố đá vôi",
+    "group": "Nhà ở",
+    "collection": "Residence_Limestone_Villa",
+    "vertices": 47138,
+    "triangles": 76208,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -4.400000095367432,
+      -5.188257217407227,
+      0.0
+    ],
+    "bounds_max": [
+      4.400000095367432,
+      4.5,
+      11.454999923706055
+    ],
+    "dimensions_m": [
+      8.8,
+      9.688,
+      11.455
+    ],
+    "true_window_openings": 35,
+    "individual_roof_tiles": 864,
+    "individual_leaves": 520,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Residence_Terracotta_Row",
+    "name": "Nhà phố đất nung 4 tầng",
+    "group": "Nhà ở",
+    "collection": "Residence_Terracotta_Row",
+    "vertices": 50788,
+    "triangles": 83360,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -3.9000000953674316,
+      -5.128856182098389,
+      0.0
+    ],
+    "bounds_max": [
+      3.9000000953674316,
+      4.400000095367432,
+      14.255000114440918
+    ],
+    "dimensions_m": [
+      7.8,
+      9.529,
+      14.255
+    ],
+    "true_window_openings": 44,
+    "individual_roof_tiles": 768,
+    "individual_leaves": 560,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Residence_Modern_Loft",
+    "name": "Nhà phố đương đại 4 tầng",
+    "group": "Nhà ở",
+    "collection": "Residence_Modern_Loft",
+    "vertices": 43212,
+    "triangles": 74248,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -4.800000190734863,
+      -4.980000019073486,
+      0.0
+    ],
+    "bounds_max": [
+      4.800000190734863,
+      4.599999904632568,
+      14.789999961853027
+    ],
+    "dimensions_m": [
+      9.6,
+      9.58,
+      14.79
+    ],
+    "true_window_openings": 40,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 1260,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Residence_Corner_Midrise",
+    "name": "Chung cư ven vịnh 5 tầng",
+    "group": "Nhà ở",
+    "collection": "Residence_Corner_Midrise",
+    "vertices": 73536,
+    "triangles": 132700,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -7.800000190734863,
+      -6.2507781982421875,
+      0.0
+    ],
+    "bounds_max": [
+      7.800000190734863,
+      5.5,
+      18.200000762939453
+    ],
+    "dimensions_m": [
+      15.6,
+      11.751,
+      18.2
+    ],
+    "true_window_openings": 65,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 960,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Race_Grandstand",
+    "name": "Khán đài chính Aurora",
+    "group": "Trường đua",
+    "collection": "Race_Grandstand",
+    "vertices": 49391,
+    "triangles": 91713,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -27.0,
+      -7.5,
+      0.0
+    ],
+    "bounds_max": [
+      27.0,
+      7.5,
+      14.5
+    ],
+    "dimensions_m": [
+      54.0,
+      15.0,
+      14.5
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Race_Control_Tower",
+    "name": "Tháp điều hành trường đua",
+    "group": "Trường đua",
+    "collection": "Race_Control_Tower",
+    "vertices": 34992,
+    "triangles": 64796,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -13.0,
+      -6.5,
+      0.0
+    ],
+    "bounds_max": [
+      13.0,
+      6.5,
+      23.0
+    ],
+    "dimensions_m": [
+      26.0,
+      13.0,
+      23.0
+    ],
+    "true_window_openings": 28,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Race_Start_Gantry",
+    "name": "Cổng xuất phát trường đua",
+    "group": "Trường đua",
+    "collection": "Race_Start_Gantry",
+    "vertices": 12012,
+    "triangles": 20980,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -15.0,
+      -1.7999999523162842,
+      0.0
+    ],
+    "bounds_max": [
+      15.0,
+      1.7999999523162842,
+      9.199999809265137
+    ],
+    "dimensions_m": [
+      30.0,
+      3.6,
+      9.2
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Aurora_Shopping_Mall",
+    "name": "Trung tâm thương mại Aurora Plaza",
+    "group": "Công trình đô thị",
+    "collection": "Aurora_Shopping_Mall",
+    "vertices": 92246,
+    "triangles": 165432,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -23.0,
+      -13.0,
+      0.0
+    ],
+    "bounds_max": [
+      23.0,
+      13.0,
+      16.81968116760254
+    ],
+    "dimensions_m": [
+      46.0,
+      26.0,
+      16.82
+    ],
+    "true_window_openings": 88,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 1190,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Bay_Convention_Center",
+    "name": "Trung tâm hội nghị ven vịnh",
+    "group": "Công trình đô thị",
+    "collection": "Bay_Convention_Center",
+    "vertices": 38181,
+    "triangles": 68443,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -22.0,
+      -12.0,
+      0.0
+    ],
+    "bounds_max": [
+      22.0,
+      12.0,
+      15.199999809265137
+    ],
+    "dimensions_m": [
+      44.0,
+      24.0,
+      15.2
+    ],
+    "true_window_openings": 36,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 420,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Coastal_Apartment_Tower",
+    "name": "Chung cư cao tầng ven vịnh",
+    "group": "Công trình đô thị",
+    "collection": "Coastal_Apartment_Tower",
+    "vertices": 136111,
+    "triangles": 243593,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -11.0,
+      -8.0,
+      0.0
+    ],
+    "bounds_max": [
+      11.0,
+      8.0,
+      31.5
+    ],
+    "dimensions_m": [
+      22.0,
+      16.0,
+      31.5
+    ],
+    "true_window_openings": 124,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 2030,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Office_Headquarters",
+    "name": "Tòa tháp văn phòng Aurora",
+    "group": "Công trình đô thị",
+    "collection": "Office_Headquarters",
+    "vertices": 84650,
+    "triangles": 157434,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -12.0,
+      -9.0,
+      0.0
+    ],
+    "bounds_max": [
+      12.0,
+      9.0,
+      27.5
+    ],
+    "dimensions_m": [
+      24.0,
+      18.0,
+      27.5
+    ],
+    "true_window_openings": 97,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Harbour_Terminal",
+    "name": "Nhà ga bến cảng & Hải đăng",
+    "group": "Công trình đô thị",
+    "collection": "Harbour_Terminal",
+    "vertices": 84131,
+    "triangles": 107741,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -18.0,
+      -8.0,
+      0.0
+    ],
+    "bounds_max": [
+      18.0,
+      8.0,
+      19.5
+    ],
+    "dimensions_m": [
+      36.0,
+      16.0,
+      19.5
+    ],
+    "true_window_openings": 19,
+    "individual_roof_tiles": 4451,
+    "individual_leaves": 210,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Park_Fountain",
+    "name": "Đài phun nước đá cẩm thạch 3 tầng",
+    "group": "Công viên",
+    "collection": "Park_Fountain",
+    "vertices": 2774,
+    "triangles": 5264,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -4.199999809265137,
+      -4.199999809265137,
+      0.0
+    ],
+    "bounds_max": [
+      4.199999809265137,
+      4.199999809265137,
+      4.199999809265137
+    ],
+    "dimensions_m": [
+      8.4,
+      8.4,
+      4.2
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Park_Gazebo",
+    "name": "Chòi nghỉ bát giác mái ngói",
+    "group": "Công viên",
+    "collection": "Park_Gazebo",
+    "vertices": 13539,
+    "triangles": 19242,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -3.5999999046325684,
+      -3.5999999046325684,
+      0.0
+    ],
+    "bounds_max": [
+      3.5999999046325684,
+      3.5999999046325684,
+      5.800000190734863
+    ],
+    "dimensions_m": [
+      7.2,
+      7.2,
+      5.8
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 576,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Park_Pergola",
+    "name": "Giàn hoa gỗ vòm dạo mát",
+    "group": "Công viên",
+    "collection": "Park_Pergola",
+    "vertices": 24856,
+    "triangles": 27320,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -5.199999809265137,
+      -2.0999999046325684,
+      0.0
+    ],
+    "bounds_max": [
+      5.199999809265137,
+      2.113168716430664,
+      3.645533800125122
+    ],
+    "dimensions_m": [
+      10.4,
+      4.213,
+      3.646
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 3558,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Park_Playground",
+    "name": "Khu vui chơi trẻ em liên hoàn",
+    "group": "Công viên",
+    "collection": "Park_Playground",
+    "vertices": 4776,
+    "triangles": 7896,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -5.800000190734863,
+      -4.300000190734863,
+      0.0
+    ],
+    "bounds_max": [
+      5.800000190734863,
+      4.300000190734863,
+      4.480000019073486
+    ],
+    "dimensions_m": [
+      11.6,
+      8.6,
+      4.48
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 80,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Park_Sculpture",
+    "name": "Tượng nghệ thuật Cánh Buồm Aurora",
+    "group": "Công viên",
+    "collection": "Park_Sculpture",
+    "vertices": 1528,
+    "triangles": 2640,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -2.0999999046325684,
+      -2.0999999046325684,
+      0.0
+    ],
+    "bounds_max": [
+      2.0999999046325684,
+      2.0999999046325684,
+      5.591493606567383
+    ],
+    "dimensions_m": [
+      4.2,
+      4.2,
+      5.591
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Park_Flowerbed",
+    "name": "Bồn hoa cảnh đa sắc",
+    "group": "Công viên",
+    "collection": "Park_Flowerbed",
+    "vertices": 5052,
+    "triangles": 5092,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -3.200000047683716,
+      -1.399999976158142,
+      0.0
+    ],
+    "bounds_max": [
+      3.200000047683716,
+      1.399999976158142,
+      1.2223129272460938
+    ],
+    "dimensions_m": [
+      6.4,
+      2.8,
+      1.222
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 812,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Park_Kiosk",
+    "name": "Quầy giải khát công viên Cà Phê Vườn",
+    "group": "Công viên",
+    "collection": "Park_Kiosk",
+    "vertices": 11193,
+    "triangles": 15642,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -3.4000000953674316,
+      -2.799999952316284,
+      0.0
+    ],
+    "bounds_max": [
+      3.4000000953674316,
+      2.799999952316284,
+      3.9000000953674316
+    ],
+    "dimensions_m": [
+      6.8,
+      5.6,
+      3.9
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 396,
+    "individual_leaves": 53,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Park_Exercise_Set",
+    "name": "Khu thể dục công viên và bàn cờ đá",
+    "group": "Công viên",
+    "collection": "Park_Exercise_Set",
+    "vertices": 3824,
+    "triangles": 7176,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -3.5,
+      -2.4000000953674316,
+      0.0
+    ],
+    "bounds_max": [
+      3.5,
+      2.4000000953674316,
+      2.4019999504089355
+    ],
+    "dimensions_m": [
+      7.0,
+      4.8,
+      2.402
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Park_Shade_Tree",
+    "name": "Cây cổ thụ bóng mát tán rộng",
+    "group": "Cây xanh",
+    "collection": "Park_Shade_Tree",
+    "vertices": 66792,
+    "triangles": 55428,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -4.298468589782715,
+      -4.220501899719238,
+      -0.07221715152263641
+    ],
+    "bounds_max": [
+      4.222474575042725,
+      3.9865355491638184,
+      6.8743391036987305
+    ],
+    "dimensions_m": [
+      8.521,
+      8.207,
+      6.947
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 12960,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Mountain_Rock_Cluster",
+    "name": "Cụm đá tảng và vách đá sườn đèo",
+    "group": "Đèo núi",
+    "collection": "Mountain_Rock_Cluster",
+    "vertices": 5017,
+    "triangles": 4764,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -4.866121768951416,
+      -3.6335651874542236,
+      0.0
+    ],
+    "bounds_max": [
+      4.973743438720703,
+      3.622760057449341,
+      5.400000095367432
+    ],
+    "dimensions_m": [
+      9.84,
+      7.256,
+      5.4
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 871,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Mountain_Overlook_Lodge",
+    "name": "Trạm dừng Đèo Rừng Thông",
+    "group": "Đèo núi",
+    "collection": "Mountain_Overlook_Lodge",
+    "vertices": 58904,
+    "triangles": 70481,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -9.0,
+      -6.0,
+      0.0
+    ],
+    "bounds_max": [
+      9.0,
+      6.0,
+      8.800000190734863
+    ],
+    "dimensions_m": [
+      18.0,
+      12.0,
+      8.8
+    ],
+    "true_window_openings": 16,
+    "individual_roof_tiles": 3307,
+    "individual_leaves": 640,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Mountain_Viewing_Deck",
+    "name": "Đài vọng cảnh gỗ sườn đèo",
+    "group": "Đèo núi",
+    "collection": "Mountain_Viewing_Deck",
+    "vertices": 12929,
+    "triangles": 19089,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -7.0,
+      -3.4000000953674316,
+      0.0
+    ],
+    "bounds_max": [
+      7.0,
+      3.4000000953674316,
+      4.875
+    ],
+    "dimensions_m": [
+      14.0,
+      6.8,
+      4.875
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 344,
+    "individual_leaves": 105,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Island_School",
+    "name": "Trường THCS Hải Vân",
+    "group": "Công trình công cộng",
+    "collection": "Island_School",
+    "vertices": 48100,
+    "triangles": 79642,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -24.34000015258789,
+      -17.90999984741211,
+      0.0
+    ],
+    "bounds_max": [
+      45.16999816894531,
+      14.493999481201172,
+      12.930000305175781
+    ],
+    "dimensions_m": [
+      69.51,
+      32.404,
+      12.93
+    ],
+    "true_window_openings": 37,
+    "individual_roof_tiles": 840,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Island_Hospital",
+    "name": "Bệnh viện đảo Aurora",
+    "group": "Công trình công cộng",
+    "collection": "Island_Hospital",
+    "vertices": 38059,
+    "triangles": 68711,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -21.34000015258789,
+      -14.710000038146973,
+      0.0
+    ],
+    "bounds_max": [
+      33.439998626708984,
+      10.84000015258789,
+      20.670000076293945
+    ],
+    "dimensions_m": [
+      54.78,
+      25.55,
+      20.67
+    ],
+    "true_window_openings": 42,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Fire_Station",
+    "name": "Trạm cứu hỏa",
+    "group": "Công trình công cộng",
+    "collection": "Fire_Station",
+    "vertices": 11010,
+    "triangles": 19656,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -17.34000015258789,
+      -6.840000152587891,
+      0.0
+    ],
+    "bounds_max": [
+      20.190000534057617,
+      8.84000015258789,
+      16.280000686645508
+    ],
+    "dimensions_m": [
+      37.53,
+      15.68,
+      16.28
+    ],
+    "true_window_openings": 15,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Bay_Library",
+    "name": "Thư viện ven vịnh",
+    "group": "Công trình công cộng",
+    "collection": "Bay_Library",
+    "vertices": 8417,
+    "triangles": 15463,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -15.399999618530273,
+      -11.859999656677246,
+      0.0
+    ],
+    "bounds_max": [
+      15.399999618530273,
+      6.840000152587891,
+      11.529999732971191
+    ],
+    "dimensions_m": [
+      30.8,
+      18.7,
+      11.53
+    ],
+    "true_window_openings": 8,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "West_Stadium",
+    "name": "Sân vận động Tây Vịnh",
+    "group": "Khu thể thao",
+    "collection": "West_Stadium",
+    "vertices": 85825,
+    "triangles": 138552,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -101.94999694824219,
+      -79.30000305175781,
+      0.0
+    ],
+    "bounds_max": [
+      101.94999694824219,
+      79.30000305175781,
+      40.810001373291016
+    ],
+    "dimensions_m": [
+      203.9,
+      158.6,
+      40.81
+    ],
+    "true_window_openings": 2,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "West_Sports_Arena",
+    "name": "Nhà thi đấu đa năng",
+    "group": "Khu thể thao",
+    "collection": "West_Sports_Arena",
+    "vertices": 163670,
+    "triangles": 304686,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -52.20000076293945,
+      -36.25,
+      0.0
+    ],
+    "bounds_max": [
+      52.20000076293945,
+      36.25,
+      26.25991439819336
+    ],
+    "dimensions_m": [
+      104.4,
+      72.5,
+      26.26
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "West_Aquatic_Centre",
+    "name": "Trung tâm thể thao dưới nước",
+    "group": "Khu thể thao",
+    "collection": "West_Aquatic_Centre",
+    "vertices": 30004,
+    "triangles": 52878,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -49.91999816894531,
+      -35.36000061035156,
+      0.0
+    ],
+    "bounds_max": [
+      49.91999816894531,
+      35.36000061035156,
+      23.98919677734375
+    ],
+    "dimensions_m": [
+      99.84,
+      70.72,
+      23.989
+    ],
+    "true_window_openings": 7,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "West_Flagpole",
+    "name": "Cột cờ khu thể thao",
+    "group": "Khu thể thao",
+    "collection": "West_Flagpole",
+    "vertices": 474,
+    "triangles": 820,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -0.5299999713897705,
+      -0.5299999713897705,
+      0.0
+    ],
+    "bounds_max": [
+      1.5800000429153442,
+      0.5299999713897705,
+      11.4399995803833
+    ],
+    "dimensions_m": [
+      2.11,
+      1.06,
+      11.44
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "West_Banner_Totem",
+    "name": "Trụ chỉ dẫn khu thể thao",
+    "group": "Khu thể thao",
+    "collection": "West_Banner_Totem",
+    "vertices": 1360,
+    "triangles": 2392,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -0.7099999785423279,
+      -0.7749999761581421,
+      0.0
+    ],
+    "bounds_max": [
+      0.7099999785423279,
+      0.7749999761581421,
+      4.619999885559082
+    ],
+    "dimensions_m": [
+      1.42,
+      1.55,
+      4.62
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Rally_Start_Arch",
+    "name": "Cổng Đèo đất Rừng Thông",
+    "group": "Đèo núi",
+    "collection": "Rally_Start_Arch",
+    "vertices": 12207,
+    "triangles": 19947,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -8.600000381469727,
+      -1.100000023841858,
+      0.0
+    ],
+    "bounds_max": [
+      8.600000381469727,
+      1.100000023841858,
+      9.119999885559082
+    ],
+    "dimensions_m": [
+      17.2,
+      2.2,
+      9.12
+    ],
+    "true_window_openings": 0,
+    "individual_roof_tiles": 0,
+    "individual_leaves": 0,
+    "status": "awaiting_user_approval"
+  },
+  {
+    "id": "Airport_Runway",
+    "name": "Đường băng sân bay",
+    "group": "Sân bay",
+    "collection": "Airport_Runway",
+    "vertices": 20665,
+    "triangles": 39131,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -26.5,
+      -1100.0,
+      -0.3050000071525574
+    ],
+    "bounds_max": [
+      26.5,
+      1100.0,
+      0.28999999165534973
+    ],
+    "dimensions_m": [
+      53.0,
+      2200.0,
+      0.595
+    ],
+    "status": "awaiting_user_approval",
+    "true_window_openings": 0
+  },
+  {
+    "id": "Airport_Apron",
+    "name": "Sân đỗ máy bay",
+    "group": "Sân bay",
+    "collection": "Airport_Apron",
+    "vertices": 41178,
+    "triangles": 76632,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      20.0,
+      -1030.0,
+      -0.10999999940395355
+    ],
+    "bounds_max": [
+      337.9849853515625,
+      1030.0,
+      0.925000011920929
+    ],
+    "dimensions_m": [
+      317.985,
+      2060.0,
+      1.035
+    ],
+    "status": "awaiting_user_approval",
+    "true_window_openings": 0
+  },
+  {
+    "id": "Airport_Terminal",
+    "name": "Nhà ga sân bay Aurora",
+    "group": "Sân bay",
+    "collection": "Airport_Terminal",
+    "vertices": 37972,
+    "triangles": 66684,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -47.48500061035156,
+      -110.0,
+      -0.07999999821186066
+    ],
+    "bounds_max": [
+      54.0,
+      110.0,
+      15.960000038146973
+    ],
+    "dimensions_m": [
+      101.485,
+      220.0,
+      16.04
+    ],
+    "status": "awaiting_user_approval",
+    "true_window_openings": 11
+  },
+  {
+    "id": "Airport_Tower",
+    "name": "Tháp không lưu",
+    "group": "Sân bay",
+    "collection": "Airport_Tower",
+    "vertices": 5810,
+    "triangles": 10840,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -8.5,
+      -9.0,
+      0.0
+    ],
+    "bounds_max": [
+      8.5,
+      9.0,
+      46.18000030517578
+    ],
+    "dimensions_m": [
+      17.0,
+      18.0,
+      46.18
+    ],
+    "status": "awaiting_user_approval",
+    "true_window_openings": 7
+  },
+  {
+    "id": "Airport_Hangar",
+    "name": "Nhà chứa máy bay",
+    "group": "Sân bay",
+    "collection": "Airport_Hangar",
+    "vertices": 7319,
+    "triangles": 13075,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -31.5,
+      -33.0,
+      -0.14000000059604645
+    ],
+    "bounds_max": [
+      31.5,
+      33.0,
+      20.0
+    ],
+    "dimensions_m": [
+      63.0,
+      66.0,
+      20.14
+    ],
+    "status": "awaiting_user_approval",
+    "true_window_openings": 0
+  },
+  {
+    "id": "Airport_Service",
+    "name": "Khu dịch vụ sân bay",
+    "group": "Sân bay",
+    "collection": "Airport_Service",
+    "vertices": 13184,
+    "triangles": 20720,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -6.932000160217285,
+      -2.5345420837402344,
+      0.0
+    ],
+    "bounds_max": [
+      15.550000190734863,
+      9.699999809265137,
+      24.0
+    ],
+    "dimensions_m": [
+      22.482,
+      12.235,
+      24.0
+    ],
+    "status": "awaiting_user_approval",
+    "true_window_openings": 0
+  },
+  {
+    "id": "Airport_Facilities",
+    "name": "Hạ tầng đường băng",
+    "group": "Sân bay",
+    "collection": "Airport_Facilities",
+    "vertices": 39296,
+    "triangles": 68074,
+    "degenerate_faces": 0,
+    "repaired_meshes": 0,
+    "bounds_min": [
+      -96.05999755859375,
+      -1170.06005859375,
+      -0.6600000262260437
+    ],
+    "bounds_max": [
+      612.0,
+      1170.06005859375,
+      11.050000190734863
+    ],
+    "dimensions_m": [
+      708.06,
+      2340.12,
+      11.71
+    ],
+    "status": "awaiting_user_approval",
+    "true_window_openings": 0
+  }
+]

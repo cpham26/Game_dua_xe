@@ -2,6 +2,9 @@ using UnityEngine;
 
 namespace TeslaRoadster.Vehicle
 {
+    internal enum AuroraAccessPoint { Driver, FrontPassenger, RearLeft, RearRight, Cargo }
+    internal enum AuroraCargoKind { None, FrontTrunk, RearTrunk, PickupTailgate }
+
     internal sealed class AuroraPlayerCar
     {
         internal readonly string Asset, Name, ShortName, Specialty, Description;
@@ -12,6 +15,37 @@ namespace TeslaRoadster.Vehicle
         internal readonly Vector3 CabinPosition, EyeAdjustment;
         internal readonly float CockpitPitch;
         internal bool OffRoad => RideLift > 0f;
+        internal int SeatCount => Asset == "Jeep" ? 4 : 2;
+        internal AuroraCargoKind Cargo => Asset switch
+        {
+            "Apex" or "Thrust" => AuroraCargoKind.FrontTrunk,
+            "Jeep" => AuroraCargoKind.RearTrunk,
+            "Monster" => AuroraCargoKind.PickupTailgate,
+            _ => AuroraCargoKind.None
+        };
+
+        internal Vector3 SeatOffset(AuroraAccessPoint seat)
+        {
+            bool right = seat == AuroraAccessPoint.FrontPassenger || seat == AuroraAccessPoint.RearRight;
+            bool rear = seat == AuroraAccessPoint.RearLeft || seat == AuroraAccessPoint.RearRight;
+            return new Vector3(right ? .72f : 0f, rear ? .035f : 0f, rear ? -1.02f : 0f);
+        }
+
+        internal Vector3 PassengerEyeOffset(AuroraAccessPoint seat) => SeatOffset(seat) +
+            (seat == AuroraAccessPoint.FrontPassenger ? new Vector3(0f, .025f, .18f) : Vector3.zero);
+
+        internal float DoorStation(AuroraAccessPoint seat) => (int)seat >= (int)AuroraAccessPoint.RearLeft ? -1.08f :
+            Asset == "Buggy" ? -.19f : OffRoad ? -.04f : .12f;
+
+        internal string AccessName(AuroraAccessPoint access) => access switch
+        {
+            AuroraAccessPoint.Driver => "ghế lái",
+            AuroraAccessPoint.FrontPassenger => "ghế phụ",
+            AuroraAccessPoint.RearLeft => "ghế sau trái",
+            AuroraAccessPoint.RearRight => "ghế sau phải",
+            _ => Cargo == AuroraCargoKind.FrontTrunk ? "cốp trước" :
+                Cargo == AuroraCargoKind.PickupTailgate ? "bửng thùng" : "cốp sau"
+        };
 
         internal AuroraPlayerCar(string asset, string name, string shortName, string specialty, string description,
             int defaultColor, float mass, float topSpeed, float torque, float drag, float dirtGrip,
@@ -37,6 +71,129 @@ namespace TeslaRoadster.Vehicle
             return new Vector3(index % 2 == 0 ? -halfTrack : halfTrack,
                 (front ? FrontRadius : RearRadius) + .001f, front ? FrontAxle : RearAxle);
         }
+
+        // Per-vehicle-class realism tuning (tires, aerodynamics, 4WS, cockpit glass & VFX alignment)
+        internal float TireForwardPeak => Asset switch
+        {
+            "Jeep" => 1.24f,
+            "Buggy" => 1.30f,
+            "Monster" => 1.18f,
+            _ => 1.42f
+        };
+
+        internal float TireForwardAsymptote => OffRoad ? 0.86f : 0.78f;
+
+        // Slip tolerance under power; rally/large off-road tires retain some useful
+        // wheelspin on loose surfaces instead of being clamped like a road hypercar.
+        internal float TractionSlipTarget => Asset switch
+        {
+            "Jeep" => .24f,
+            "Buggy" => .30f,
+            "Monster" => .26f,
+            _ => .18f
+        };
+
+        internal float TireSidewaysPeak => Asset switch
+        {
+            "Jeep" => 1.06f,
+            "Buggy" => 1.12f,
+            "Monster" => 1.00f,
+            _ => 1.20f
+        };
+
+        internal float TireSidewaysAsymptote => OffRoad ? 0.88f : 0.84f;
+
+        internal float RearSteerScale => Asset switch
+        {
+            "Jeep" => 0.25f,
+            "Buggy" => 0.35f,
+            "Monster" => 0.40f,
+            _ => 1.0f
+        };
+
+        internal float LateralLimitG => Asset switch
+        {
+            "Jeep" => 0.88f,
+            "Buggy" => 0.96f,
+            "Monster" => 0.78f,
+            _ => 1.35f
+        };
+
+        internal float BaseDownforceCl => Asset switch
+        {
+            "Thrust" => 1.55f,
+            "Apex" => 1.32f,
+            _ => 0.35f
+        };
+
+        // Physical anti-roll bar spring rate (N/m of left-right hub travel difference; ~16-21% of wheel spring rate)
+        internal float AntiRollStiffness => Asset switch
+        {
+            "Monster" => 13500f,
+            "Jeep" => 10500f,
+            "Buggy" => 4500f,
+            _ => 11500f
+        };
+
+        // Level, dry-road service-brake targets. See Tools/Braking-Calibration.md for
+        // instrumented reference stops and the distance -> deceleration conversion.
+        internal float DryBrakeDistance100Kmh => Asset switch
+        {
+            "Thrust" => 32f,
+            "Monster" => 49f,
+            "Jeep" => 44f,
+            "Buggy" => 39f,
+            _ => 33f
+        };
+
+        internal float DryBrakeMaxG => (100f / 3.6f) * (100f / 3.6f) /
+            (2f * DryBrakeDistance100Kmh * RoadsterTireDynamics.Gravity);
+
+        internal float DirtBrakeMaxG => Asset switch
+        {
+            "Monster" => 0.68f,
+            "Jeep" => 0.72f,
+            "Buggy" => 0.78f,
+            _ => 0.62f
+        };
+
+        internal float SpeedoMaxKmh => Asset switch
+        {
+            "Thrust" => 420f,
+            "Apex" => 360f,
+            "Buggy" => 260f,
+            "Jeep" => 240f,
+            "Monster" => 220f,
+            _ => 360f
+        };
+
+        internal Vector4 CabinBoxCenter => Asset switch
+        {
+            "Jeep" => new Vector4(0f, 1.32f, -0.35f, 0f),
+            "Buggy" => new Vector4(0f, 1.08f, -0.24f, 0f),
+            "Monster" => new Vector4(0f, 1.98f, -0.18f, 0f),
+            _ => new Vector4(0f, 0.74f, -0.22f, 0f)
+        };
+
+        internal Vector4 CabinBoxHalf => Asset switch
+        {
+            "Jeep" => new Vector4(0.86f, 0.56f, 1.50f, 0f),
+            "Buggy" => new Vector4(0.76f, 0.48f, 1.25f, 0f),
+            "Monster" => new Vector4(0.98f, 0.60f, 1.55f, 0f),
+            _ => new Vector4(0.82f, 0.42f, 1.34f, 0f)
+        };
+
+        internal Vector3 NitroNozzleLocal => Asset switch
+        {
+            "Jeep" => new Vector3(0.42f, 0.54f, -2.26f),
+            "Buggy" => new Vector3(0.32f, 0.56f, -2.06f),
+            "Monster" => new Vector3(0.58f, 1.02f, -2.68f),
+            "Thrust" => new Vector3(0.38f, 0.29f, -2.28f),
+            _ => new Vector3(0.36f, 0.27f, -2.18f)
+        };
+
+        internal float ProbeLocalY => OffRoad ? Size.y * 0.62f + 0.35f : 1.35f;
+        internal float ProbeNearClip => OffRoad ? Mathf.Max(2.65f, Size.z * 0.54f) : 2.65f;
     }
 
     internal static class AuroraPlayerCars

@@ -407,9 +407,9 @@ namespace TeslaRoadster.EditorTools
 
         private static void Step(object walking, float metres, float speed, float dt)
         {
-            var method = walking.GetType().GetMethod("Step", AnyInstance, null, new[] { typeof(float), typeof(float), typeof(float) }, null);
+            var method = walking.GetType().GetMethod("Step", AnyInstance, null, new[] { typeof(float), typeof(float), typeof(float), typeof(float) }, null);
             Require(method != null, "Production walking Step not found.");
-            method.Invoke(walking, new object[] { metres, speed, dt });
+            method.Invoke(walking, new object[] { metres, speed, dt, 0f });
         }
 
         private static void ValidateWalking(GameObject actor, object walking)

@@ -1,0 +1,1776 @@
+{
+  "expected_images": 136,
+  "found_images": 136,
+  "missing": [],
+  "blank_or_flat": [],
+  "images": [
+    {
+      "id": "Townhouse_Teal",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        60.05143239047696,
+        57.888735584114805,
+        55.82653626409975
+      ],
+      "valid": true,
+      "sha256": "cb5e411bb16e800758b12f98eb9a70022c633cf4c58f565f43149833e800928c"
+    },
+    {
+      "id": "Townhouse_Teal",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        58.76141873784429,
+        55.103888225504626,
+        53.13092547323515
+      ],
+      "valid": true,
+      "sha256": "c50eae7d09ab8018780fee40eac35f13792fc674fa9e46ccb678bc5e99d3b7b2"
+    },
+    {
+      "id": "Townhouse_Peach",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        54.65123253831501,
+        57.900139842742476,
+        56.616169499258085
+      ],
+      "valid": true,
+      "sha256": "27302331372f0f1cea8dfba68421e5344c7171bafa70356a2075fa15b713aa69"
+    },
+    {
+      "id": "Townhouse_Peach",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        51.93204916613244,
+        55.029588165890445,
+        54.14934387393886
+      ],
+      "valid": true,
+      "sha256": "d12d5ebde6438cc6767906b61ec194cf2a1e9f08271ffadac0fd484494d4e857"
+    },
+    {
+      "id": "Bay_Cafe",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        62.5253781618479,
+        63.287043325927115,
+        60.586651866907175
+      ],
+      "valid": true,
+      "sha256": "caf3b5eb8a6b075c6b645aeb5518363e88077bfe361d9bd03552d9a75b6a2d05"
+    },
+    {
+      "id": "Bay_Cafe",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        51.76490422009263,
+        56.05985800138217,
+        53.08426954536159
+      ],
+      "valid": true,
+      "sha256": "678a26fd302714a3971eb2b59609717107b868b2a33610925b784d4907209a03"
+    },
+    {
+      "id": "Harbour_Market",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        57.06521067444151,
+        61.0216974538882,
+        59.63114162703193
+      ],
+      "valid": true,
+      "sha256": "88fd43e36df5d6e9ee96ef27bd919f9a058308376318c894fff58ad1e65c92ff"
+    },
+    {
+      "id": "Harbour_Market",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        46.30418727637727,
+        51.09021452950698,
+        51.008255815613616
+      ],
+      "valid": true,
+      "sha256": "6fc23ef78d4cc477733b6bcaae579ad650f687a07897d5535eb978a172e8844f"
+    },
+    {
+      "id": "Waterfront_Hotel",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        65.52910498321484,
+        64.34338327692063,
+        61.22988296674208
+      ],
+      "valid": true,
+      "sha256": "962f3e04d0b9f6790b6797e21cd6c4cb7a632528365dd55fe4205c20c439a27d"
+    },
+    {
+      "id": "Waterfront_Hotel",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        58.42135802571072,
+        53.19422932215623,
+        49.437512439988744
+      ],
+      "valid": true,
+      "sha256": "089a93180adbb70d6c58a6c3a8b845e798c114be47876a8133c22efe8b55e29c"
+    },
+    {
+      "id": "Pit_Garage",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        60.08863629492895,
+        57.66533556989584,
+        53.19506471350725
+      ],
+      "valid": true,
+      "sha256": "92173cad99704d4f2a0bdb458a4370d13fbf0a3670034892d8ca523142b50c0d"
+    },
+    {
+      "id": "Pit_Garage",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        47.65998238824446,
+        44.33211382044205,
+        39.96336012963447
+      ],
+      "valid": true,
+      "sha256": "8f26d6abdf7a053921942286dfb99011b6bf4bfafa1e942f4fc3337fedea02a9"
+    },
+    {
+      "id": "Street_Lamp",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        15.518034762054706,
+        15.247458866510273,
+        14.769286699839528
+      ],
+      "valid": true,
+      "sha256": "766ee99ddf2fa21aa56fcdb9e14dc54bf109f279d34192ef17cbfdeea12427dc"
+    },
+    {
+      "id": "Street_Lamp",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        16.988609523945097,
+        16.556915967199874,
+        15.95081440857197
+      ],
+      "valid": true,
+      "sha256": "9521933656bb64a3b234338d66d7a75fe49d48a2e503d0665ee0fae528326ca2"
+    },
+    {
+      "id": "Traffic_Signal",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        29.203428211375286,
+        28.597576003952494,
+        26.91004368109232
+      ],
+      "valid": true,
+      "sha256": "445a4bef2d7df4bc20f3b0c8833edc8569ece40e5875bbfbf776df32292fd338"
+    },
+    {
+      "id": "Traffic_Signal",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        26.586245291107964,
+        25.393042931225786,
+        23.80653044462674
+      ],
+      "valid": true,
+      "sha256": "60d17023741b5c42210e326746d521d30028bcc5d6100d96fce77fbb676440fa"
+    },
+    {
+      "id": "Bus_Shelter",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        56.08351140140815,
+        53.96949670638608,
+        50.68539095529183
+      ],
+      "valid": true,
+      "sha256": "fc85aef246b389e9da3cf7a2009cec45cc279153a1528ef4a4b5e6048a05ae23"
+    },
+    {
+      "id": "Bus_Shelter",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        48.152366998101705,
+        43.12634001533734,
+        39.86189337688547
+      ],
+      "valid": true,
+      "sha256": "64caa5520adbd96c8729f7df57b301ad084b12d225d4e6c24952fc6c7fdd6ca0"
+    },
+    {
+      "id": "Bench",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        48.7333975589557,
+        50.744665359437086,
+        48.29960718476076
+      ],
+      "valid": true,
+      "sha256": "ba22fe4c52c28509bb907e9dd67cac44c80bcef683796fead65ebada5c5e2f85"
+    },
+    {
+      "id": "Bench",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        33.948489788837364,
+        38.06210158536683,
+        38.17673694762383
+      ],
+      "valid": true,
+      "sha256": "84c3948dceeab33f6837af2fb547964567cced4034035ea4a9628fe4e1a019db"
+    },
+    {
+      "id": "Street_Bin",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        54.370775538438174,
+        54.40743993029357,
+        51.23902034752238
+      ],
+      "valid": true,
+      "sha256": "d805cdc5546b484294f69881c33e05f1149e43deeca80d2265ba2793414482d1"
+    },
+    {
+      "id": "Street_Bin",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        49.074362709056835,
+        49.491774990283545,
+        46.68818681533786
+      ],
+      "valid": true,
+      "sha256": "97d2d3e3dddee786b8f12c4bf564e81f42fd64e0b06f7bc716616c7ffd165d81"
+    },
+    {
+      "id": "Bollard",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        28.613317298638396,
+        28.11686392594625,
+        26.940926664407872
+      ],
+      "valid": true,
+      "sha256": "ceafd91a3be0d18aa6a9b6c7f9cca96b3ba82f29071fb76347d809243478a6c6"
+    },
+    {
+      "id": "Bollard",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        26.514164397381226,
+        25.618364494367015,
+        24.464310997266356
+      ],
+      "valid": true,
+      "sha256": "4b9d39848e717ab42eacece968f141a21412c5621613b5b0fc13b2cceac3e2a3"
+    },
+    {
+      "id": "Palm",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        30.618278816251717,
+        29.285788032773908,
+        29.32112732623976
+      ],
+      "valid": true,
+      "sha256": "a172639e0b3b54f4e1504bbd02f4c9acf118a1b610d84ecc0f107940f40f6aa2"
+    },
+    {
+      "id": "Palm",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        27.219488943278254,
+        25.699574628114096,
+        26.712509343209923
+      ],
+      "valid": true,
+      "sha256": "fd9f668691181a85688ab0250e25003c986450fe0801030ffc041289fa53167b"
+    },
+    {
+      "id": "Pine",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        43.788132975728736,
+        42.31389893364424,
+        40.66162516912009
+      ],
+      "valid": true,
+      "sha256": "0a333598604b1d1bc294326ff0591f23fc166f8136377981f93dbeeadb11caaa"
+    },
+    {
+      "id": "Pine",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        40.88965240209545,
+        39.22238731796377,
+        38.30977997029154
+      ],
+      "valid": true,
+      "sha256": "4c77e9e49849d8a7075c802c9d8b6b648f850f4582c5719569bd5e22fe1d216e"
+    },
+    {
+      "id": "Race_Barrier",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        48.85199351397132,
+        57.18105428214425,
+        53.6802346930327
+      ],
+      "valid": true,
+      "sha256": "d4059bfc65045b7bc3633a4227ee4cb2a1f6edebab71f72740cbab59fc65a80e"
+    },
+    {
+      "id": "Race_Barrier",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        28.479010938043604,
+        42.53977277953172,
+        40.11159081165515
+      ],
+      "valid": true,
+      "sha256": "0d66c2ee8553da2a1aa26c3d91de4418dc5ef4ddd16002e88e2adb09281b76f9"
+    },
+    {
+      "id": "Shop_Bakery",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        59.72247074852036,
+        63.78180904159067,
+        61.950435488365535
+      ],
+      "valid": true,
+      "sha256": "184ee8489dd5443d4c40666d3dcb5653c5f5103136f80e050f464d4d5b7d8dfa"
+    },
+    {
+      "id": "Shop_Bakery",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        52.9640524910231,
+        54.8768478650031,
+        53.62562204083914
+      ],
+      "valid": true,
+      "sha256": "f596de8e606b33ab13aac66e4746b8834b912fdc6ef2c9d7205b95f701c46157"
+    },
+    {
+      "id": "Shop_Bookstore",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        66.90850809090439,
+        66.49558802649456,
+        64.00240503414567
+      ],
+      "valid": true,
+      "sha256": "6694889218330582b007fa96166a090c5fecc56aae3670b5f70b46e657498931"
+    },
+    {
+      "id": "Shop_Bookstore",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        60.776387473626734,
+        59.10160597667841,
+        56.75001955338034
+      ],
+      "valid": true,
+      "sha256": "e8b74bac3ae8ab89865e4acacc9245e3e0c0ccd99e13b7138f8f1062128c51bc"
+    },
+    {
+      "id": "Shop_Pharmacy",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        64.35123220063828,
+        61.50563284155895,
+        58.99372479662281
+      ],
+      "valid": true,
+      "sha256": "9a7a55e68cc29473a6ce803a08f29676058ea1a09c68c983d59fd4c3fc6ef26e"
+    },
+    {
+      "id": "Shop_Pharmacy",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        58.07689900366122,
+        56.11791524586582,
+        53.42381510185177
+      ],
+      "valid": true,
+      "sha256": "ef8b3fa24fd9e5ca0a4213efb5ac4d19f1e66ea48be4bd48526c0b0f9ed4ec8a"
+    },
+    {
+      "id": "Shop_Seafood_Bistro",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        63.48989905377336,
+        66.23915273247331,
+        64.42917172856244
+      ],
+      "valid": true,
+      "sha256": "23deb4ef58ac32ee03aab05cd91f14deb233fb09c887e973dc1040e4ff7d9e4e"
+    },
+    {
+      "id": "Shop_Seafood_Bistro",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        48.62076169965277,
+        51.32659188736357,
+        50.62951236762154
+      ],
+      "valid": true,
+      "sha256": "6837fed5afa1536854526d43c572653586073c93360315b0dfdf999441f271f3"
+    },
+    {
+      "id": "Shop_Fashion_Boutique",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        63.526842717129504,
+        63.053994886215506,
+        60.998581736930745
+      ],
+      "valid": true,
+      "sha256": "d500760dde17c70369ab34bfa6e719e1fdbff6098a1b8dbd8b758f3ed5bf9977"
+    },
+    {
+      "id": "Shop_Fashion_Boutique",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        58.34043611797192,
+        56.03816232909328,
+        52.661206116310346
+      ],
+      "valid": true,
+      "sha256": "18dc27a1d8388d7971beb055f54dc421a546f78bfc35d878f57ba4e7618206e2"
+    },
+    {
+      "id": "Shop_EV_Showroom",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        73.94626631843578,
+        71.72731149598545,
+        66.5263109436066
+      ],
+      "valid": true,
+      "sha256": "5b58bbc20b1d5d0274626247cbb5c2b52838dcf6cbe7ee58be9a5629afb308f5"
+    },
+    {
+      "id": "Shop_EV_Showroom",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        68.16610861119604,
+        66.07611480886322,
+        59.91580446502708
+      ],
+      "valid": true,
+      "sha256": "39fe848197537769901a3edc1727f193348a5db59226a7189b48f10834e5b157"
+    },
+    {
+      "id": "Shop_Gelato_Tea",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        62.44824345738638,
+        60.64750891393883,
+        57.87987728366766
+      ],
+      "valid": true,
+      "sha256": "36eb71c512716ded12813e77c3133f8b8db61cdb131987bc182940aec7efd78f"
+    },
+    {
+      "id": "Shop_Gelato_Tea",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        51.17698596966103,
+        49.74193017019977,
+        47.275580914586165
+      ],
+      "valid": true,
+      "sha256": "ca6780f6e21dc89a7977cf33996d0666f1f1c89465595984c82026548fab543d"
+    },
+    {
+      "id": "Shop_Convenience",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        66.04420475837802,
+        65.01511489957616,
+        61.68986236910546
+      ],
+      "valid": true,
+      "sha256": "245bc98f88b347d2ce79c705282182fb32d9f591def8d27e57dfcf0a59b08f4d"
+    },
+    {
+      "id": "Shop_Convenience",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        57.11513346617649,
+        54.83470782468077,
+        50.96673927565792
+      ],
+      "valid": true,
+      "sha256": "f5e481b71bd2b74274a01cd897702a066245327b63384a27daaf7017623ce46b"
+    },
+    {
+      "id": "Shop_Electronics",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        71.21333243695113,
+        70.1388643758328,
+        65.51353234348599
+      ],
+      "valid": true,
+      "sha256": "14d7b32dcf1879792f395a3e652991a25872b0a5f7a8a58fd69109144c8a7c0c"
+    },
+    {
+      "id": "Shop_Electronics",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        63.58970602230432,
+        61.86668468049206,
+        56.76107943906431
+      ],
+      "valid": true,
+      "sha256": "a63c2a4e36afd7d6afe82a0b35e345101725ef0ae2a264d187ee756d530ed58a"
+    },
+    {
+      "id": "Shop_Florist_Studio",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        62.25401852832192,
+        64.44098199118528,
+        62.37391850903194
+      ],
+      "valid": true,
+      "sha256": "bbeb689d9884d8b9cd6d9c5ba1f22bf0851f3ef0dec66fb6c7e8bb5e16a36efa"
+    },
+    {
+      "id": "Shop_Florist_Studio",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        53.57733873594516,
+        54.806549095883675,
+        53.49111294756223
+      ],
+      "valid": true,
+      "sha256": "3f36ac3c5fb0cf996379d4979c20fe6877c69fc19a733220e9b8b9af54f6c46a"
+    },
+    {
+      "id": "Shop_Art_Gallery",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        66.49145480556547,
+        66.90020658454783,
+        65.34909614940702
+      ],
+      "valid": true,
+      "sha256": "9782680cc021d66c4c075e06b4571192b87b8ffa46711c60e3d0130f9221b159"
+    },
+    {
+      "id": "Shop_Art_Gallery",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        54.24522881172895,
+        52.77646047490079,
+        50.70299354369736
+      ],
+      "valid": true,
+      "sha256": "4fcc0415b076ebc88e2197b59920c4d53030c1967000f16866a47c96d7553bab"
+    },
+    {
+      "id": "Shop_Sport_Moto",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        68.29867086856817,
+        68.07732697289698,
+        63.63171008891327
+      ],
+      "valid": true,
+      "sha256": "741d46f48c0164dee87ff7d9b1b7bdc0ea6704236eaa91b215178b48addd3bce"
+    },
+    {
+      "id": "Shop_Sport_Moto",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        59.5652827175615,
+        58.566438115989875,
+        53.97043536713861
+      ],
+      "valid": true,
+      "sha256": "0888b61800e74454de3e0f498194863aee2e0d12cfc071bb9c8394a551990a6e"
+    },
+    {
+      "id": "Residence_Limestone_Villa",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        60.55275324991476,
+        63.012123966962235,
+        61.9141188834193
+      ],
+      "valid": true,
+      "sha256": "65055e3e9f74cbb36eefd7bb9a47ea1f196a8224d6b0e5f4b4a11b0a22b0e9ad"
+    },
+    {
+      "id": "Residence_Limestone_Villa",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        51.9784655029428,
+        53.171834008461914,
+        51.94528519745338
+      ],
+      "valid": true,
+      "sha256": "e591494a32fc3359da9532d72e427618a872394a09f12823e171d36488fffe89"
+    },
+    {
+      "id": "Residence_Terracotta_Row",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        57.3326757631326,
+        61.71692206086323,
+        60.079474853673126
+      ],
+      "valid": true,
+      "sha256": "d543a4625c556b9e99f5481789e1a8277fb55fe3a30d6b3f9ba954a5038ed815"
+    },
+    {
+      "id": "Residence_Terracotta_Row",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        53.4711026136201,
+        57.93600958261601,
+        56.317732219119975
+      ],
+      "valid": true,
+      "sha256": "8c1a596a62c6641bdb160fa697af2cb2608d44659ffe95876e46db486adc342c"
+    },
+    {
+      "id": "Residence_Modern_Loft",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        64.41061858764697,
+        63.990470868000926,
+        61.072669943549585
+      ],
+      "valid": true,
+      "sha256": "c52af93fdedb37f8e2b1236693ac1ef4a51cfbdd6fae2a17453d3c893c0452cb"
+    },
+    {
+      "id": "Residence_Modern_Loft",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        58.52463649165407,
+        56.66269861718421,
+        52.818115598660036
+      ],
+      "valid": true,
+      "sha256": "4f75770a84a3da0927c9155d734a24db256ba9de9d271fabd157a61e9b83ff1b"
+    },
+    {
+      "id": "Residence_Corner_Midrise",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        65.2564637823291,
+        64.16423596829028,
+        61.38507371243625
+      ],
+      "valid": true,
+      "sha256": "f66496ca69834b5a4b8d383aa39b01e244864189cf6bcc38d8283214113816be"
+    },
+    {
+      "id": "Residence_Corner_Midrise",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        55.20915862306412,
+        52.94407235667198,
+        49.411215886085444
+      ],
+      "valid": true,
+      "sha256": "c34a540dbbdfd75351f207d4b8810e46350b0367153ce5f7474fadfdd0cd62f8"
+    },
+    {
+      "id": "Race_Grandstand",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        47.041690071153816,
+        46.722680326292256,
+        44.239571340673926
+      ],
+      "valid": true,
+      "sha256": "9ba45886150f965a5760726d71dc175c00b362769591e8a5caa42385e63f9d8d"
+    },
+    {
+      "id": "Race_Grandstand",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        33.896629355686485,
+        32.975222541994,
+        30.763097521575446
+      ],
+      "valid": true,
+      "sha256": "e913167f8effea091e61872681ea77435ade36a74e89d70fb50a006273f86183"
+    },
+    {
+      "id": "Race_Control_Tower",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        65.7032828669315,
+        63.851224611079836,
+        60.169559862314856
+      ],
+      "valid": true,
+      "sha256": "df011b9f5e285617e0275dba40e60fbedbbc0d5d32314c6be8e4fd2e22b95822"
+    },
+    {
+      "id": "Race_Control_Tower",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        56.011810466857256,
+        50.9558510654348,
+        47.15080167357244
+      ],
+      "valid": true,
+      "sha256": "4ebdc1eab202c51225d45f2a2badeb0f305f0fca56500794f342084cb4de7d52"
+    },
+    {
+      "id": "Race_Start_Gantry",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        37.27438818523852,
+        36.1873357838508,
+        33.869498184897694
+      ],
+      "valid": true,
+      "sha256": "61c153709d711c122a157d35bdc6f363ae491e15b52d74cb032962fd5e9c89c0"
+    },
+    {
+      "id": "Race_Start_Gantry",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        32.94184794629084,
+        31.06955530236815,
+        28.816527142761384
+      ],
+      "valid": true,
+      "sha256": "375d5f5baa76002d4cbd3cb5858f0ef64f496b953c510b95c1a15ef81c4e1a68"
+    },
+    {
+      "id": "Aurora_Shopping_Mall",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        55.81034760996847,
+        55.57067188053342,
+        53.37380840765317
+      ],
+      "valid": true,
+      "sha256": "dab334a67b8bcad7cafaac07d5a22ccfb10a76dd3520cf207e088601f9d24776"
+    },
+    {
+      "id": "Aurora_Shopping_Mall",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        39.67912868367073,
+        38.89340005492652,
+        37.08352700132502
+      ],
+      "valid": true,
+      "sha256": "30c1156645b92f15321d118cc49d73ec0765bd98ae4db0f28e1ba43f083e2101"
+    },
+    {
+      "id": "Bay_Convention_Center",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        57.71558493773405,
+        57.30925171835177,
+        54.26325604027638
+      ],
+      "valid": true,
+      "sha256": "3c9f82760cb93a747c019b6bb0da5318a18ca4f31474b8578906720a1f54b72b"
+    },
+    {
+      "id": "Bay_Convention_Center",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        38.11381581287499,
+        37.13690061124554,
+        34.86272997820434
+      ],
+      "valid": true,
+      "sha256": "4ebc9476f2ff2df91ef4096b9c09856bb50a97def36855d3f1c5813a1a308d22"
+    },
+    {
+      "id": "Coastal_Apartment_Tower",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        63.1516043302968,
+        63.01122522763493,
+        60.68491473339794
+      ],
+      "valid": true,
+      "sha256": "2ff272589c2222c66d9553108341945ecedac987345ccd767e078e5cf94a4ba5"
+    },
+    {
+      "id": "Coastal_Apartment_Tower",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        55.14820232437766,
+        53.00820416840891,
+        49.956166526352895
+      ],
+      "valid": true,
+      "sha256": "3bf51dfae090105f22b40c7a1f5e2c57b7085d9f9f66a0364b5739ce61204753"
+    },
+    {
+      "id": "Office_Headquarters",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        67.36498900750259,
+        66.39757047453485,
+        63.51632726530747
+      ],
+      "valid": true,
+      "sha256": "a4c60f8febe7c53605155846d52a5413228044a3a2a7417cecbb432f4fc5ec50"
+    },
+    {
+      "id": "Office_Headquarters",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        55.0759888457291,
+        53.20297451553102,
+        50.635225020620545
+      ],
+      "valid": true,
+      "sha256": "67d96b2a400ed64efd8ae8a819685a087a60cf80bac4f92fa317ff2980be583c"
+    },
+    {
+      "id": "Harbour_Terminal",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        46.4963730154814,
+        49.768632952453295,
+        49.076232535462694
+      ],
+      "valid": true,
+      "sha256": "b43f4828597ce463e55681fe39cf8bf4b0dfaf2cab201182b4e311567c81112d"
+    },
+    {
+      "id": "Harbour_Terminal",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        32.102030958678796,
+        37.548752132900034,
+        38.527210280270616
+      ],
+      "valid": true,
+      "sha256": "7517f75e2029ac55d5ef7181d63a14a9950b7f4d10b74877d7f42efe1c63a9fc"
+    },
+    {
+      "id": "Park_Fountain",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        42.42862543145166,
+        39.055294658039955,
+        38.351347268517856
+      ],
+      "valid": true,
+      "sha256": "b589946f350f266ead75d99507d2343353cc343200e48c02da3a884c17835b98"
+    },
+    {
+      "id": "Park_Fountain",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        38.26887211304407,
+        33.59560256135448,
+        33.2309409281896
+      ],
+      "valid": true,
+      "sha256": "ede3217a91821b1c27121b92448880c77e2edd298c23f625b0d40fc58b7546c1"
+    },
+    {
+      "id": "Park_Gazebo",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        53.68353357305951,
+        57.668089779313114,
+        56.314585587044085
+      ],
+      "valid": true,
+      "sha256": "557df1b711b88e8b94bc653646b41a5e3fbedea4a81428d3df62b4bd14fcf6e1"
+    },
+    {
+      "id": "Park_Gazebo",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        42.356937712684854,
+        47.51187189749179,
+        47.24841134284826
+      ],
+      "valid": true,
+      "sha256": "7401ee3b53f73bad9cb1cee454aaec0d1be3032eaf3827c80ec3372b17772fae"
+    },
+    {
+      "id": "Park_Pergola",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        44.75698482992955,
+        46.75706448575541,
+        46.04837374771285
+      ],
+      "valid": true,
+      "sha256": "433673c627e3e63844c6d27fc8ab2855e28ca497bde000bd68f393cd03f0fc1c"
+    },
+    {
+      "id": "Park_Pergola",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        32.172331987300964,
+        35.84524940578064,
+        36.84626084136114
+      ],
+      "valid": true,
+      "sha256": "10df63f72462cfa8db3e71978d050366f56ba7ddefcbb194600698254878cb59"
+    },
+    {
+      "id": "Park_Playground",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        37.0906226460323,
+        37.41922325889233,
+        37.94175231541582
+      ],
+      "valid": true,
+      "sha256": "1b1ae43c5f39a690ae56356a24a6d8cdf0600d6da2d82359f6a17dbd83e4dc3f"
+    },
+    {
+      "id": "Park_Playground",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        34.57688101599195,
+        32.778310134483995,
+        33.66482313357971
+      ],
+      "valid": true,
+      "sha256": "387286424a37b2b083598ed09ba9ef539cdcab20a7bbcff9f9aa37787fd956cd"
+    },
+    {
+      "id": "Park_Sculpture",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        42.471394607176705,
+        42.77429097080177,
+        42.47564732000301
+      ],
+      "valid": true,
+      "sha256": "19dcc115901532cff544fdbd8328a802df9afc2361a1cb32383f924afe212f1d"
+    },
+    {
+      "id": "Park_Sculpture",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        39.28899457065279,
+        37.06546825573592,
+        37.049214792963404
+      ],
+      "valid": true,
+      "sha256": "dbcb8bee88c10818d9247fe37b2a41b15b649394aaef51533e4a670ec827818a"
+    },
+    {
+      "id": "Park_Flowerbed",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        30.35609744017351,
+        32.69141958605091,
+        33.55196881089045
+      ],
+      "valid": true,
+      "sha256": "e4cc6e7652106203067a974c76aaabd67039addc87784ff0ae55222c0d7b0164"
+    },
+    {
+      "id": "Park_Flowerbed",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        20.96875287565163,
+        24.746537774503555,
+        26.97627131038538
+      ],
+      "valid": true,
+      "sha256": "f62b85c080ae40fec826d90e939b3b8a897b15a0ff10c4ebe3aa9ba81fb0b569"
+    },
+    {
+      "id": "Park_Kiosk",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        55.480948863365896,
+        57.15471536760359,
+        55.283449090916505
+      ],
+      "valid": true,
+      "sha256": "d319a9c2799b4b032311e100fc3fcd9936a999def1bf4ad8af40f7805cb2176d"
+    },
+    {
+      "id": "Park_Kiosk",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        46.73571096188614,
+        50.193906374880285,
+        49.64462633647945
+      ],
+      "valid": true,
+      "sha256": "b7d14045000d2371c67d54965a189e225578383d782d1345060cdc5865753faf"
+    },
+    {
+      "id": "Park_Exercise_Set",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        32.45767297110456,
+        26.87613898810387,
+        26.83823211379223
+      ],
+      "valid": true,
+      "sha256": "d8efda441c91d87a7d84bbf1b75b76f1614fb1db4057b312f5199252f4f8ed8b"
+    },
+    {
+      "id": "Park_Exercise_Set",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        28.803535005982447,
+        22.283792747584044,
+        22.337067640646467
+      ],
+      "valid": true,
+      "sha256": "97f7a61782bbadac3d1cc7b5952d503d8e13138f7a058737bff2b47f4466bfeb"
+    },
+    {
+      "id": "Park_Shade_Tree",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        42.90403940595649,
+        41.806814198818465,
+        41.252767915466904
+      ],
+      "valid": true,
+      "sha256": "91660cc14094460e5a224d11bf2ebb6389793d06b2b6a2d8ade91e8456f4d73f"
+    },
+    {
+      "id": "Park_Shade_Tree",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        37.48584112136838,
+        36.2643719051366,
+        36.70738662502063
+      ],
+      "valid": true,
+      "sha256": "3c68c923dc2df13ff6cf985557e1cba0919ec9470091eabd5b8dc4874b246f13"
+    },
+    {
+      "id": "Mountain_Rock_Cluster",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        57.559123565326274,
+        57.86611544353103,
+        55.05390418552154
+      ],
+      "valid": true,
+      "sha256": "279b071c7d2ea7a5fdacb4b6a24e4629c8d2bff2f01677a30192f6e5208ba0dd"
+    },
+    {
+      "id": "Mountain_Rock_Cluster",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        42.14825088852349,
+        42.98866654889991,
+        41.18767166712907
+      ],
+      "valid": true,
+      "sha256": "4eb40ff62753e47650c1e218d652a4ca6be7b8ce178af2a77b450f355f2db5aa"
+    },
+    {
+      "id": "Mountain_Overlook_Lodge",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        58.167637164250294,
+        64.23916773394058,
+        62.52576023104002
+      ],
+      "valid": true,
+      "sha256": "3e331a0a26c918422ea6276cbe886a5f7a290d9e60677607c7da26b5841ece69"
+    },
+    {
+      "id": "Mountain_Overlook_Lodge",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        42.818649436871326,
+        48.430715892175144,
+        48.634361920335046
+      ],
+      "valid": true,
+      "sha256": "400e645cfe526e371d40777d5567e7fee166ab2ec163212527e031f888cf7182"
+    },
+    {
+      "id": "Mountain_Viewing_Deck",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        48.702137704495605,
+        52.679756253419896,
+        51.26512617734403
+      ],
+      "valid": true,
+      "sha256": "aa418ce02ec9ff5faeb33e7fc435961352dc929cff020fdcb73c68b555bffc6c"
+    },
+    {
+      "id": "Mountain_Viewing_Deck",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        38.30854123305035,
+        44.7311580921958,
+        45.04230930412102
+      ],
+      "valid": true,
+      "sha256": "6b2f2da5d47d992d8ab8cd86ee79aa040553b7b248b4c144312b426fe6e8a19d"
+    },
+    {
+      "id": "Island_School",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        31.373405126224917,
+        31.682572147205708,
+        30.903276522540224
+      ],
+      "valid": true,
+      "sha256": "073d4933f9c1a4af8202cdf4508dbbcaef87d1b96e45608be7a6c86629e10fc1"
+    },
+    {
+      "id": "Island_School",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        20.865571090257284,
+        17.22515229783678,
+        17.247482663166096
+      ],
+      "valid": true,
+      "sha256": "6beee5a6a1608326a955612923bf3fdef1cae0e009c6f29c0658ea55b3bf5d3b"
+    },
+    {
+      "id": "Island_Hospital",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        50.41348584871296,
+        48.30606709045106,
+        45.794014456779244
+      ],
+      "valid": true,
+      "sha256": "628f37c89ccddbd2d67f15de7d343328124d50ddf07ba3ced6d8a03bdc915eb7"
+    },
+    {
+      "id": "Island_Hospital",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        32.146436956232876,
+        30.570259708169477,
+        28.528396752777848
+      ],
+      "valid": true,
+      "sha256": "864baafa10ef60bbd1b8dd515bcdf50f8e8e2a4e690f2f1c61ac75fa6c3ee479"
+    },
+    {
+      "id": "Fire_Station",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        47.345468100064835,
+        50.23095641329599,
+        47.64202474367773
+      ],
+      "valid": true,
+      "sha256": "565c7257565a2486db19583a527bf58fd1164a98e165b0663387f85ffbd21d0f"
+    },
+    {
+      "id": "Fire_Station",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        33.55804616428329,
+        38.84245407680685,
+        37.67237735479041
+      ],
+      "valid": true,
+      "sha256": "8e9e34c5bed3372da12aaf7a5c21a8bfa0b44f6fa5754f9fdeb4b9dc4d9a23a4"
+    },
+    {
+      "id": "Bay_Library",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        53.940414031048626,
+        52.3468053109871,
+        49.660554011950246
+      ],
+      "valid": true,
+      "sha256": "92f61408827ceed2c1b7f19fb47224c45fff394d5752546d99d9d23995ad3f33"
+    },
+    {
+      "id": "Bay_Library",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        38.40907720265163,
+        37.35282211419619,
+        36.98974085679193
+      ],
+      "valid": true,
+      "sha256": "9f34acb2f5f4b0a720f943c788497d12c41628521fbf0e970a94628f83d346be"
+    },
+    {
+      "id": "West_Stadium",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        30.225152441208945,
+        26.781696345772154,
+        27.828336124732772
+      ],
+      "valid": true,
+      "sha256": "2b6d5bdd9cdd1ff14039b3f48a5f4e7798719c630cad576838a6e7c24db5ad15"
+    },
+    {
+      "id": "West_Stadium",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        28.667003167935917,
+        23.588947979538105,
+        25.530238051675507
+      ],
+      "valid": true,
+      "sha256": "1fe9d6f5b039baa98c0a141429d0bae1981b57d56b5de5220d3445f4692c9e56"
+    },
+    {
+      "id": "West_Sports_Arena",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        35.98626317475771,
+        31.649034002466813,
+        29.84824381438156
+      ],
+      "valid": true,
+      "sha256": "850e475c46e5c1a438333e450decc8e463bbcf085f719a25b8ac8f7986b51125"
+    },
+    {
+      "id": "West_Sports_Arena",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        32.94227885218611,
+        28.20700311211257,
+        27.462877239870174
+      ],
+      "valid": true,
+      "sha256": "22347f01095c8aad35c3a9f3e1d20d63ad4e9239a134ff9e689717fa4a802bb1"
+    },
+    {
+      "id": "West_Aquatic_Centre",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        27.991545074031603,
+        25.87512693723242,
+        26.820640824881224
+      ],
+      "valid": true,
+      "sha256": "cb96eb2481dd5202b77493fb1f059749ccdbb65bc3c6549cb8166b46a018cde3"
+    },
+    {
+      "id": "West_Aquatic_Centre",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        26.64901320639956,
+        21.63954125719897,
+        21.42661695338597
+      ],
+      "valid": true,
+      "sha256": "31a8ea4ce6023545410c0deada0579f20233a6e07de0245642067b096e749fbc"
+    },
+    {
+      "id": "West_Flagpole",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        21.929570899293633,
+        20.887932299682166,
+        19.964696556490757
+      ],
+      "valid": true,
+      "sha256": "52b58abef6fa590cbb1dcee9e126cdf5cb0878f5511c73c93f64647b773c62ca"
+    },
+    {
+      "id": "West_Flagpole",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        19.27109513682496,
+        15.769221135983196,
+        14.94585214470481
+      ],
+      "valid": true,
+      "sha256": "0caf3ccd6dbdc7d88f0abd44c080389213e85e2c0e5a02d284246f3548eaffbf"
+    },
+    {
+      "id": "West_Banner_Totem",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        53.102756896221635,
+        50.99462863599879,
+        47.45797102172626
+      ],
+      "valid": true,
+      "sha256": "6380780c2e566e330321aaafb5a4d4412f93a76978b777a66892e41b10acac09"
+    },
+    {
+      "id": "West_Banner_Totem",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        44.81131695708977,
+        39.17745870178887,
+        35.36285563329908
+      ],
+      "valid": true,
+      "sha256": "0a3987144ddaf39c718e81bc7b407e531d1b6a001e9ee5a6849c3148654532a8"
+    },
+    {
+      "id": "Rally_Start_Arch",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        48.59311436691333,
+        49.43750110976228,
+        46.88736724010148
+      ],
+      "valid": true,
+      "sha256": "1eed1cea7d0e204fe611b943936dd2c44c7bf9523ac41e622efe97af015d786f"
+    },
+    {
+      "id": "Rally_Start_Arch",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        39.4187822046776,
+        40.93033277391542,
+        39.852748229707586
+      ],
+      "valid": true,
+      "sha256": "3a48cc91c30aefb86edb018c823f776c68fc11d6e4e761f97ed9240977094b7c"
+    },
+    {
+      "id": "Airport_Runway",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        6.1679880181993685,
+        6.431855673419175,
+        7.180578687904657
+      ],
+      "valid": true,
+      "sha256": "554d27dba88b2dae74e0fb06599faf8cb6945ed8306bb307145f774f799d2dbe"
+    },
+    {
+      "id": "Airport_Runway",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        8.324325516412085,
+        8.80664194723206,
+        9.3818655557356
+      ],
+      "valid": true,
+      "sha256": "dd6ca2c3bbc5fe979f3bd7a1971639c4e197c595854c2c26bcc14d7e50e53bd8"
+    },
+    {
+      "id": "Airport_Apron",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        5.276973557947005,
+        5.656813140424018,
+        6.69958348032219
+      ],
+      "valid": true,
+      "sha256": "74c413bf371dcbd0f8b958bc6503f84a27b8863139f9a5cc86145633743d1f5c"
+    },
+    {
+      "id": "Airport_Apron",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        7.528662289566369,
+        8.110065190240995,
+        8.8937423258127
+      ],
+      "valid": true,
+      "sha256": "49e3bb8bc231ee7bda60edd816abf45a98912e7e3e09ee30dfd89ce2aa2f3247"
+    },
+    {
+      "id": "Airport_Terminal",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        11.20474581352823,
+        11.16650993925346,
+        11.970472733561296
+      ],
+      "valid": true,
+      "sha256": "67e67f946726044077783fa887a9eab1cc8ff9ea824c3e77a6dff7ad9e84e061"
+    },
+    {
+      "id": "Airport_Terminal",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        12.44568304682284,
+        12.711184157132646,
+        13.878233418627566
+      ],
+      "valid": true,
+      "sha256": "4e82326bc5409ed5e2ed2647b42208549d7649ed804d28fc61db7f25a0d40c63"
+    },
+    {
+      "id": "Airport_Tower",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        36.044707355645855,
+        35.00086589223431,
+        32.73304276903526
+      ],
+      "valid": true,
+      "sha256": "be03bd9bc10c185c2aad29e17085fdf3ab1baca561861877affedf349d77b8c5"
+    },
+    {
+      "id": "Airport_Tower",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        32.41421836453577,
+        31.51159159597174,
+        29.537093863368693
+      ],
+      "valid": true,
+      "sha256": "76e5a74d7e5ab0f19942dd39c9fc9ad6f5f2c910f37709a06133f9db209fef7b"
+    },
+    {
+      "id": "Airport_Hangar",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        37.14905844628685,
+        36.90837984521884,
+        35.5109144187663
+      ],
+      "valid": true,
+      "sha256": "7d9e68a617e12281db8fd67cb2beca367d5d3bf0a0d1d3da9ee1c7ce5b900abb"
+    },
+    {
+      "id": "Airport_Hangar",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        16.425690938957608,
+        16.86994013182099,
+        18.28648659479023
+      ],
+      "valid": true,
+      "sha256": "c8a80e86904c451c26477b4d32c4f30f119ccaca36181f5617b6650df7751e6c"
+    },
+    {
+      "id": "Airport_Service",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        20.721310573650932,
+        17.904640578499656,
+        16.551164310525454
+      ],
+      "valid": true,
+      "sha256": "287b7ad4ad3566ab0997183ef529b31eff6c791c26163be10523cc3d0185dccf"
+    },
+    {
+      "id": "Airport_Service",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        18.622823976874706,
+        15.30267482231912,
+        14.422002439740826
+      ],
+      "valid": true,
+      "sha256": "55418011cb88e0cf3469038a4093a21560f808546a46452a5961d840c8e08e1e"
+    },
+    {
+      "id": "Airport_Facilities",
+      "view": "front",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        3.996402158956363,
+        4.453243694039364,
+        5.872945964462747
+      ],
+      "valid": true,
+      "sha256": "11ecaf7e447e87e2dfe1d3180f9573c657a63de500905d7b8bfcb8907fb99566"
+    },
+    {
+      "id": "Airport_Facilities",
+      "view": "rear",
+      "width": 1200,
+      "height": 900,
+      "stddev": [
+        6.787038413246057,
+        7.429666337233994,
+        8.424643838545274
+      ],
+      "valid": true,
+      "sha256": "a85f10f7e504b92b763721637e27aa805542758e8b3e9a039692896be5e9eed5"
+    }
+  ]
+}

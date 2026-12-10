@@ -132,6 +132,9 @@ namespace TeslaRoadster.EditorTools
             TestHeldFinisherClassification(game, driver);
             TestRaceContactAndRecovery(game, driver);
             TestDifficultyByDistance(game, driver);
+            TestSectorTiming();
+            TestLegacyRaceRecordCompatibility(game);
+            TestLandmarkTour(game, driver);
 
             game.StartMode(AuroraPlayMode.RaceStreet);
             object race = GetMember(game, "race");
@@ -149,6 +152,7 @@ namespace TeslaRoadster.EditorTools
             int fieldSize = ReadInt(race, "FieldSize");
             Check(ReadBool(race, "Finished") && finishTime >= 0f && finishPosition >= 1,
                 "Player finish time and position are captured at the finish line");
+            CheckSectorSplits(race, finishTime, "Street race");
             Check(ReadBool(game, "showRaceResults"), "Finishing opens the race results panel");
 
             Array rivals = GetMember(race, "rivals") as Array;
@@ -301,6 +305,12 @@ namespace TeslaRoadster.EditorTools
             Check(fixedUpdate != null && reset != null && pose != null,
                 label + "race lifecycle entry points exist");
             if (fixedUpdate == null || reset == null || pose == null) return;
+            string recordKey = mode switch
+            {
+                AuroraPlayMode.RaceCircuit => "Aurora.BestCircuitLapSeconds",
+                AuroraPlayMode.RaceDirtPass => "Aurora.BestDirtStageSeconds",
+                _ => "Aurora.BestStreetLapSeconds"
+            };
             float length = ReadFloat(race, "length");
             float countdown = ReadFloat(race, "Countdown");
             float distance = ReadFloat(race, "playerDistance");
@@ -418,10 +428,11 @@ namespace TeslaRoadster.EditorTools
             SetMember(driver, "steering", .5f);
             SetMember(driver, "nitroRequested", true);
             PlaceAtRaceDistance(driver, race, length + .6f, pose, 1.2f);
-            Invoke(fixedUpdate, game);
+            CheckRaceFinishRecord(game, race, fixedUpdate, recordKey, label);
             Check(ReadBool(race, "Finished") && ReadBool(game, "showRaceResults") &&
                 ReadBool(driver, "raceStartHold") && driver.ThrottleInput == 0f && !ReadBool(driver, "nitroRequested"),
                 label + "crossing the finish opens modal results and clears held throttle and nitro");
+            if (ReadBool(race, "Finished")) CheckSectorSplits(race, ReadFloat(race, "Time"), mode.ToString());
             if (!ReadBool(race, "Finished")) return;
             float finishTime = ReadFloat(race, "Time");
             int finishPosition = ReadInt(race, "Position");
@@ -470,6 +481,53 @@ namespace TeslaRoadster.EditorTools
             Check(game.Mode == AuroraPlayMode.Lobby && driver.IsShowcaseParked &&
                 GetMember(game, "race") == null && !ReadBool(driver, "raceStartHold"),
                 label + "returning to lobby leaves no race control hold");
+        }
+
+        private static void CheckRaceFinishRecord(AuroraGameModeController game, object race, MethodInfo fixedUpdate,
+            string recordKey, string label)
+        {
+            string carKey = recordKey + ".Car";
+            string difficultyKey = recordKey + ".Difficulty";
+            float oldTime = PlayerPrefs.GetFloat(recordKey, -1f);
+            string oldCar = PlayerPrefs.HasKey(carKey) ? PlayerPrefs.GetString(carKey) : null;
+            string oldDifficulty = PlayerPrefs.HasKey(difficultyKey) ? PlayerPrefs.GetString(difficultyKey) : null;
+            MethodInfo loadRecords = FindMethod(typeof(AuroraGameModeController), "LoadBestTimes", 0);
+            try
+            {
+                PlayerPrefs.DeleteKey(recordKey);
+                PlayerPrefs.DeleteKey(carKey);
+                PlayerPrefs.DeleteKey(difficultyKey);
+                Invoke(loadRecords, game);
+                Invoke(fixedUpdate, game);
+                float finish = ReadFloat(race, "Time");
+                float saved = PlayerPrefs.GetFloat(recordKey, -1f);
+                Check(ReadBool(race, "Finished") && Mathf.Approximately(saved, finish) &&
+                    PlayerPrefs.GetString(carKey) == (string)GetMember(race, "CarName") &&
+                    PlayerPrefs.GetString(difficultyKey) == (string)GetMember(race, "DifficultyName"),
+                    label + $"first finish writes the legacy time key with car and difficulty (saved {saved:F4}, finish {finish:F4})");
+
+                if (!ReadBool(race, "Finished")) return;
+                float fasterRecord = finish * .5f;
+                PlayerPrefs.SetFloat(recordKey, fasterRecord);
+                PlayerPrefs.SetString(carKey, "Earlier driver");
+                PlayerPrefs.SetString(difficultyKey, "Earlier difficulty");
+                Invoke(loadRecords, game);
+                Invoke(FindMethod(typeof(AuroraGameModeController), "SaveRaceResult", 0), game);
+                Check(Mathf.Approximately(PlayerPrefs.GetFloat(recordKey), fasterRecord) &&
+                    PlayerPrefs.GetString(carKey) == "Earlier driver" && PlayerPrefs.GetString(difficultyKey) == "Earlier difficulty",
+                    label + "a slower finish keeps the existing faster time and its metadata");
+            }
+            finally
+            {
+                if (oldTime >= 0f) PlayerPrefs.SetFloat(recordKey, oldTime);
+                else PlayerPrefs.DeleteKey(recordKey);
+                if (oldCar != null) PlayerPrefs.SetString(carKey, oldCar);
+                else PlayerPrefs.DeleteKey(carKey);
+                if (oldDifficulty != null) PlayerPrefs.SetString(difficultyKey, oldDifficulty);
+                else PlayerPrefs.DeleteKey(difficultyKey);
+                PlayerPrefs.Save();
+                Invoke(loadRecords, game);
+            }
         }
 
         private static void TestVehicleRebind(AuroraGameModeController game, RoadsterIslandDrive driver)
@@ -781,6 +839,156 @@ namespace TeslaRoadster.EditorTools
             }
         }
 
+        private static void TestSectorTiming()
+        {
+            Type session = typeof(AuroraGameModeController).Assembly.GetType("TeslaRoadster.UI.AuroraRaceSession");
+            MethodInfo interpolate = session != null ? FindMethod(session, "InterpolateCrossingTime", 5) : null;
+            Check(interpolate != null, "Race session exposes the deterministic split-crossing interpolator");
+            if (interpolate == null) return;
+            float longStep = (float)Invoke(interpolate, null, .18f, .06f, 49f, 55f, 52f);
+            float shortStep = (float)Invoke(interpolate, null, .15f, .03f, 49f, 52f, 52f);
+            Check(Mathf.Abs(longStep - .15f) < .0001f && Mathf.Abs(shortStep - .15f) < .0001f,
+                "Interpolated sector crossing time is stable across different fixed-step durations");
+        }
+
+        private static void TestLegacyRaceRecordCompatibility(AuroraGameModeController game)
+        {
+            const string legacyKey = "Aurora.BestCircuitLapSeconds";
+            const string carKey = legacyKey + ".Car";
+            const string difficultyKey = legacyKey + ".Difficulty";
+            bool hadTime = PlayerPrefs.HasKey(legacyKey);
+            float oldTime = PlayerPrefs.GetFloat(legacyKey, 0f);
+            bool hadCar = PlayerPrefs.HasKey(carKey);
+            string oldCar = PlayerPrefs.GetString(carKey, string.Empty);
+            bool hadDifficulty = PlayerPrefs.HasKey(difficultyKey);
+            string oldDifficulty = PlayerPrefs.GetString(difficultyKey, string.Empty);
+            try
+            {
+                PlayerPrefs.SetFloat(legacyKey, 123.45f);
+                PlayerPrefs.DeleteKey(carKey);
+                PlayerPrefs.DeleteKey(difficultyKey);
+                Invoke(FindMethod(typeof(AuroraGameModeController), "LoadBestTimes", 0), game);
+                Check(Mathf.Approximately(ReadFloat(game, "bestCircuitLapSeconds"), 123.45f),
+                    "Legacy route best-time float loads unchanged without optional record metadata");
+            }
+            finally
+            {
+                if (hadTime) PlayerPrefs.SetFloat(legacyKey, oldTime);
+                else PlayerPrefs.DeleteKey(legacyKey);
+                if (hadCar) PlayerPrefs.SetString(carKey, oldCar);
+                else PlayerPrefs.DeleteKey(carKey);
+                if (hadDifficulty) PlayerPrefs.SetString(difficultyKey, oldDifficulty);
+                else PlayerPrefs.DeleteKey(difficultyKey);
+                PlayerPrefs.Save();
+                Invoke(FindMethod(typeof(AuroraGameModeController), "LoadBestTimes", 0), game);
+            }
+        }
+
+        private static void CheckSectorSplits(object race, float finishTime, string label)
+        {
+            Array splits = GetMember(race, "sectorSplits") as Array;
+            int completed = ReadInt(race, "CompletedSectorCount");
+            bool valid = splits != null && splits.Length == 4 && completed == 4;
+            float previous = 0f;
+            if (valid)
+            {
+                for (int i = 0; i < splits.Length; i++)
+                {
+                    float split = Convert.ToSingle(splits.GetValue(i));
+                    valid &= float.IsFinite(split) && split >= previous;
+                    previous = split;
+                }
+                valid &= Mathf.Abs(previous - finishTime) < .0001f;
+            }
+            Check(valid, label + ": four session-relative sector cumulative timestamps are monotonic and the final gate equals finish time");
+        }
+
+        private static void TestLandmarkTour(AuroraGameModeController game, RoadsterIslandDrive driver)
+        {
+            game.StartMode(AuroraPlayMode.FreeRoam);
+            AuroraIslandCamera camera = GetMember(game, "islandCamera") as AuroraIslandCamera;
+            object hud = GetMember(camera, "navigation");
+            object map = GetMember(hud, "navigation");
+            Array stops = GetMember(hud, "LandmarkTourStops") as Array;
+            MethodInfo start = hud != null ? FindMethod(hud.GetType(), "StartLandmarkTour", 1) : null;
+            MethodInfo cancel = hud != null ? FindMethod(hud.GetType(), "CancelLandmarkTour", 1) : null;
+            MethodInfo advance = hud != null ? FindMethod(hud.GetType(), "AdvanceLandmarkTour", 1) : null;
+            MethodInfo destination = map != null ? FindMethod(map.GetType(), "SetDestination", 3) : null;
+            MethodInfo roadSnap = map != null ? FindMethod(map.GetType(), "TryRoadDirection", 4) : null;
+            Check(hud != null && map != null && stops != null && stops.Length == 4 && start != null && cancel != null && advance != null && destination != null && roadSnap != null,
+                "FreeRoam GPS exposes the fixed four-stop tour and lifecycle hooks");
+            if (hud == null || map == null || stops == null || start == null || cancel == null || advance == null || destination == null || roadSnap == null) return;
+            string[] expectedStops = { "Bến cảng", "Sân bay Aurora", "Trường đua Aurora", "Sân vận động Tây Vịnh" };
+            bool stopOrderValid = stops.Length == expectedStops.Length;
+            for (int i = 0; i < stops.Length && i < expectedStops.Length; i++)
+                stopOrderValid &= (string)GetField(stops.GetValue(i), "Label") == expectedStops[i];
+            Check(stopOrderValid, "Landmark tour order is harbour, airport, Aurora circuit, then West Bay stadium");
+
+            Vector2 position = new Vector2(driver.transform.position.x, driver.transform.position.z);
+            Vector2 priorPoint = (Vector2)GetField(stops.GetValue(stops.Length - 1), "Point");
+            bool priorHadDestination = (bool)Invoke(destination, map, priorPoint, 240f, position) && ReadBool(map, "HasRoute");
+            Check(priorHadDestination, "Tour regression seeds a reachable GPS destination to preserve");
+            if (!priorHadDestination) return;
+            Vector2 savedDestination = (Vector2)GetMember(map, "Destination");
+            Vector2 tourFirst = (Vector2)GetField(stops.GetValue(0), "Point");
+            object[] firstSnap = { tourFirst, 240f, Vector2.zero, Vector2.zero };
+            bool firstOnRoad = (bool)Invoke(roadSnap, map, firstSnap);
+            Check((bool)Invoke(start, hud, driver.transform) && ReadBool(hud, "landmarkTourActive") &&
+                firstOnRoad && (Vector2)GetMember(map, "Destination") == (Vector2)firstSnap[2] && ReadBool(map, "HasRoute"),
+                "Tour starts at the first fixed landmark and requires a snapped, reachable road route");
+            if (!ReadBool(hud, "landmarkTourActive")) return;
+
+            Invoke(cancel, hud, position);
+            bool restoredOnCancel = !ReadBool(hud, "landmarkTourActive") &&
+                ReadBool(map, "HasDestination") == priorHadDestination &&
+                (!priorHadDestination || (Vector2)GetMember(map, "Destination") == savedDestination);
+            Check(restoredOnCancel, "Canceling the opt-in tour restores the prior GPS destination");
+
+            Check((bool)Invoke(start, hud, driver.transform), "Tour can restart after cancellation");
+            MethodInfo transitionCancel = FindMethod(hud.GetType(), "CancelLandmarkTourForModeTransition", 1);
+            Invoke(transitionCancel, null, driver.transform);
+            Check(transitionCancel != null && !ReadBool(hud, "landmarkTourActive") && ReadBool(map, "HasDestination") &&
+                (Vector2)GetMember(map, "Destination") == savedDestination,
+                "Mode transition cancels a running tour and restores its prior GPS destination");
+
+            bool allLegsReachable = true;
+            for (int i = 0; i < stops.Length; i++)
+            {
+                Vector2 point = (Vector2)GetField(stops.GetValue(i), "Point");
+                bool snapped = (bool)Invoke(destination, map, point, 240f, position);
+                allLegsReachable &= snapped && ReadBool(map, "HasRoute");
+            }
+            Check(allLegsReachable, "All four fixed tour landmarks resolve to reachable GPS graph routes");
+
+            if (priorHadDestination) Invoke(destination, map, savedDestination, 1f, position);
+            else Invoke(FindMethod(map.GetType(), "Clear", 0), map);
+            bool startedForCompletion = (bool)Invoke(start, hud, driver.transform);
+            if (startedForCompletion)
+            {
+                SetMember(hud, "landmarkTourElapsed", 12.345f);
+                for (int i = 1; i < stops.Length; i++)
+                {
+                    object[] snap = { GetField(stops.GetValue(i), "Point"), 240f, Vector2.zero, Vector2.zero };
+                    bool onRoad = (bool)Invoke(roadSnap, map, snap);
+                    Invoke(advance, hud, position);
+                    Check(ReadBool(hud, "landmarkTourActive") && onRoad &&
+                        (Vector2)GetMember(map, "Destination") == (Vector2)snap[2] &&
+                        ReadBool(map, "HasRoute"), "Tour advances in the declared fixed stop order with a reachable route");
+                }
+                Invoke(advance, hud, position);
+                bool completed = ReadBool(hud, "landmarkTourCompleted") && !ReadBool(hud, "landmarkTourActive") &&
+                    ReadBool(map, "HasDestination") == priorHadDestination &&
+                    (!priorHadDestination || (Vector2)GetMember(map, "Destination") == savedDestination);
+                Check(completed, "Tour completion restores the prior GPS destination and presents a result");
+                string bestTimeKey = (string)GetField(hud, "LandmarkTourBestTimePrefKey");
+                Check(completed && PlayerPrefs.GetFloat(bestTimeKey, 0f) > 0f,
+                    "Tour completion persists its best time");
+                Invoke(FindMethod(hud.GetType(), "DismissLandmarkTourResult", 2), hud, position, false);
+            }
+            else Check(false, "Tour completion fixture can start from the current FreeRoam vehicle");
+            game.OpenLobby();
+        }
+
         private static void SyncSimulatedRivalPoses(object race, Array rivals, MethodInfo pose)
         {
             foreach (object rival in rivals)
@@ -817,7 +1025,7 @@ namespace TeslaRoadster.EditorTools
         private static int CountRaceRoots()
         {
             int count = 0;
-            foreach (GameObject item in UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsSortMode.None))
+            foreach (GameObject item in UnityEngine.Object.FindObjectsByType<GameObject>())
                 if (item.name == "Aurora Race") count++;
             return count;
         }

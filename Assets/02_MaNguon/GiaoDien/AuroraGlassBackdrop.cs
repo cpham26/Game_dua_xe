@@ -5,13 +5,14 @@ namespace TeslaRoadster.UI
     /// <summary>
     /// Captures and maintains live GPU-blurred scene backdrop RenderTextures
     /// sampled by AuroraLiquidGlassUI.shader for true frosted Liquid Glass transparency.
-    /// Zero-leak lifecycle: all RTs/Materials use HideFlags.DontSave and are freed cleanly
-    /// via ReleaseResources().
+    /// Uses a 3-pass Dual Kawase pyramid (1/2 -> 1/4 -> 1/8 -> 1/4) and freezes
+    /// recaptures while the paused Settings overlay is idle.
     /// </summary>
     public static class AuroraGlassBackdrop
     {
         private static readonly int BlurOffsetId = Shader.PropertyToID("_BlurOffset");
         private const float SettingsBlur = .62f;
+        private const double BlurRefreshInterval = 1.0 / 30.0;
 
         private static RenderTexture cleanRT;
         private static RenderTexture blurRT_A;
@@ -19,13 +20,16 @@ namespace TeslaRoadster.UI
         private static Material blurMaterial;
         private static int lastCaptureFrame = -1;
         private static float lastBlurStrength = -1f;
+        private static double nextBlurRefresh;
+        private static bool capturedSettingsBackdrop;
         private static bool blurCleared;
+        private static bool dirty;
 
         public static Texture CleanTexture => cleanRT;
         public static Texture BlurredTexture => blurCleared ? cleanRT : (blurRT_A != null ? (Texture)blurRT_A : cleanRT);
         public static bool HasValidBackdrop => cleanRT != null && cleanRT.IsCreated() && lastCaptureFrame >= 0;
         internal static Texture SettingsBackdrop =>
-            !blurCleared && Mathf.Approximately(lastBlurStrength, SettingsBlur) &&
+            capturedSettingsBackdrop && !blurCleared &&
             blurRT_A != null && blurRT_A.IsCreated() ? blurRT_A : null;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -34,11 +38,19 @@ namespace TeslaRoadster.UI
             ReleaseResources();
         }
 
+        public static void MarkDirty()
+        {
+            dirty = true;
+        }
+
         public static void ReleaseResources()
         {
             lastCaptureFrame = -1;
             lastBlurStrength = -1f;
+            nextBlurRefresh = 0d;
+            capturedSettingsBackdrop = false;
             blurCleared = true;
+            dirty = false;
 
             ReleaseRT(ref cleanRT);
             ReleaseRT(ref blurRT_A);
@@ -52,36 +64,55 @@ namespace TeslaRoadster.UI
             }
         }
 
-        public static void CaptureFromSource(Texture source, float blurStrength, bool force = false)
+        public static void CaptureFromSource(Texture source, float blurStrength, bool force = false,
+            Material screenEffects = null, int screenEffectsPass = 0)
         {
             if (source == null || !Application.isPlaying) return;
 
-            float blur = AuroraSettingsOverlay.IsOpen ? SettingsBlur : Mathf.Clamp01(blurStrength);
+            bool settingsOpen = AuroraSettingsOverlay.IsOpen;
+            float blur = settingsOpen ? SettingsBlur : Mathf.Clamp01(blurStrength);
             int frame = Time.frameCount;
-            if (!force && lastCaptureFrame == frame && Mathf.Abs(lastBlurStrength - blur) < 0.01f && HasValidBackdrop)
-            {
-                return;
-            }
-
             int srcW = Mathf.Max(64, source.width);
             int srcH = Mathf.Max(64, source.height);
             int halfW = Mathf.Clamp(srcW / 2, 160, 1280);
             int halfH = Mathf.Clamp(srcH / 2, 90, 720);
             int qtrW = Mathf.Clamp(halfW / 2, 96, 640);
             int qtrH = Mathf.Clamp(halfH / 2, 54, 360);
+            int eighthW = Mathf.Clamp(qtrW / 2, 48, 320);
+            int eighthH = Mathf.Clamp(qtrH / 2, 27, 180);
+
+            bool resized = !HasValidBackdrop || cleanRT.width != halfW || cleanRT.height != halfH;
+            bool blurChanged = settingsOpen != capturedSettingsBackdrop || !Mathf.Approximately(lastBlurStrength, blur);
+            bool needRefresh = force || dirty || resized || blurChanged;
+            if (!needRefresh && lastCaptureFrame == frame) return;
+
+            // While the Settings modal pauses gameplay (timeScale == 0), freeze the backdrop
+            // unless settings/resize/weather transition actively requires a fresh capture.
+            if (settingsOpen && !needRefresh && Time.timeScale <= 0f && capturedSettingsBackdrop && !blurCleared &&
+                blurRT_A != null && blurRT_A.IsCreated())
+            {
+                AuroraEnvironmentController env = AuroraEnvironmentController.Current;
+                if (env == null || !env.IsAtmosphereChanging)
+                {
+                    lastCaptureFrame = frame;
+                    return;
+                }
+            }
 
             EnsureRT(ref cleanRT, halfW, halfH, "Aurora Glass Clean Backdrop");
 
+            double now = Time.realtimeSinceStartupAsDouble;
             RenderTexture prevActive = RenderTexture.active;
             try
             {
-                Graphics.Blit(source, cleanRT);
+                if (screenEffects != null) Graphics.Blit(source, cleanRT, screenEffects, screenEffectsPass);
+                else Graphics.Blit(source, cleanRT);
 
                 if (blur <= 0.005f)
                 {
                     blurCleared = true;
                 }
-                else
+                else if (needRefresh || now >= nextBlurRefresh || blurRT_A == null || !blurRT_A.IsCreated())
                 {
                     EnsureBlurMaterial();
                     if (blurMaterial == null)
@@ -91,33 +122,31 @@ namespace TeslaRoadster.UI
                     else
                     {
                         EnsureRT(ref blurRT_A, qtrW, qtrH, "Aurora Glass Blur A");
-                        EnsureRT(ref blurRT_B, qtrW, qtrH, "Aurora Glass Blur B");
+                        EnsureRT(ref blurRT_B, eighthW, eighthH, "Aurora Glass Blur B");
 
-                        Graphics.Blit(cleanRT, blurRT_A);
+                        // 3-pass Dual Kawase pyramid: 1/2 -> 1/4 (Down) -> 1/8 (Down) -> 1/4 (Up)
+                        float spreadDown1 = Mathf.Lerp(0.65f, 1.85f, blur);
+                        float spreadDown2 = Mathf.Lerp(0.85f, 2.35f, blur);
+                        float spreadUp = Mathf.Lerp(0.80f, 2.25f, blur);
 
-                        float invW = 1f / qtrW;
-                        float invH = 1f / qtrH;
-                        float baseRadius = Mathf.Lerp(0.85f, 5.8f, blur);
-                        int passes = blur > 0.65f ? 4 : (blur > 0.30f ? 3 : 2);
+                        blurMaterial.SetVector(BlurOffsetId, new Vector4(0f, 0f, spreadDown1, 0f));
+                        Graphics.Blit(cleanRT, blurRT_A, blurMaterial, 0);
 
-                        for (int p = 0; p < passes; p++)
-                        {
-                            float mult = p == 0 ? 1.0f : (p == 1 ? 1.45f : (p == 2 ? 1.95f : 2.4f));
-                            float radius = baseRadius * mult;
+                        blurMaterial.SetVector(BlurOffsetId, new Vector4(0f, 0f, spreadDown2, 0f));
+                        Graphics.Blit(blurRT_A, blurRT_B, blurMaterial, 0);
 
-                            blurMaterial.SetVector(BlurOffsetId, new Vector4(radius * invW, 0f, 0f, 0f));
-                            Graphics.Blit(blurRT_A, blurRT_B, blurMaterial, 0);
-
-                            blurMaterial.SetVector(BlurOffsetId, new Vector4(0f, radius * invH, 0f, 0f));
-                            Graphics.Blit(blurRT_B, blurRT_A, blurMaterial, 0);
-                        }
+                        blurMaterial.SetVector(BlurOffsetId, new Vector4(0f, 0f, spreadUp, 0f));
+                        Graphics.Blit(blurRT_B, blurRT_A, blurMaterial, 1);
 
                         blurCleared = false;
                     }
+                    nextBlurRefresh = now + BlurRefreshInterval;
                 }
 
                 lastCaptureFrame = frame;
                 lastBlurStrength = blur;
+                capturedSettingsBackdrop = settingsOpen;
+                dirty = false;
             }
             finally
             {

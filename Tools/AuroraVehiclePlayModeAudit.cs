@@ -23,6 +23,8 @@ namespace TeslaRoadster.EditorTools
         private const string ArmedKey = "AuroraVehiclePlayModeAudit.Armed";
         private const string ExitKey = "AuroraVehiclePlayModeAudit.Exit";
         private const string StateKey = "AuroraVehiclePlayModeAudit.State";
+        private const string BrakingOnlyKey = "AuroraVehiclePlayModeAudit.BrakingOnly";
+        private const string TractionOnlyKey = "AuroraVehiclePlayModeAudit.TractionOnly";
         private const float Epsilon = .025f;
         private static readonly Stack<IEnumerator> Routines = new Stack<IEnumerator>();
         private static readonly Vector3 AsphaltTop = new Vector3(14000f, 600f, 14000f);
@@ -80,6 +82,18 @@ namespace TeslaRoadster.EditorTools
                 WriteReport();
                 EditorApplication.Exit(1);
             }
+        }
+
+        public static void RunBrakingBatch()
+        {
+            SessionState.SetBool(BrakingOnlyKey, true);
+            RunBatch();
+        }
+
+        public static void RunTractionBatch()
+        {
+            SessionState.SetBool(TractionOnlyKey, true);
+            RunBatch();
         }
 
         private static void OnPlayModeChanged(PlayModeStateChange change)
@@ -182,6 +196,18 @@ namespace TeslaRoadster.EditorTools
                 Note("Vehicle model: " + driver.ModelName + "; fixed step: " + Time.fixedDeltaTime.ToString("F4") + "s");
 
                 yield return SettleOn(asphalt, AsphaltTop, "Initial asphalt contact");
+                if (!SessionState.GetBool(TractionOnlyKey, false))
+                {
+                    TestFourWheelAbsRelease();
+                    yield return TestBrakingPerformance();
+                }
+                if (SessionState.GetBool(BrakingOnlyKey, false)) yield break;
+                yield return TestTractionPerformance();
+                if (SessionState.GetBool(TractionOnlyKey, false)) yield break;
+                // Performance runs end on dirt; teleport invalidates contact caches but
+                // tire friction follows the next real contact sample. Settle before the
+                // independent asphalt baseline assertions below.
+                yield return SettleOn(asphalt, AsphaltTop, "Post-performance asphalt contacts");
                 TestSurfaceHelpers();
                 yield return TestSurfaceTransitions();
                 yield return TestHardResets();
@@ -191,6 +217,7 @@ namespace TeslaRoadster.EditorTools
                 yield return TestMissingWheelSlot();
                 TestManualRecoveryBelowRoof();
                 yield return TestBlockedSpawnRecovery();
+                yield return TestAllVehiclesRestStability();
                 yield return TestDecorativeColliders();
                 Check(simulatedSteps > 20, "Audit exercised native physics (" + simulatedSteps + " controlled simulation steps)");
             }
@@ -266,6 +293,368 @@ namespace TeslaRoadster.EditorTools
             Check(!(bool)Invoke(driver, "IsLooseSurface", asphalt) && (bool)Invoke(driver, "IsLooseSurface", gravel) &&
                   (bool)Invoke(driver, "IsLooseSurface", terrain) && !(bool)Invoke(driver, "IsLooseSurface", new object[] { null }),
                 "Real asphalt/gravel/Terrain colliders and a null contact classify as paved/loose/loose/absent");
+        }
+
+        private static void TestFourWheelAbsRelease()
+        {
+            AuroraGameSettings settings = AuroraGameSettings.Instance;
+            bool previousAbsSetting = settings == null || settings.AbsEnabled;
+            if (settings != null) settings.AbsEnabled = true;
+            try
+            {
+                foreach (bool spaceBrake in new[] { false, true })
+                {
+                    body.linearVelocity = driver.transform.forward * 20f;
+                    body.angularVelocity = Vector3.zero;
+                    foreach (WheelCollider wheel in wheels) wheel.rotationSpeed = 0f;
+
+                    // A stationary tire against a moving contact patch is a deterministic incipient-lock stimulus.
+                    Tick(spaceBrake ? 0f : -1f, 0f, spaceBrake, false);
+                    bool allWheelsReleased = driver.GroundedWheelCount == 4;
+                    foreach (WheelCollider wheel in wheels)
+                        allWheelsReleased &= wheel.brakeTorque < 100f;
+                    Check(driver.Braking && driver.AbsActive && allWheelsReleased,
+                        (spaceBrake ? "Space" : "S/reverse pedal") + " braking releases all four incipiently locked wheels through ABS" +
+                        (allWheelsReleased ? "" : WheelDiagnostics()));
+                }
+            }
+            finally
+            {
+                if (settings != null) settings.AbsEnabled = previousAbsSetting;
+                driver.TeleportToPose(AsphaltTop, Vector3.forward);
+            }
+        }
+
+        private static IEnumerator TestBrakingPerformance()
+        {
+            var customizer = driver.GetComponent<RoadsterColorCustomizer>();
+            AuroraGameSettings settings = AuroraGameSettings.Instance;
+            AuroraEnvironmentController environment = AuroraEnvironmentController.Current;
+            int originalModel = customizer.CurrentCarModelIndex;
+            bool originalAbs = settings.AbsEnabled;
+            bool environmentEnabled = environment != null && environment.enabled;
+            float originalWetGrip = environment != null ? environment.WetGripMultiplier : 1f;
+            var wetGripProperty = typeof(AuroraEnvironmentController).GetProperty("WetGripMultiplier");
+            Vector3 originalPadSize = asphalt.size;
+            Vector3 originalGravelSize = gravel.size;
+            // A long, flat pad isolates braking from road bends, traffic, and slopes.
+            asphalt.size = gravel.size = new Vector3(65f, 1f, 1400f);
+            if (environment != null) environment.enabled = false;
+            settings.AbsEnabled = true;
+            Note("Braking measurements: real native WheelColliders, level road, no reaction time; stop threshold 0.1 m/s. Wet grip is held at 0.78 (settled storm). Inputs S and Space are measured separately.");
+            try
+            {
+                for (int modelIndex = 0; modelIndex < RoadsterColorCustomizer.CarModelNames.Length; modelIndex++)
+                {
+                    bool brakeProbe = Array.IndexOf(Environment.GetCommandLineArgs(), "-aurora-brake-probe") >= 0;
+                    if (brakeProbe && modelIndex > 0) break;
+                    customizer.ApplyCarModel(modelIndex);
+                    wheels = GetMember(driver, "wheels") as WheelCollider[];
+                    string name = driver.ModelName;
+                    float drySpaceDistance = 0f, drySpaceTime = 0f;
+                    foreach (string surface in new[] { "dry", "wet", "dirt" })
+                    {
+                        if (brakeProbe && surface != "dry") continue;
+                        if (environment != null) wetGripProperty.SetValue(environment, surface == "wet" ? .78f : 1f);
+                        Collider pad = surface == "dirt" ? gravel : asphalt;
+                        Vector3 padTop = surface == "dirt" ? GravelTop : AsphaltTop;
+                        float[] speeds = surface != "dry" ? new[] { 100f } : modelIndex < 2
+                            ? new[] { 50f, 100f, 160f, 200f } : new[] { 50f, 100f, 160f };
+                        if (brakeProbe) speeds = new[] { 50f, 100f };
+                        foreach (float initialKmh in speeds)
+                        foreach (bool spaceBrake in initialKmh == 100f && surface == "dry" ? new[] { true, false } : new[] { true })
+                        {
+                            Vector3 startTop = padTop - Vector3.forward * 450f;
+                            yield return SettleOn(pad, startTop, name + " " + surface + " brake setup");
+                            for (int warm = 0; warm < 50; warm++) Step(0f, 0f, false, false);
+                            float initialSpeed = initialKmh / 3.6f;
+                            body.linearVelocity = Vector3.forward * initialSpeed;
+                            body.angularVelocity = Vector3.zero;
+                            foreach (WheelCollider wheel in wheels)
+                                wheel.rotationSpeed = initialSpeed / wheel.radius * Mathf.Rad2Deg;
+                            // Seed rolling contact/slip at the requested speed before the first brake command.
+                            Step(0f, 0f, false, false);
+                            float measuredInitial = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up).magnitude;
+                            Vector3 previous = body.position;
+                            float elapsed = 0f, distance = 0f, maxLateral = 0f, maxRoll = 0f;
+                            bool absSeen = false;
+                            int minGrounded = 4;
+                            float[] slipSum = new float[4];
+                            float[] torqueSum = new float[4];
+                            int samples = 0;
+                            var trace = new List<string> { "time,speed_ms,assist,load_fl,torque_fl,rpm_fl,native_slip_fl,ratio_fl,pressure_fl" };
+                            while (elapsed < 14f && Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up).magnitude > .1f)
+                            {
+                                Step(spaceBrake ? 0f : -1f, 0f, spaceBrake, false);
+                                elapsed += Time.fixedDeltaTime;
+                                Vector3 delta = Vector3.ProjectOnPlane(body.position - previous, Vector3.up);
+                                distance += delta.magnitude;
+                                previous = body.position;
+                                absSeen |= driver.AbsActive;
+                                minGrounded = Mathf.Min(minGrounded, driver.GroundedWheelCount);
+                                maxLateral = Mathf.Max(maxLateral, Mathf.Abs(body.position.x - startTop.x));
+                                maxRoll = Mathf.Max(maxRoll, Vector3.Angle(driver.transform.up, Vector3.up));
+                                for (int w = 0; w < wheels.Length; w++)
+                                {
+                                    if (wheels[w].GetGroundHit(out WheelHit hit)) slipSum[w] += Mathf.Abs(hit.forwardSlip);
+                                    torqueSum[w] += wheels[w].brakeTorque;
+                                }
+                                samples++;
+                                if (modelIndex == 0 && surface == "dry" && initialKmh == 100f && spaceBrake &&
+                                    wheels[0].GetGroundHit(out WheelHit traceHit))
+                                {
+                                    float patch = Vector3.Dot(body.GetPointVelocity(traceHit.point), traceHit.forwardDir);
+                                    float ratio = 1f - wheels[0].rpm * wheels[0].radius * (Mathf.PI / 30f) /
+                                        Mathf.Max(.01f, patch);
+                                    float[] pressures = GetMember(driver, "absPressure") as float[];
+                                    trace.Add(string.Join(",", elapsed.ToString("F3"),
+                                        Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up).magnitude.ToString("F4"),
+                                        Convert.ToSingle(GetMember(driver, "brakeAssistDecel")).ToString("F4"),
+                                        traceHit.force.ToString("F2"), wheels[0].brakeTorque.ToString("F2"),
+                                        wheels[0].rpm.ToString("F2"), traceHit.forwardSlip.ToString("F4"),
+                                        ratio.ToString("F4"), pressures[0].ToString("F4")));
+                                }
+                                if (samples % 25 == 0) yield return null;
+                            }
+                            string label = name + " " + surface + " " + initialKmh.ToString("F0") + "-0 km/h " + (spaceBrake ? "Space" : "S");
+                            if (trace.Count > 1) File.WriteAllLines(Path.Combine(Directory.GetParent(Application.dataPath).FullName,
+                                "AuroraBrakeTrace.csv"), trace);
+                            Note(label + ": " + elapsed.ToString("F3") + " s, " + distance.ToString("F3") +
+                                " m; initial=" + (measuredInitial * 3.6f).ToString("F2") + " km/h; final=" +
+                                driver.SpeedKmh.ToString("F3") + " km/h; minContacts=" + minGrounded +
+                                "; maxLateral=" + maxLateral.ToString("F3") + " m; maxTilt=" + maxRoll.ToString("F2") +
+                                " deg; ABS=" + absSeen);
+                            var wheelStats = new List<string>();
+                            for (int w = 0; w < wheels.Length; w++) wheelStats.Add(w + ":slip=" +
+                                (slipSum[w] / Mathf.Max(1, samples)).ToString("F3") + ",torque=" +
+                                (torqueSum[w] / Mathf.Max(1, samples)).ToString("F1"));
+                            Note(label + " wheel means: " + string.Join("; ", wheelStats));
+                            Check(elapsed < 14f && minGrounded >= 3 && maxLateral < .6f && maxRoll < 16f,
+                                label + " stops stably on the real pad");
+                            if (surface == "dry" && initialKmh != 100f)
+                            {
+                                float reference100 = modelIndex < 2 ? (modelIndex == 0 ? 33f : 32f) :
+                                    modelIndex == 2 ? 44f : modelIndex == 3 ? 39f : 49f;
+                                float expectedDistance = reference100 * Mathf.Pow(initialKmh / 100f, 2f);
+                                float expectedTime = 2f * expectedDistance / initialSpeed;
+                                Check(distance > expectedDistance * .78f && distance < expectedDistance * 1.20f &&
+                                    elapsed > expectedTime * .75f && elapsed < expectedTime * 1.25f,
+                                    label + " scales stopping distance with speed rather than imposing a fixed stop time");
+                            }
+                            if (surface == "dry" && initialKmh == 100f)
+                            {
+                                // Independent acceptance envelopes around the documented class targets.
+                                float referenceDistance = modelIndex < 2 ? (modelIndex == 0 ? 33f : 32f) :
+                                    modelIndex == 2 ? 44f : modelIndex == 3 ? 39f : 49f;
+                                float referenceTime = 2f * referenceDistance / (100f / 3.6f);
+                                Check(distance >= referenceDistance * .88f && distance <= referenceDistance * 1.12f &&
+                                    elapsed >= referenceTime * .85f && elapsed <= referenceTime * 1.18f,
+                                    label + " meets the researched class distance/time envelope (target " + referenceDistance + " m)");
+                                if (spaceBrake) { drySpaceDistance = distance; drySpaceTime = elapsed; }
+                                else Check(Mathf.Abs(distance - drySpaceDistance) < drySpaceDistance * .06f &&
+                                    Mathf.Abs(elapsed - drySpaceTime) < .2f, name + " S and Space both deliver full service braking");
+                            }
+                            if (surface != "dry") Check(distance > drySpaceDistance * 1.08f && elapsed > drySpaceTime,
+                                label + " respects the longer stop on reduced grip");
+                            if (spaceBrake)
+                            {
+                                Vector3 stopped = body.position;
+                                for (int hold = 0; hold < 40; hold++) Step(0f, 0f, true, false);
+                                Check(Vector3.ProjectOnPlane(body.position - stopped, Vector3.up).magnitude < .08f &&
+                                    driver.SpeedKmh < .25f, label + " remains at rest while the brake is held");
+                            }
+                        }
+                    }
+                    if (environment != null) wetGripProperty.SetValue(environment, 1f);
+                    yield return TestAbsControlsAndAirborne(name);
+                }
+            }
+            finally
+            {
+                asphalt.size = originalPadSize;
+                gravel.size = originalGravelSize;
+                settings.AbsEnabled = originalAbs;
+                if (environment != null)
+                {
+                    wetGripProperty.SetValue(environment, originalWetGrip);
+                    environment.enabled = environmentEnabled;
+                }
+                customizer.ApplyCarModel(originalModel);
+                wheels = GetMember(driver, "wheels") as WheelCollider[];
+                driver.TeleportToPose(AsphaltTop, Vector3.forward);
+            }
+        }
+
+        private static IEnumerator TestAbsControlsAndAirborne(string name)
+        {
+            yield return SettleOn(asphalt, AsphaltTop, name + " ABS control setup");
+            AuroraGameSettings settings = AuroraGameSettings.Instance;
+            body.linearVelocity = Vector3.forward * 20f;
+            foreach (WheelCollider wheel in wheels) wheel.rotationSpeed = 0f;
+            settings.AbsEnabled = false;
+            Tick(0f, 0f, true, false);
+            bool unmodulated = !driver.AbsActive;
+            foreach (WheelCollider wheel in wheels) unmodulated &= wheel.brakeTorque > 100f;
+            Check(unmodulated, name + " disabling the existing ABS setting applies unmodulated brake torque immediately");
+
+            settings.AbsEnabled = true;
+            Tick(0f, 0f, true, false);
+            bool released = driver.AbsActive;
+            foreach (WheelCollider wheel in wheels) released &= wheel.brakeTorque < 100f;
+            Check(released, name + " reenabling ABS releases the same four locked wheels immediately");
+
+            foreach (WheelCollider wheel in wheels) wheel.rotationSpeed = 20f / wheel.radius * Mathf.Rad2Deg;
+            for (int i = 0; i < 5; i++) Tick(0f, 0f, true, false);
+            bool recovered = true;
+            foreach (WheelCollider wheel in wheels) recovered &= wheel.brakeTorque > 100f;
+            Check(recovered, name + " ABS rebuilds useful brake torque within 0.1 s after rolling speed recovers");
+
+            body.linearVelocity = Vector3.back * 8f;
+            foreach (WheelCollider wheel in wheels) wheel.rotationSpeed = 0f;
+            Tick(1f, 0f, false, false);
+            bool reverseReleased = driver.Braking && driver.AbsActive;
+            foreach (WheelCollider wheel in wheels) reverseReleased &= wheel.brakeTorque < 100f;
+            Check(reverseReleased, name + " ABS also releases locked wheels when braking in reverse");
+
+            MoveBody(AsphaltTop + Vector3.up * 30f, Quaternion.identity);
+            Physics.Simulate(Time.fixedDeltaTime); // Invalidate the previous native road contacts.
+            simulatedSteps++;
+            body.linearVelocity = Vector3.forward * 20f;
+            Step(0f, 0f, true, false);
+            Check(driver.GroundedWheelCount == 0 &&
+                Mathf.Abs(body.linearVelocity.z - 20f) < .05f,
+                name + " wheel brakes and residual assist do not stop an airborne car");
+        }
+
+        private static IEnumerator TestTractionPerformance()
+        {
+            var customizer = driver.GetComponent<RoadsterColorCustomizer>();
+            AuroraGameSettings settings = AuroraGameSettings.Instance;
+            AuroraEnvironmentController environment = AuroraEnvironmentController.Current;
+            int originalModel = customizer.CurrentCarModelIndex;
+            bool originalTc = settings.TractionControl;
+            bool originalEnvironmentEnabled = environment != null && environment.enabled;
+            float originalWet = environment != null ? environment.WetGripMultiplier : 1f;
+            var wetGripProperty = typeof(AuroraEnvironmentController).GetProperty("WetGripMultiplier");
+            Vector3 originalAsphaltSize = asphalt.size, originalGravelSize = gravel.size;
+            asphalt.size = gravel.size = new Vector3(65f, 1f, 1400f);
+            if (environment != null) environment.enabled = false;
+            try
+            {
+                for (int modelIndex = 0; modelIndex < RoadsterColorCustomizer.CarModelNames.Length; modelIndex++)
+                {
+                    customizer.ApplyCarModel(modelIndex);
+                    wheels = GetMember(driver, "wheels") as WheelCollider[];
+                    string name = driver.ModelName;
+                    if (environment != null) wetGripProperty.SetValue(environment, 1f);
+                    yield return SettleOn(asphalt, AsphaltTop, name + " traction channel setup");
+                    body.linearVelocity = Vector3.forward * 8f;
+                    foreach (WheelCollider wheel in wheels) wheel.rotationSpeed = 8f / wheel.radius * Mathf.Rad2Deg;
+                    settings.TractionControl = false;
+                    Tick(1f, 0f, false, false);
+                    float[] fullTorque = new float[4];
+                    for (int w = 0; w < 4; w++) fullTorque[w] = wheels[w].motorTorque;
+                    wheels[0].rotationSpeed = 60f / wheels[0].radius * Mathf.Rad2Deg;
+                    settings.TractionControl = true;
+                    for (int tick = 0; tick < 4; tick++) Tick(1f, 0f, false, false);
+                    Check(driver.TractionIntervention && driver.TractionTorqueReduction > .1f &&
+                        wheels[0].motorTorque < fullTorque[0] * .4f && wheels[1].motorTorque > wheels[0].motorTorque * 1.5f,
+                        name + " cuts a spinning wheel independently while the gripping wheel keeps useful drive");
+                    settings.TractionControl = false;
+                    Tick(1f, 0f, false, false);
+                    Check(!driver.TractionIntervention && driver.TractionTorqueReduction == 0f &&
+                        Near(wheels[0].motorTorque, fullTorque[0], .02f),
+                        name + " disabling traction control immediately restores requested torque");
+
+                    settings.TractionControl = true;
+                    body.linearVelocity = Vector3.back * 8f;
+                    foreach (WheelCollider wheel in wheels) wheel.rotationSpeed = -8f / wheel.radius * Mathf.Rad2Deg;
+                    wheels[0].rotationSpeed = -60f / wheels[0].radius * Mathf.Rad2Deg;
+                    for (int tick = 0; tick < 4; tick++) Tick(-1f, 0f, false, false);
+                    Check(!driver.Braking && driver.TractionIntervention && wheels[0].motorTorque < 0f &&
+                        Mathf.Abs(wheels[0].motorTorque) < Mathf.Abs(wheels[1].motorTorque) * .65f,
+                        name + " traction control independently meters wheelspin in reverse");
+
+                    MoveBody(AsphaltTop + Vector3.up * 30f, Quaternion.identity);
+                    Physics.Simulate(Time.fixedDeltaTime);
+                    simulatedSteps++;
+                    body.linearVelocity = Vector3.forward * 8f;
+                    Step(1f, 0f, false, false);
+                    bool unloadedLimited = driver.GroundedWheelCount == 0;
+                    foreach (WheelCollider wheel in wheels) unloadedLimited &= wheel.motorTorque > 0f;
+                    Check(unloadedLimited && driver.TractionTorqueReduction > .85f &&
+                        Mathf.Abs(body.linearVelocity.z - 8f) < .05f,
+                        name + " unloaded wheels are limited without applying artificial airborne traction force");
+                    driver.TeleportToPose(AsphaltTop, Vector3.forward);
+                    Check(!driver.TractionIntervention && driver.TractionTorqueReduction == 0f,
+                        name + " teleport clears intervention, lamp hold and per-wheel reduction");
+
+                    foreach (string surface in new[] { "dry", "wet", "dirt" })
+                    {
+                        if (environment != null) wetGripProperty.SetValue(environment, surface == "wet" ? .78f : 1f);
+                        Collider pad = surface == "dirt" ? gravel : asphalt;
+                        Vector3 top = (surface == "dirt" ? GravelTop : AsphaltTop) - Vector3.forward * 250f;
+                        float uncontrolledSpin = 0f, uncontrolledSpeed = 0f;
+                        foreach (bool enabled in new[] { false, true })
+                        {
+                            settings.TractionControl = enabled;
+                            yield return SettleOn(pad, top, name + " " + surface + " TC=" + enabled);
+                            for (int warm = 0; warm < 40; warm++) Step(0f, 0f, false, false);
+                            float spinIntegral = 0f, maxDeviation = 0f;
+                            int interventionSteps = 0, minContacts = 4;
+                            for (int tick = 0; tick < 150; tick++)
+                            {
+                                Step(1f, 0f, false, false);
+                                if (driver.TractionIntervention) interventionSteps++;
+                                minContacts = Mathf.Min(minContacts, CountContacts(pad));
+                                maxDeviation = Mathf.Max(maxDeviation, Mathf.Abs(body.position.x - top.x));
+                                foreach (WheelCollider wheel in wheels)
+                                {
+                                    if (!wheel.GetGroundHit(out WheelHit hit)) continue;
+                                    float roadSpeed = Vector3.Dot(body.GetPointVelocity(hit.point), hit.forwardDir);
+                                    float tireSpeed = wheel.rpm * wheel.radius * Mathf.PI / 30f;
+                                    float spin = Mathf.Max(0f, (tireSpeed - roadSpeed) / Mathf.Max(4f, Mathf.Abs(roadSpeed)) - .35f);
+                                    spinIntegral += spin * Time.fixedDeltaTime * .25f;
+                                }
+                                if (tick % 25 == 24) yield return null;
+                            }
+                            float finalSpeed = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up).magnitude;
+                            Note(name + " " + surface + " TC=" + enabled + " 3 s launch: speed=" +
+                                (finalSpeed * 3.6f).ToString("F2") + " km/h; excessSpin=" + spinIntegral.ToString("F3") +
+                                "; interventionTicks=" + interventionSteps + "; contacts=" + minContacts +
+                                "; maxDeviation=" + maxDeviation.ToString("F3") + " m");
+                            Check(minContacts >= 3 && finalSpeed > 3f && maxDeviation < 1.5f,
+                                name + " " + surface + " TC=" + enabled + " launches with stable useful acceleration");
+                            if (!enabled) { uncontrolledSpin = spinIntegral; uncontrolledSpeed = finalSpeed; }
+                            else
+                            {
+                                Check(spinIntegral < Mathf.Max(.08f, uncontrolledSpin * .80f) && interventionSteps > 0,
+                                    name + " " + surface + " traction control reduces excessive real wheelspin by at least 20%");
+                                Check(finalSpeed >= uncontrolledSpeed * .80f,
+                                    name + " " + surface + " traction control preserves at least 80% of uncontrolled launch speed");
+                            }
+                        }
+                    }
+                    settings.TractionControl = true;
+                    driver.TeleportToPose(AsphaltTop, Vector3.forward);
+                    Check(!driver.TractionIntervention && driver.TractionTorqueReduction == 0f,
+                        name + " no traction intervention survives reset");
+                }
+            }
+            finally
+            {
+                settings.TractionControl = originalTc;
+                asphalt.size = originalAsphaltSize;
+                gravel.size = originalGravelSize;
+                if (environment != null)
+                {
+                    wetGripProperty.SetValue(environment, originalWet);
+                    environment.enabled = originalEnvironmentEnabled;
+                }
+                customizer.ApplyCarModel(originalModel);
+                wheels = GetMember(driver, "wheels") as WheelCollider[];
+                driver.TeleportToPose(AsphaltTop, Vector3.forward);
+            }
         }
 
         private static IEnumerator TestSurfaceTransitions()
@@ -726,6 +1115,65 @@ namespace TeslaRoadster.EditorTools
             return blocker;
         }
 
+        private static IEnumerator TestAllVehiclesRestStability()
+        {
+            var customizer = driver.GetComponent<RoadsterColorCustomizer>();
+            Require(customizer != null, "Rest stability audit requires RoadsterColorCustomizer to cycle all 5 vehicles");
+            int originalModel = customizer.CurrentCarModelIndex;
+            try
+            {
+                for (int i = 0; i < RoadsterColorCustomizer.CarModelNames.Length; i++)
+                {
+                    string name = RoadsterColorCustomizer.CarModelNames[i];
+                    customizer.ApplyCarModel(i);
+                    wheels = GetMember(driver, "wheels") as WheelCollider[];
+                    Require(wheels != null && wheels.Length == 4 && AllWheelsPresent(),
+                        "Rest stability (" + name + "): four WheelColliders present after model switch");
+                    yield return SettleOn(asphalt, AsphaltTop, "Rest stability settle (" + name + ")");
+
+                    // Allow initial drop damping to finish before measuring 100 rest ticks (2.0 s at 50 Hz).
+                    for (int warm = 0; warm < 25; warm++)
+                    {
+                        Step(0f, 0f, false, false);
+                        if (warm % 10 == 9) yield return null;
+                    }
+
+                    float yMin = body.position.y, yMax = body.position.y;
+                    float maxAbsVy = 0f, maxRollDeg = 0f;
+                    int minContacts = 4;
+                    for (int tick = 0; tick < 100; tick++)
+                    {
+                        Step(0f, 0f, false, false);
+                        float y = body.position.y;
+                        if (y < yMin) yMin = y;
+                        if (y > yMax) yMax = y;
+                        float absVy = Mathf.Abs(body.linearVelocity.y);
+                        if (absVy > maxAbsVy) maxAbsVy = absVy;
+                        float rollDeg = Mathf.Abs(Mathf.Asin(Mathf.Clamp(Vector3.Dot(driver.transform.right, Vector3.up), -1f, 1f)) * Mathf.Rad2Deg);
+                        if (rollDeg > maxRollDeg) maxRollDeg = rollDeg;
+                        int contacts = CountContacts(asphalt);
+                        if (contacts < minContacts) minContacts = contacts;
+                        if (tick % 10 == 9) yield return null;
+                    }
+
+                    float ySpan = yMax - yMin;
+                    Note("Rest stability (" + name + "): minContacts=" + minContacts + ", max|vy|=" + maxAbsVy.ToString("F4") +
+                        " m/s, ySpan=" + (ySpan * 1000f).ToString("F2") + " mm, maxRoll=" + maxRollDeg.ToString("F3") + " deg");
+                    Check(minContacts == 4 && maxAbsVy < .08f && ySpan < .015f && maxRollDeg < 1.2f,
+                        "Rest stability (" + name + "): parked vehicle stays planted over 100 physics ticks with zero bounce/tilt" +
+                        " (contacts=" + minContacts + ", max|vy|=" + maxAbsVy.ToString("F4") + ", ySpan=" + ySpan.ToString("F4") +
+                        ", maxRoll=" + maxRollDeg.ToString("F3") + ")");
+                }
+            }
+            finally
+            {
+                customizer.ApplyCarModel(originalModel);
+                wheels = GetMember(driver, "wheels") as WheelCollider[];
+                driver.TeleportToPose(AsphaltTop, Vector3.forward);
+            }
+            yield return SettleOn(asphalt, AsphaltTop, "Post rest-stability restore");
+        }
+
         private static IEnumerator TestDecorativeColliders()
         {
             var visuals = driver.GetComponent<RoadsterWheelVisuals>();
@@ -936,6 +1384,8 @@ namespace TeslaRoadster.EditorTools
             Application.logMessageReceived -= OnLogMessage;
             SessionState.SetBool(ExitKey, false);
             SessionState.SetBool(ArmedKey, false);
+            SessionState.SetBool(BrakingOnlyKey, false);
+            SessionState.SetBool(TractionOnlyKey, false);
             EditorApplication.Exit(state.failed ? 1 : 0);
         }
 

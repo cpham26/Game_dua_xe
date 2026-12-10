@@ -13,6 +13,11 @@ namespace TeslaRoadster.UI
         private const float MaxGpsStep = 12f;
         private const float DirtEndMargin = 44f;
         private const float UpsideDownDelay = .28f;
+        private const float CurvatureStep = 6f;
+        private const float DirtHeightStep = 2f;
+        private const float DnfTimeoutSeconds = 90f;
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
         private static readonly string[] WheelNames = { "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR" };
         private static readonly Color[] Liveries =
         {
@@ -26,6 +31,9 @@ namespace TeslaRoadster.UI
             public Rigidbody Body;
             public BoxCollider Hitbox;
             public Transform[] Wheels;
+            public Transform[] FrontSteerPivots;
+            public Material HeadlightMat;
+            public Material TaillightMat;
             public Vector2 LastGps;
             public float Distance, Speed, Offset, TargetOffset, TopSpeed, Acceleration, Braking, Grip;
             public float FlipTime;
@@ -33,6 +41,13 @@ namespace TeslaRoadster.UI
             public float BoostCooldown;
             public float StoppingDistance;
             public float Finish = float.PositiveInfinity;
+            public int Style; // 0=ApexHunter, 1=LateBraker, 2=DraftMaster, 3=Defender
+            public float LaneDecisionCooldown;
+            public float SlipstreamBonus;
+            public float VisualSteer;
+            public bool LastBraking;
+            public bool LastHeadlights;
+            public bool LightsInitialized;
         }
 
         internal readonly struct RaceStanding
@@ -57,11 +72,18 @@ namespace TeslaRoadster.UI
         private readonly BoxCollider playerHitbox;
         private readonly GameObject root;
         private readonly Rival[] rivals;
+        private readonly List<Material> ownedMaterials = new List<Material>(12);
+        private readonly float[] curvatureTable;
+        private readonly float[] bendSignTable;
+        private readonly float[] dirtCenterY;
+        private readonly float[] dirtCrossSlope;
         private readonly float start, length, level, corridor, lane, safeLateral;
         private readonly bool street, circuit;
         private readonly AuroraRaceDifficulty difficulty;
+        private readonly float[] sectorSplits = { float.NaN, float.NaN, float.NaN, float.NaN };
         private float playerDistance = -4f;
         private float playerFlipTime;
+        private float playerSlipstreamBonus;
         private Vector2 lastGpsPosition;
         private int announcedMilestones;
         private int classifiedRivals = -1;
@@ -78,6 +100,15 @@ namespace TeslaRoadster.UI
         public bool Finished => !float.IsPositiveInfinity(finishTime);
         public int FieldSize => rivals.Length + 1;
         public bool ResultsReady => resultsReady;
+        public string CarName { get; }
+        public string DifficultyName => difficulty switch
+        {
+            AuroraRaceDifficulty.Easy => "Dễ",
+            AuroraRaceDifficulty.Hard => "Khó",
+            _ => "Vừa"
+        };
+        public IReadOnlyList<float> SectorSplits => sectorSplits;
+        public int CompletedSectorCount { get; private set; }
         public IReadOnlyList<RaceStanding> ProvisionalStandings => provisionalStandings;
         public IReadOnlyList<RaceStanding> ResultStandings => resultStandings;
         public IReadOnlyList<Vector2> MapPath { get; }
@@ -113,6 +144,7 @@ namespace TeslaRoadster.UI
             this.length = length;
             this.dirt = dirt;
             this.difficulty = difficulty;
+            CarName = driver != null ? driver.ModelName : "Roadster";
             playerHitbox = driver.GetComponent<BoxCollider>();
             street = mode == AuroraPlayMode.RaceStreet;
             circuit = mode == AuroraPlayMode.RaceCircuit;
@@ -125,6 +157,38 @@ namespace TeslaRoadster.UI
             for (int i = 0; i <= mapSegments; i++)
                 mapPoints[i] = route.SampleAt(start + length * i / mapSegments, out _);
             MapPath = mapPoints;
+
+            // Precompute spline curvature & bend sign once so Advance() avoids ~600 binary searches per FixedUpdate.
+            int curveCount = Mathf.Max(2, Mathf.CeilToInt(route.TotalLength / CurvatureStep) + 1);
+            curvatureTable = new float[curveCount];
+            bendSignTable = new float[curveCount];
+            for (int i = 0; i < curveCount; i++)
+            {
+                float s = i * CurvatureStep;
+                route.SampleAt(s - 4f, out Vector2 incoming);
+                route.SampleAt(s + 4f, out Vector2 outgoing);
+                curvatureTable[i] = Mathf.Abs(Vector2.SignedAngle(incoming, outgoing)) * Mathf.Deg2Rad / 8f;
+                float bendRight = Vector2.Dot(outgoing, new Vector2(incoming.y, -incoming.x));
+                bendSignTable[i] = Mathf.Abs(bendRight) > .08f ? Mathf.Sign(bendRight) : 0f;
+            }
+
+            // Pre-sample Dirt Pass elevation & cross-slope once so FixedUpdate avoids 12-21 MeshCollider raycasts/tick.
+            if (dirt != null)
+            {
+                int elevCount = Mathf.Max(2, Mathf.CeilToInt(route.TotalLength / DirtHeightStep) + 1);
+                dirtCenterY = new float[elevCount];
+                dirtCrossSlope = new float[elevCount];
+                for (int i = 0; i < elevCount; i++)
+                {
+                    Vector2 c = route.SampleAt(i * DirtHeightStep, out Vector2 t);
+                    Vector2 r = new Vector2(t.y, -t.x);
+                    float yCenter = SampleDirtSurfaceY(c);
+                    float yLeft = SampleDirtSurfaceY(c - r * 4f);
+                    float yRight = SampleDirtSurfaceY(c + r * 4f);
+                    dirtCenterY[i] = yCenter;
+                    dirtCrossSlope[i] = Mathf.Clamp((yRight - yLeft) / 8f, -0.35f, 0.35f);
+                }
+            }
 
             root = new GameObject("Aurora Race");
             Pose(playerDistance, -lane, out Vector3 playerPose, out Quaternion heading);
@@ -181,31 +245,72 @@ namespace TeslaRoadster.UI
 
             Vector3 player = driver.transform.position;
             Vector2 gps = Flat(player);
-            route.Project(gps, out _, out float station, out float error, out _);
-            float distance = UnwrapDistance(station);
             float previous = playerDistance;
             bool discontinuous = (gps - lastGpsPosition).sqrMagnitude > MaxGpsStep * MaxGpsStep;
-            if (!discontinuous && Mathf.Abs(distance - previous) > MaxGpsStep)
-                distance = ClosestCourseDistance(gps, previous - MaxGpsStep, previous + MaxGpsStep, out error);
+            float distance;
+            float error;
+            if (!discontinuous)
+            {
+                // Fast local-window projection avoids scanning 470-1200 spline segments every FixedUpdate.
+                distance = ClosestCourseDistance(gps, previous - 24f, previous + 24f, out error);
+                if (error > corridor * corridor)
+                {
+                    route.Project(gps, out _, out float station, out error, out _);
+                    distance = UnwrapDistance(station);
+                    if (Mathf.Abs(distance - previous) > MaxGpsStep)
+                        distance = ClosestCourseDistance(gps, previous - MaxGpsStep, previous + MaxGpsStep, out error);
+                }
+            }
+            else
+            {
+                route.Project(gps, out _, out float station, out error, out _);
+                distance = UnwrapDistance(station);
+            }
 
             playerFlipTime = UpdateFlipTimer(playerFlipTime, driver.transform.up, dt);
             if (playerFlipTime >= UpsideDownDelay || discontinuous || error > corridor * corridor || !InsideCourseEnds(distance) ||
                 player.y < RoadPoint(distance, 0f).y - 3f)
             {
+                playerSlipstreamBonus = 0f;
+                driver.ExternalSlipstreamBonus = 0f;
                 RecoverPlayerAt(discontinuous ? lastGpsPosition : gps);
                 return true;
             }
 
             lastGpsPosition = gps;
             playerDistance = distance;
+            float playerSlip = ComputePlayerSlipstreamFactor();
+            playerSlipstreamBonus = Mathf.MoveTowards(playerSlipstreamBonus, playerSlip * 0.075f, dt * 0.12f);
+            driver.ExternalSlipstreamBonus = playerSlipstreamBonus;
             float step = distance - previous;
+            if (step > 0f)
+            {
+                while (CompletedSectorCount < sectorSplits.Length)
+                {
+                    float gate = length * (CompletedSectorCount + 1) / sectorSplits.Length;
+                    if (previous >= gate || distance < gate) break;
+                    float gateTime = InterpolateCrossingTime(Elapsed, dt, previous, distance, gate);
+                    sectorSplits[CompletedSectorCount] = gateTime;
+                    CompletedSectorCount++;
+                }
+            }
             if (step > 0f && previous < length && distance >= length)
             {
-                finishTime = Elapsed - dt * Mathf.Clamp01((distance - length) / step);
+                playerSlipstreamBonus = 0f;
+                driver.ExternalSlipstreamBonus = 0f;
+                finishTime = InterpolateCrossingTime(Elapsed, dt, previous, distance, length);
+                sectorSplits[sectorSplits.Length - 1] = finishTime;
+                CompletedSectorCount = sectorSplits.Length;
                 playerFinishPosition = CalculateFinishPosition(finishTime, GetRivalFinishTimes());
-                if (playerHitbox != null)
-                    foreach (Rival rival in rivals)
-                        Physics.IgnoreCollision(playerHitbox, rival.Hitbox);
+                Collider[] playerColliders = driver != null ? driver.GetComponentsInChildren<Collider>(true) : Array.Empty<Collider>();
+                foreach (Rival rival in rivals)
+                {
+                    if (rival.Hitbox == null) continue;
+                    foreach (Collider pc in playerColliders)
+                    {
+                        if (pc != null) Physics.IgnoreCollision(pc, rival.Hitbox);
+                    }
+                }
                 UpdateStandings();
                 AuroraAudioSystem.Instance?.PlayFinish();
             }
@@ -310,6 +415,15 @@ namespace TeslaRoadster.UI
 
         private static Vector2 Flat(Vector3 point) => new Vector2(point.x, point.z);
 
+        internal static float InterpolateCrossingTime(float elapsedAtStepEnd, float stepSeconds,
+            float distanceAtStepStart, float distanceAtStepEnd, float gateDistance)
+        {
+            float distanceStep = distanceAtStepEnd - distanceAtStepStart;
+            if (distanceStep <= 0f || stepSeconds <= 0f) return elapsedAtStepEnd;
+            float crossingFraction = Mathf.Clamp01((distanceAtStepEnd - gateDistance) / distanceStep);
+            return elapsedAtStepEnd - stepSeconds * crossingFraction;
+        }
+
         private void Advance(Rival rival, float dt)
         {
             Rigidbody body = rival.Body;
@@ -358,19 +472,44 @@ namespace TeslaRoadster.UI
             float wetGrip = AuroraEnvironmentController.Current != null
                 ? AuroraEnvironmentController.Current.WetGripMultiplier : 1f;
             float lookAhead = Mathf.Clamp(rival.Speed * rival.Speed / (2f * rival.Braking) + 20f, 25f, 360f);
-            for (float look = 0f; look <= lookAhead; look += 6f)
+            float apexBendSign = 0f;
+            float apexBendStrength = 0f;
+            float totalLen = Mathf.Max(0.01f, route.TotalLength);
+            int tableMax = curvatureTable.Length - 1;
+            for (float look = 0f; look <= lookAhead; look += CurvatureStep)
             {
                 float s = start + rival.Distance + look;
-                route.SampleAt(s - 4f, out Vector2 incoming);
-                route.SampleAt(s + 4f, out Vector2 outgoing);
-                float curvature = Mathf.Abs(Vector2.SignedAngle(incoming, outgoing)) * Mathf.Deg2Rad / 8f;
+                float wrappedS = route.Closed ? Mathf.Repeat(s, totalLen) : Mathf.Clamp(s, 0f, totalLen);
+                int idx = Mathf.Clamp(Mathf.RoundToInt(wrappedS / CurvatureStep), 0, tableMax);
+                float curvature = curvatureTable[idx];
+                float localBendSign = bendSignTable[idx];
+                if (look >= 12f && look <= 42f && curvature > apexBendStrength && localBendSign != 0f)
+                {
+                    apexBendSign = localBendSign;
+                    apexBendStrength = curvature;
+                }
                 if (curvature < .0005f) continue;
-                float cornerSpeedSquared = rival.Grip * wetGrip / curvature;
+                float cornerBonus = 1f;
+                if (localBendSign != 0f && Mathf.Sign(rival.Offset) == localBendSign && Mathf.Abs(rival.Offset) > lane * .25f)
+                {
+                    cornerBonus = difficulty == AuroraRaceDifficulty.Hard ? 1.09f
+                        : (difficulty == AuroraRaceDifficulty.Normal ? 1.045f : 1f);
+                }
+                if (rival.Style == 1 && look < 28f && difficulty != AuroraRaceDifficulty.Easy) cornerBonus += .02f;
+                float cornerSpeedSquared = rival.Grip * wetGrip * cornerBonus / curvature;
                 target = Mathf.Min(target, Mathf.Sqrt(cornerSpeedSquared + 2f * rival.Braking * look));
             }
 
+            rival.LaneDecisionCooldown = Mathf.Max(0f, rival.LaneDecisionCooldown - dt);
             float gap = GapAhead(rival, rival.TargetOffset);
-            if (!finished && Mathf.Abs(rival.Offset - rival.TargetOffset) < .65f && gap < Mathf.Max(14f, rival.Speed * .90f))
+            float slipstream = ComputeSlipstreamFactor(rival);
+            float maxDraft = (difficulty == AuroraRaceDifficulty.Easy ? .015f
+                : (difficulty == AuroraRaceDifficulty.Normal ? .045f : .075f))
+                + (rival.Style == 2 ? .015f : 0f);
+            rival.SlipstreamBonus = Mathf.MoveTowards(rival.SlipstreamBonus, slipstream * maxDraft, dt * .09f);
+
+            float passTrigger = Mathf.Max(14f, rival.Speed * (slipstream > .25f ? .98f : .90f));
+            if (!finished && Mathf.Abs(rival.Offset - rival.TargetOffset) < .65f && gap < passTrigger)
             {
                 float bestGap = Mathf.Max(12f, gap + 6f);
                 float nextOffset = rival.TargetOffset;
@@ -379,21 +518,50 @@ namespace TeslaRoadster.UI
                 {
                     float alternative = column * lane;
                     if (Mathf.Abs(alternative) > safeLateral || Mathf.Approximately(alternative, rival.TargetOffset)) continue;
+                    if (IsSideBySideOccupied(rival, alternative)) continue;
                     float space = GapAhead(rival, alternative, checkBehind: true);
                     if (space <= bestGap) continue;
                     if (Mathf.Abs(alternative - rival.Offset) > lane * 1.25f)
                     {
                         float midOffset = (alternative + rival.Offset) * .5f;
-                        if (GapAhead(rival, midOffset, checkBehind: true) < 10f) continue;
+                        if (IsSideBySideOccupied(rival, midOffset) || GapAhead(rival, midOffset, checkBehind: true) < 10f) continue;
                     }
                     bestGap = space;
                     nextOffset = alternative;
                 }
-                rival.TargetOffset = nextOffset;
+                if (!Mathf.Approximately(nextOffset, rival.TargetOffset))
+                {
+                    rival.TargetOffset = nextOffset;
+                    rival.LaneDecisionCooldown = 1.4f;
+                }
+            }
+            else if (!finished && rival.LaneDecisionCooldown <= 0f && gap > 22f)
+            {
+                if (!street && apexBendSign != 0f && apexBendStrength > .0035f)
+                {
+                    float apexGain = difficulty == AuroraRaceDifficulty.Easy ? .15f
+                        : (difficulty == AuroraRaceDifficulty.Normal ? .60f : .95f);
+                    if (rival.Style == 0) apexGain = Mathf.Min(1.05f, apexGain + .12f);
+                    float desiredOffset = Mathf.Clamp(apexBendSign * safeLateral * .80f * apexGain, -safeLateral, safeLateral);
+                    if (!IsSideBySideOccupied(rival, desiredOffset) && GapAhead(rival, desiredOffset, checkBehind: true) > 16f)
+                    {
+                        rival.TargetOffset = Mathf.MoveTowards(rival.TargetOffset, desiredOffset, lane * .85f);
+                        rival.LaneDecisionCooldown = .65f;
+                    }
+                }
+                else if (rival.Style == 3 && difficulty != AuroraRaceDifficulty.Easy && !Finished && IsPlayerDraftingClose(rival, out float playerSideOffset))
+                {
+                    float defendOffset = Mathf.Clamp(playerSideOffset, -safeLateral * .75f, safeLateral * .75f);
+                    if (!IsSideBySideOccupied(rival, defendOffset) && GapAhead(rival, defendOffset, checkBehind: true) > 18f)
+                    {
+                        rival.TargetOffset = defendOffset;
+                        rival.LaneDecisionCooldown = 2.4f;
+                    }
+                }
             }
 
             gap = GapAhead(rival, rival.Offset);
-            float acceleration = rival.Acceleration;
+            float acceleration = rival.Acceleration * (1f + rival.SlipstreamBonus * 1.4f);
             if (finished)
             {
                 // Finishers clear the line, then roll to a stop.
@@ -402,7 +570,7 @@ namespace TeslaRoadster.UI
             }
             else
             {
-                float limit = rival.TopSpeed;
+                float limit = rival.TopSpeed * (1f + rival.SlipstreamBonus);
                 if ((circuit || difficulty == AuroraRaceDifficulty.Hard) && rival.Distance > 5f)
                 {
                     rival.BoostCooldown = Mathf.Max(0f, rival.BoostCooldown - dt);
@@ -426,12 +594,13 @@ namespace TeslaRoadster.UI
                 float timeGap = difficulty == AuroraRaceDifficulty.Hard ? .48f : .70f;
                 target = Mathf.Min(target, Mathf.Max(0f, (gap - 4.6f) / timeGap));
             }
-            DriveRival(rival, ground, target, acceleration, wetGrip);
+            DriveRival(rival, ground, target, acceleration, wetGrip, dt, finished);
             float radius = (driver.VehicleModel.FrontRadius + driver.VehicleModel.RearRadius) * .5f;
-            foreach (Transform wheel in rival.Wheels) wheel.Rotate(Vector3.right, rival.Speed * dt * Mathf.Rad2Deg / radius, Space.Self);
+            float spinDelta = rival.Speed * dt * Mathf.Rad2Deg / radius;
+            foreach (Transform wheel in rival.Wheels) wheel.Rotate(Vector3.right, spinDelta, Space.Self);
         }
 
-        private void DriveRival(Rival rival, Vector3 ground, float speedTarget, float acceleration, float grip)
+        private void DriveRival(Rival rival, Vector3 ground, float speedTarget, float acceleration, float grip, float dt, bool finished)
         {
             Rigidbody body = rival.Body;
             Vector3 velocity = body.linearVelocity;
@@ -459,6 +628,36 @@ namespace TeslaRoadster.UI
             Vector3 roadUp = (Vector3.up - direction * grade).normalized;
             Vector3 level = Vector3.Cross(body.rotation * Vector3.up, roadUp) * 18f - Vector3.ProjectOnPlane(angular, Vector3.up) * 4.5f;
             body.AddTorque(level + Vector3.up * yaw, ForceMode.Acceleration);
+
+            // Steer rival front wheel pivots smoothly into turns
+            float targetSteer = Mathf.Clamp(turn * Mathf.Rad2Deg * 0.85f, -26f, 26f);
+            rival.VisualSteer = Mathf.MoveTowards(rival.VisualSteer, targetSteer, dt * 160f);
+            if (rival.FrontSteerPivots != null)
+            {
+                Quaternion steerQ = Quaternion.Euler(0f, rival.VisualSteer, 0f);
+                for (int p = 0; p < rival.FrontSteerPivots.Length; p++)
+                    if (rival.FrontSteerPivots[p] != null) rival.FrontSteerPivots[p].localRotation = steerQ;
+            }
+
+            // Drive each rival's own brake lights and night headlights independently of the player
+            bool brakingNow = gas < -1.4f || (finished && rival.Speed > 1.2f);
+            bool headlightsNow = AuroraEnvironmentController.Current != null && AuroraEnvironmentController.Current.ShouldAutoHeadlights;
+            if (!rival.LightsInitialized || brakingNow != rival.LastBraking || headlightsNow != rival.LastHeadlights)
+            {
+                rival.LightsInitialized = true;
+                rival.LastBraking = brakingNow;
+                rival.LastHeadlights = headlightsNow;
+                if (rival.TaillightMat != null)
+                {
+                    float tailMul = brakingNow ? 3.4f : (headlightsNow ? 1.35f : 0.25f);
+                    rival.TaillightMat.SetColor(EmissionColorId, new Color(0.98f, 0.04f, 0.05f) * tailMul);
+                }
+                if (rival.HeadlightMat != null)
+                {
+                    float headMul = headlightsNow ? 2.6f : 0.18f;
+                    rival.HeadlightMat.SetColor(EmissionColorId, new Color(0.95f, 0.96f, 0.99f) * headMul);
+                }
+            }
         }
 
         private float[] GetRivalFinishTimes()
@@ -474,11 +673,12 @@ namespace TeslaRoadster.UI
             int completed = 0;
             foreach (Rival rival in rivals)
                 if (float.IsFinite(rival.Finish)) completed++;
-            if (completed == classifiedRivals) return;
+            bool timedOut = (Elapsed - finishTime) >= DnfTimeoutSeconds;
+            if (completed == classifiedRivals && !timedOut) return;
 
             classifiedRivals = completed;
             provisionalStandings = BuildStandings(finishTime, GetRivalFinishTimes());
-            if (completed != rivals.Length) return;
+            if (completed != rivals.Length && !timedOut) return;
             resultStandings = provisionalStandings;
             resultsReady = true;
         }
@@ -517,6 +717,93 @@ namespace TeslaRoadster.UI
             return standings;
         }
 
+        private float ComputePlayerSlipstreamFactor()
+        {
+            if (driver == null || driver.SpeedKmh < 72f) return 0f;
+            Vector3 pPos = driver.transform.position;
+            Vector3 pFwd = driver.transform.forward;
+            Vector3 pRight = driver.transform.right;
+            float best = 0f;
+            for (int i = 0; i < rivals.Length; i++)
+            {
+                Rival other = rivals[i];
+                if (other == null || other.Body == null) continue;
+                Vector3 delta = other.Body.position - pPos;
+                if (delta.sqrMagnitude > 30f * 30f) continue;
+                float ahead = Vector3.Dot(delta, pFwd);
+                float side = Vector3.Dot(delta, pRight);
+                if (ahead >= 5f && ahead <= 28f && Mathf.Abs(side) <= 1.75f)
+                    best = Mathf.Max(best, 1f - Mathf.InverseLerp(5f, 28f, ahead));
+            }
+            return best;
+        }
+
+        private float ComputeSlipstreamFactor(Rival rival)
+        {
+            if (rival.Speed < 20f) return 0f;
+            float best = 0f;
+            foreach (Rival other in rivals)
+            {
+                if (other == rival) continue;
+                float distAhead = other.Distance - rival.Distance;
+                if (distAhead < 5f || distAhead > 28f || Mathf.Abs(other.Offset - rival.Offset) > 1.65f) continue;
+                best = Mathf.Max(best, 1f - Mathf.InverseLerp(5f, 28f, distAhead));
+            }
+            if (!Finished && driver != null)
+            {
+                Vector3 playerDelta = driver.transform.position - rival.Body.position;
+                if (playerDelta.sqrMagnitude < 30f * 30f)
+                {
+                    Vector3 forward = rival.Body.rotation * Vector3.forward;
+                    Vector3 right = rival.Body.rotation * Vector3.right;
+                    float ahead = Vector3.Dot(playerDelta, forward);
+                    float side = Vector3.Dot(playerDelta, right);
+                    if (ahead >= 5f && ahead <= 28f && Mathf.Abs(side) <= 1.75f)
+                    {
+                        best = Mathf.Max(best, 1f - Mathf.InverseLerp(5f, 28f, ahead));
+                    }
+                }
+            }
+            return best;
+        }
+
+        private bool IsSideBySideOccupied(Rival rival, float candidateOffset)
+        {
+            foreach (Rival other in rivals)
+            {
+                if (other == rival) continue;
+                if (Mathf.Abs(other.Distance - rival.Distance) < 6.0f &&
+                    Mathf.Abs(other.Offset - candidateOffset) < 2.35f) return true;
+            }
+            if (!Finished && driver != null)
+            {
+                Vector3 playerDelta = driver.transform.position - rival.Body.position;
+                if (playerDelta.sqrMagnitude < 14f * 14f)
+                {
+                    Vector3 forward = rival.Body.rotation * Vector3.forward;
+                    Vector3 right = rival.Body.rotation * Vector3.right;
+                    float ahead = Vector3.Dot(playerDelta, forward);
+                    float worldLateral = Vector3.Dot(playerDelta, right) + rival.Offset;
+                    if (Mathf.Abs(ahead) < 6.0f && Mathf.Abs(worldLateral - candidateOffset) < 2.45f) return true;
+                }
+            }
+            return false;
+        }
+
+        private bool IsPlayerDraftingClose(Rival rival, out float playerSideOffset)
+        {
+            playerSideOffset = 0f;
+            if (driver == null) return false;
+            Vector3 playerDelta = driver.transform.position - rival.Body.position;
+            if (playerDelta.sqrMagnitude > 22f * 22f) return false;
+            Vector3 forward = rival.Body.rotation * Vector3.forward;
+            Vector3 right = rival.Body.rotation * Vector3.right;
+            float ahead = Vector3.Dot(playerDelta, forward);
+            if (ahead > -7f || ahead < -20f) return false;
+            playerSideOffset = Vector3.Dot(playerDelta, right) + rival.Offset;
+            return Mathf.Abs(playerSideOffset) <= safeLateral;
+        }
+
         private float GapAhead(Rival rival, float offset, bool checkBehind = false)
         {
             float gap = float.PositiveInfinity;
@@ -551,47 +838,70 @@ namespace TeslaRoadster.UI
             {
                 Distance = distance, Offset = offset, TargetOffset = offset,
                 TopSpeed = top, Acceleration = acceleration, Braking = braking, Grip = grip,
+                Style = i % 4,
                 StoppingDistance = length + (route.Closed ? 150f : 90f) - i * 11f
             };
             var car = new GameObject("Đối thủ " + (i + 1));
             car.transform.SetParent(root.transform, false);
             var wheels = new List<Transform>(4);
+            var steerPivots = new List<Transform>(2);
             Transform shell = driver.transform.Find("TeslaRoadster_3D_Mesh");
             if (shell != null)
             {
                 foreach (MeshFilter part in shell.GetComponentsInChildren<MeshFilter>())
-                    CopyVisual(part, car.transform, Liveries[i]);
+                    CopyVisual(part, car.transform, Liveries[i], rival);
             }
 
-            foreach (string name in WheelNames)
+            for (int w = 0; w < WheelNames.Length; w++)
             {
+                string name = WheelNames[w];
                 Transform spin = driver.transform.Find(name + "/Wheel_SpinRoot");
                 if (spin != null && spin.TryGetComponent(out MeshFilter filter))
                 {
-                    Transform wheel = CopyVisual(filter, car.transform, Liveries[i]);
+                    Transform parentForWheel = car.transform;
+                    if (w < 2)
+                    {
+                        var pivot = new GameObject("SteerPivot_" + name).transform;
+                        pivot.SetParent(car.transform, false);
+                        pivot.localPosition = driver.transform.InverseTransformPoint(spin.position);
+                        pivot.localRotation = Quaternion.identity;
+                        steerPivots.Add(pivot);
+                        parentForWheel = pivot;
+                    }
+                    Transform wheel = CopyVisual(filter, parentForWheel, Liveries[i], rival);
                     if (wheel != null)
                     {
+                        if (w < 2) wheel.localPosition = Vector3.zero;
                         wheels.Add(wheel);
                         Transform tread = spin.Find("Tyre_Tread");
                         if (tread != null && tread.gameObject.activeSelf && tread.TryGetComponent(out MeshFilter treadFilter))
                         {
-                            Transform visual = CopyVisual(treadFilter, car.transform, Liveries[i]);
+                            Transform visual = CopyVisual(treadFilter, car.transform, Liveries[i], rival);
                             if (visual != null) visual.SetParent(wheel, true);
                         }
                     }
                 }
             }
             rival.Wheels = wheels.ToArray();
+            rival.FrontSteerPivots = steerPivots.ToArray();
             var collider = car.AddComponent<BoxCollider>();
             rival.Hitbox = collider;
             AuroraPlayerCar model = driver.VehicleModel;
             collider.center = model.OffRoad ? model.ChassisCenter : new Vector3(0f, .64f, 0f);
             collider.size = model.OffRoad ? model.ChassisSize : new Vector3(1.85f, 1.1f, 4.35f);
             if (playerHitbox != null) collider.sharedMaterial = playerHitbox.sharedMaterial;
+            Transform wheelGuards = driver != null ? driver.transform.Find("Vehicle_WheelGuards_Underbody") : null;
+            if (wheelGuards != null)
+            {
+                foreach (Collider guard in wheelGuards.GetComponentsInChildren<Collider>(true))
+                {
+                    if (guard != null) Physics.IgnoreCollision(guard, collider);
+                }
+            }
             rival.Body = car.AddComponent<Rigidbody>();
             Rigidbody playerBody = driver.GetComponent<Rigidbody>();
             rival.Body.mass = playerBody != null ? playerBody.mass * (.94f + i % 3 * .03f) : 1450f;
-            rival.Body.centerOfMass = new Vector3(0f, .51f, 0f);
+            rival.Body.centerOfMass = new Vector3(0f, .51f + model.RideLift * .65f, 0f);
             rival.Body.isKinematic = true;
             rival.Body.interpolation = RigidbodyInterpolation.Interpolate;
             Pose(distance, offset, out Vector3 position, out Quaternion rotation);
@@ -602,37 +912,87 @@ namespace TeslaRoadster.UI
             return rival;
         }
 
-        private Transform CopyVisual(MeshFilter source, Transform car, Color livery)
+        private Transform CopyVisual(MeshFilter source, Transform parent, Color livery, Rival rival)
         {
             if (source.sharedMesh == null || !source.TryGetComponent(out MeshRenderer renderer)) return null;
-            var part = new GameObject(source.name);
-            part.transform.SetParent(car, false);
+            string n = source.name;
+            if (n == "FrontTrunk_LinedTray") return null;
+
+            var part = new GameObject(n);
+            part.transform.SetParent(parent, false);
             part.transform.localPosition = driver.transform.InverseTransformPoint(source.transform.position);
             part.transform.localRotation = Quaternion.Inverse(driver.transform.rotation) * source.transform.rotation;
             part.transform.localScale = source.transform.lossyScale;
             part.AddComponent<MeshFilter>().sharedMesh = source.sharedMesh;
             MeshRenderer target = part.AddComponent<MeshRenderer>();
-            target.sharedMaterials = renderer.sharedMaterials;
-            if (source.name == "TeslaRoadster_Body")
+
+            Material[] mats = renderer.sharedMaterials;
+            if (n.IndexOf("Headlight", StringComparison.OrdinalIgnoreCase) >= 0 && mats != null && mats.Length > 0 && mats[0] != null)
+            {
+                if (rival.HeadlightMat == null)
+                {
+                    rival.HeadlightMat = new Material(mats[0]) { name = "Mat_Rival_Headlight", hideFlags = HideFlags.DontSave };
+                    ownedMaterials.Add(rival.HeadlightMat);
+                }
+                target.sharedMaterial = rival.HeadlightMat;
+            }
+            else if (n.IndexOf("Taillight", StringComparison.OrdinalIgnoreCase) >= 0 && mats != null && mats.Length > 0 && mats[0] != null)
+            {
+                if (rival.TaillightMat == null)
+                {
+                    rival.TaillightMat = new Material(mats[0]) { name = "Mat_Rival_Taillight", hideFlags = HideFlags.DontSave };
+                    ownedMaterials.Add(rival.TaillightMat);
+                }
+                target.sharedMaterial = rival.TaillightMat;
+            }
+            else
+            {
+                target.sharedMaterials = mats;
+            }
+
+            if (IsPaintedPartName(n))
             {
                 var tint = new MaterialPropertyBlock();
-                tint.SetColor("_Color", livery);
+                tint.SetColor(ColorId, livery);
                 target.SetPropertyBlock(tint);
             }
             return part.transform;
         }
 
+        private static bool IsPaintedPartName(string name) =>
+            name == "TeslaRoadster_Body" ||
+            name == "DriverDoor_Paint" ||
+            name == "PassengerDoor_Paint" ||
+            name == "FrontTrunk_Paint" ||
+            name == "Wing_Paint" ||
+            name.StartsWith("Body_", StringComparison.Ordinal);
+
+        private float SampleDirtSurfaceY(Vector2 point)
+        {
+            var ray = new Ray(new Vector3(point.x, 900f, point.y), Vector3.down);
+            if (dirt != null && dirt.Raycast(ray, out RaycastHit hit, 1100f)) return hit.point.y;
+            if (Terrain.activeTerrain != null)
+                return Terrain.activeTerrain.SampleHeight(ray.origin) + Terrain.activeTerrain.transform.position.y;
+            return level;
+        }
+
         private Vector3 RoadPoint(float distance, float offset)
         {
-            Vector2 point = route.SampleAt(start + distance, out Vector2 tangent);
+            float s = start + distance;
+            Vector2 point = route.SampleAt(s, out Vector2 tangent);
             point += new Vector2(tangent.y, -tangent.x) * offset;
             float y = level;
-            if (dirt != null)
+            if (dirtCenterY != null && dirtCenterY.Length >= 2)
             {
-                var ray = new Ray(new Vector3(point.x, 900f, point.y), Vector3.down);
-                if (dirt.Raycast(ray, out RaycastHit hit, 1100f)) y = hit.point.y;
-                else if (Terrain.activeTerrain != null)
-                    y = Terrain.activeTerrain.SampleHeight(ray.origin) + Terrain.activeTerrain.transform.position.y;
+                float clamped = route.Closed
+                    ? Mathf.Repeat(s, Mathf.Max(0.01f, route.TotalLength))
+                    : Mathf.Clamp(s, 0f, route.TotalLength);
+                float f = clamped / DirtHeightStep;
+                int i0 = Mathf.Clamp(Mathf.FloorToInt(f), 0, dirtCenterY.Length - 2);
+                float u = Mathf.Clamp01(f - i0);
+                float centerY = Mathf.Lerp(dirtCenterY[i0], dirtCenterY[i0 + 1], u);
+                float crossSlope = Mathf.Lerp(dirtCrossSlope[i0], dirtCrossSlope[i0 + 1], u);
+                y = centerY + crossSlope * Mathf.Clamp(offset, -corridor, corridor);
             }
             return new Vector3(point.x, y + .06f, point.y);
         }
@@ -647,7 +1007,16 @@ namespace TeslaRoadster.UI
 
         public void Dispose()
         {
-            if (driver != null) driver.SetRaceStartHold(false);
+            if (driver != null)
+            {
+                driver.ExternalSlipstreamBonus = 0f;
+                driver.SetRaceStartHold(false);
+            }
+            for (int i = 0; i < ownedMaterials.Count; i++)
+            {
+                if (ownedMaterials[i] != null) Object.Destroy(ownedMaterials[i]);
+            }
+            ownedMaterials.Clear();
             if (root != null)
             {
                 root.SetActive(false);

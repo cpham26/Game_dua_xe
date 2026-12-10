@@ -29,6 +29,8 @@ namespace TeslaRoadster.Vehicle
         private RoadsterColorCustomizer appearance;
         private Transform vehicleRoot, detailRoot, driverDoorcard, doorVisualHinge;
         private Transform passengerDoorcard,passengerVisualHinge;
+        private Transform rearBench, twoSeatBulkhead;
+        private Material upholstery, softTrim;
         private Transform speedNeedle, pressureNeedle, pressureBar, conditionBar;
         private Transform brakePedal, acceleratorPedal, selector, selectorGrip;
         private Transform leftIndicator, rightIndicator, headlightIndicator;
@@ -36,7 +38,8 @@ namespace TeslaRoadster.Vehicle
         private Transform roadsterYoke, utilityWheel, roadsterDashMark;
         private MeshFilter gearDisplay;
         private Renderer paintSwatch;
-        private Material accent, ambient;
+        private MeshRenderer headlightIndicatorRenderer;
+        private Material accent, ambient, headlightLowMat, headlightHighMat;
         private MaterialPropertyBlock swatchProperties;
         private Color lastAmbientEmission;
         private bool hasLastAmbientEmission;
@@ -44,6 +47,8 @@ namespace TeslaRoadster.Vehicle
         private MeshFilter modelBadge;
         private float nextHingeLookup;
         private float smoothedSteer;
+        private float maxSpeedDialKmh = 360f;
+        private float liveBrakePressure;
         private int lastSpeedDisplayed = -1;
         private int lastGearIndex = -1;
         private bool built;
@@ -100,7 +105,7 @@ namespace TeslaRoadster.Vehicle
             foreach (string name in new[] { "Dashboard_Main", "Screen_17Inch", "Driver_SeatBase", "Driver_SeatBack",
                 "Passenger_SeatBase", "Passenger_SeatBack", "Rear_SeatBase", "Rear_SeatBack", "Center_Console",
                 "Undertray_Subfloor_Plate", "A_Pillar_Left", "A_Pillar_Right", "Rearview_Mirror",
-                "Wing_Mirror_Left", "Wing_Mirror_Right" })
+                "Wing_Mirror_Left", "Wing_Mirror_Right", "Tesla_Gear_Shifter" })
             {
                 Transform old = transform.Find(name);
                 if (old != null) old.gameObject.SetActive(false);
@@ -116,9 +121,9 @@ namespace TeslaRoadster.Vehicle
 
         private void BuildCabin()
         {
-            Material leather = Finish("Nappa · Graphite", new Color(.063f, .071f, .082f), .015f, .31f);
+            Material leather = upholstery = Finish("Cabin upholstery", new Color(.063f, .071f, .082f), .015f, .31f);
             SetNormal(leather, GetLeatherNormal(), .30f, new Vector2(12f, 12f));
-            Material suede = Finish("Alcantara · Midnight", new Color(.031f, .037f, .044f), 0f, .16f);
+            Material suede = softTrim = Finish("Cabin soft trim", new Color(.031f, .037f, .044f), 0f, .16f);
             SetNormal(suede, GetLeatherNormal(), .20f, new Vector2(18f, 18f));
             Material carbon = Finish("Satin Twill Carbon", Color.white, .27f, .56f);
             ConfigureCarbonMaterial(carbon);
@@ -131,6 +136,8 @@ namespace TeslaRoadster.Vehicle
             Material red = Finish("Safety Vermilion", new Color(.72f, .045f, .035f), .12f, .5f, .15f);
             accent = Finish("Bespoke Stitching", new Color(.55f, .30f, .21f), .03f, .30f);
             ambient = Finish("Indirect Ambient Light Guide", new Color(.12f, .45f, .61f), 0f, .48f, .75f);
+            headlightLowMat = Finish("Low Beam Indicator Green", new Color(.14f, .86f, .44f), .06f, .5f, 1.35f);
+            headlightHighMat = Finish("High Beam Indicator Blue", new Color(.16f, .62f, 1.0f), .06f, .5f, 1.65f);
             var trim = new Batch();
             BuildDashboard(trim, leather, suede, carbon, alloy, black, ivory);
             BuildSeat(trim, -.36f, leather, suede, carbon, alloy, black, red);
@@ -138,8 +145,13 @@ namespace TeslaRoadster.Vehicle
             BuildConsole(trim, leather, carbon, alloy, black, ivory);
             BuildGearSelector(carbon, alloy, leather, ivory);
             BuildFootwell(trim, suede, alloy, black);
-            trim.RoundedBox(leather, new Vector3(0f, .51f, -.57f), new Vector3(1.38f, .42f, .065f), .025f);
             trim.Commit(this, detailRoot, "Coachwork · Stitched Nappa / Twill / Titanium", true);
+
+            twoSeatBulkhead = NewRoot(detailRoot, "Two-seat cabin bulkhead");
+            var partition = new Batch();
+            partition.RoundedBox(leather, new Vector3(0f, .51f, -.57f), new Vector3(1.38f, .42f, .065f), .025f);
+            partition.Commit(this, twoSeatBulkhead, "Cabin partition", true);
+            BuildRearBench(leather, suede, carbon, alloy, red);
 
             var passenger = new Batch();
             BuildDoorcard(passenger, 1f, leather, suede, carbon, alloy, black, ivory);
@@ -152,6 +164,27 @@ namespace TeslaRoadster.Vehicle
             BuildYoke(leather, carbon, alloy, black, ivory);
             BuildInstruments(glass, alloy, black, ivory, cyan, red);
             BuildPedalMotion(alloy, black);
+        }
+
+        private void BuildRearBench(Material leather, Material fabric, Material trim, Material alloy, Material red)
+        {
+            rearBench = NewRoot(detailRoot, "Jeep rear bench and cargo partition");
+            var bench = new Batch();
+            bench.RoundedBox(trim, new Vector3(0f, .335f, -1.02f), new Vector3(1.37f, .13f, .46f), .045f);
+            bench.RoundedBox(fabric, new Vector3(0f, .255f, -.74f), new Vector3(1.38f, .056f, .34f), .025f);
+            bench.RoundedBox(trim, new Vector3(0f, .48f, -1.286f), new Vector3(1.37f, .44f, .063f), .025f);
+            foreach (float x in new[] { -.36f, .36f })
+            {
+                bench.RoundedBox(leather, new Vector3(x, .41f, -1.01f), new Vector3(.63f, .12f, .43f), .05f);
+                bench.RoundedBox(fabric, new Vector3(x, .474f, -.99f), new Vector3(.46f, .020f, .32f), .018f);
+                bench.RoundedBox(leather, new Vector3(x, .629f, -1.228f), new Vector3(.62f, .36f, .106f), .045f);
+                bench.RoundedBox(fabric, new Vector3(x, .648f, -1.171f), new Vector3(.44f, .26f, .023f), .02f);
+                bench.RoundedBox(leather, new Vector3(x, .862f, -1.232f), new Vector3(.255f, .141f, .119f), .039f);
+                bench.RoundedBox(red, new Vector3(x * .32f, .484f, -1.12f), new Vector3(.043f, .061f, .048f), .009f);
+                bench.Line(alloy, new Vector3(x, .77f, -1.212f), new Vector3(x, .817f, -1.212f), .012f);
+                Stitch(bench, new Vector3(x - .24f, .717f, -1.156f), new Vector3(x + .24f, .717f, -1.156f), .014f);
+            }
+            bench.Commit(this, rearBench, "Two trimmed rear seats and footwell", true);
         }
 
         private void BuildDashboard(Batch b, Material leather, Material suede, Material carbon,
@@ -449,6 +482,7 @@ namespace TeslaRoadster.Vehicle
             for (int i = -1; i <= 1; i++)
                 beam.Line(cyan, new Vector3(-.008f, i * .003f, 0f), new Vector3(-.003f, i * .003f, 0f), .0007f);
             beam.Commit(this, headlightIndicator, "Beam Symbol");
+            headlightIndicatorRenderer = headlightIndicator.GetComponentInChildren<MeshRenderer>();
 
             Transform screen = NewRoot(detailRoot, "Central Display · Live Telemetry");
             screen.localPosition = new Vector3(.065f, .708f, .469f);
@@ -540,7 +574,25 @@ namespace TeslaRoadster.Vehicle
                 ambient.color = glow * .65f;
                 SetAmbientEmission(glow * .65f);
             }
-            bool offRoad = AuroraPlayerCars.Get(source.CurrentCarModelIndex).OffRoad;
+            AuroraPlayerCar model = AuroraPlayerCars.Get(source.CurrentCarModelIndex);
+            bool offRoad = model.OffRoad;
+            maxSpeedDialKmh = model.SpeedoMaxKmh;
+            Color seatBase = model.Asset switch
+            {
+                "Thrust" => new Color(.082f, .056f, .055f),
+                "Jeep" => new Color(.115f, .112f, .082f),
+                "Buggy" => new Color(.079f, .071f, .056f),
+                "Monster" => new Color(.075f, .058f, .088f),
+                _ => new Color(.063f, .071f, .082f)
+            };
+            if (upholstery != null)
+            {
+                upholstery.color = Color.Lerp(seatBase, paint * .22f, .22f);
+                upholstery.SetFloat("_Glossiness", offRoad ? .22f : .36f);
+            }
+            if (softTrim != null) softTrim.color = Color.Lerp(seatBase * .51f, paint * .16f, .16f);
+            SetActive(twoSeatBulkhead, model.SeatCount == 2);
+            SetActive(rearBench, model.SeatCount == 4);
             SetActive(roadsterYoke, !offRoad);
             SetActive(utilityWheel, offRoad);
             SetActive(roadsterDashMark, !offRoad);
@@ -565,7 +617,21 @@ namespace TeslaRoadster.Vehicle
             float nitro01,
             bool headlightsOn,
             bool leftBlink,
-            bool rightBlink)
+            bool rightBlink) =>
+            UpdateLiveTelemetry(speedKmh, gear, steerNormalized, throttle01, braking, nitro01,
+                headlightsOn, leftBlink, rightBlink, false);
+
+        public void UpdateLiveTelemetry(
+            float speedKmh,
+            string gear,
+            float steerNormalized,
+            float throttle01,
+            bool braking,
+            float nitro01,
+            bool headlightsOn,
+            bool leftBlink,
+            bool rightBlink,
+            bool highBeam)
         {
             if (!built) return;
 
@@ -586,7 +652,8 @@ namespace TeslaRoadster.Vehicle
             }
             if (brakePedal != null)
             {
-                brakePedal.localRotation = Quaternion.Euler(braking ? -8f : -24f, 0f, 0f);
+                float brakeTravel = braking ? Mathf.Clamp01(liveBrakePressure > 0.01f ? liveBrakePressure : 1f) : 0f;
+                brakePedal.localRotation = Quaternion.Euler(Mathf.Lerp(-24f, -8f, brakeTravel), 0f, 0f);
             }
 
             int clampedSpeed = Mathf.Clamp(Mathf.RoundToInt(Mathf.Max(0f, speedKmh)), 0, 999);
@@ -618,7 +685,7 @@ namespace TeslaRoadster.Vehicle
 
             if (speedNeedle != null)
             {
-                float speedRatio = Mathf.Clamp01(speedKmh / 640f);
+                float speedRatio = Mathf.Clamp01(speedKmh / Mathf.Max(120f, maxSpeedDialKmh));
                 speedNeedle.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(130f, -130f, speedRatio));
             }
 
@@ -650,27 +717,38 @@ namespace TeslaRoadster.Vehicle
             }
 
             SetActive(headlightIndicator, headlightsOn);
+            ApplyHeadlightIndicatorTone(highBeam);
             SetActive(leftIndicator, leftBlink);
             SetActive(rightIndicator, rightBlink);
-            UpdateAmbientForLights(headlightsOn);
+            UpdateAmbientForLights(headlightsOn, highBeam);
         }
 
-        public void UpdateVehicleLightState(bool headlightsOn, bool braking, float brakeIntensity01)
+        public void UpdateVehicleLightState(bool headlightsOn, bool braking, float brakeIntensity01, bool highBeam = false)
         {
-            float brakePressure = braking ? Mathf.Clamp01(brakeIntensity01) : 0f;
-            if (brakePedal != null) brakePedal.localRotation = Quaternion.Euler(Mathf.Lerp(-24f, -8f, brakePressure), 0f, 0f);
+            liveBrakePressure = braking ? Mathf.Clamp01(brakeIntensity01) : 0f;
             SetActive(headlightIndicator, headlightsOn);
-            UpdateAmbientForLights(headlightsOn);
+            ApplyHeadlightIndicatorTone(highBeam);
+            UpdateAmbientForLights(headlightsOn, highBeam);
         }
 
-        private void UpdateAmbientForLights(bool headlightsOn)
+        private void ApplyHeadlightIndicatorTone(bool highBeam)
+        {
+            if (headlightIndicatorRenderer == null) return;
+            Material desired = highBeam ? headlightHighMat : headlightLowMat;
+            if (desired != null && headlightIndicatorRenderer.sharedMaterial != desired)
+            {
+                headlightIndicatorRenderer.sharedMaterial = desired;
+            }
+        }
+
+        private void UpdateAmbientForLights(bool headlightsOn, bool highBeam = false)
         {
             if (ambient != null)
             {
                 Color glow = appearance != null
                     ? Color.Lerp(new Color(.19f, .62f, .76f), appearance.CurrentBodyColor, .17f)
                     : new Color(.19f, .62f, .76f);
-                SetAmbientEmission(glow * (headlightsOn ? .85f : .45f));
+                SetAmbientEmission(glow * (headlightsOn ? (highBeam ? .95f : .80f) : .45f));
             }
         }
 
@@ -685,28 +763,34 @@ namespace TeslaRoadster.Vehicle
         private void LateUpdate()
         {
             if (!built || vehicleRoot == null) return;
+            bool followDriver = driverDoorcard != null && driverDoorcard.gameObject.activeSelf;
+            bool followPassenger = passengerDoorcard != null && passengerDoorcard.gameObject.activeSelf;
+            if (!followDriver && !followPassenger) return;
             // The card remains a cockpit descendant so renderer collection cannot
             // accidentally repaint it. Follow the native visual hinge after its
             // execution-order-200 update; never reparent into disposable door roots.
-            if (doorVisualHinge == null && Time.unscaledTime >= nextHingeLookup)
+            if (((followDriver && doorVisualHinge == null) || (followPassenger && passengerVisualHinge == null)) &&
+                Time.unscaledTime >= nextHingeLookup)
             {
                 nextHingeLookup = Time.unscaledTime + .4f;
-                doorVisualHinge = vehicleRoot.Find("TeslaRoadster_3D_Mesh/DriverDoor_VisualHinge");
-                passengerVisualHinge=vehicleRoot.Find("TeslaRoadster_3D_Mesh/PassengerDoor_VisualHinge");
+                if (followDriver && doorVisualHinge == null)
+                    doorVisualHinge = vehicleRoot.Find("TeslaRoadster_3D_Mesh/DriverDoor_VisualHinge");
+                if (followPassenger && passengerVisualHinge == null)
+                    passengerVisualHinge = vehicleRoot.Find("TeslaRoadster_3D_Mesh/PassengerDoor_VisualHinge");
             }
-            if (driverDoorcard != null)
+            if (followDriver)
             {
                 Quaternion q = doorVisualHinge != null ? doorVisualHinge.localRotation : Quaternion.identity;
                 Vector3 hinge = doorVisualHinge != null ? doorVisualHinge.localPosition : DoorHinge;
                 driverDoorcard.localRotation = q;
                 driverDoorcard.localPosition = hinge - q * hinge;
             }
-            if(passengerDoorcard!=null)
+            if (followPassenger)
             {
-                Quaternion q=passengerVisualHinge!=null?passengerVisualHinge.localRotation:Quaternion.identity;
-                Vector3 hinge=passengerVisualHinge!=null?passengerVisualHinge.localPosition:new Vector3(.90f,.55f,.78f);
-                passengerDoorcard.localRotation=q;
-                passengerDoorcard.localPosition=hinge-q*hinge;
+                Quaternion q = passengerVisualHinge != null ? passengerVisualHinge.localRotation : Quaternion.identity;
+                Vector3 hinge = passengerVisualHinge != null ? passengerVisualHinge.localPosition : new Vector3(.90f, .55f, .78f);
+                passengerDoorcard.localRotation = q;
+                passengerDoorcard.localPosition = hinge - q * hinge;
             }
         }
 

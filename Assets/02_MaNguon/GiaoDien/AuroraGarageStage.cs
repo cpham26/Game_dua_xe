@@ -41,7 +41,6 @@ namespace TeslaRoadster.UI
 
         private readonly List<VisualLink> links = new List<VisualLink>(384);
         private readonly List<Material> scratchMaterials = new List<Material>(8);
-        private readonly List<Material> ownedMaterials = new List<Material>(16);
         private readonly List<Transform> sourceTransforms = new List<Transform>(384);
         private readonly List<LightState> externalLights = new List<LightState>(32);
         private MaterialPropertyBlock propertyBlock;
@@ -54,7 +53,6 @@ namespace TeslaRoadster.UI
         private Light underglow;
         private Light sourceUnderglow;
         private Cubemap reflectionTexture;
-        private Material previewToneMap;
         private bool visible;
         private bool initialized;
         private bool rendering;
@@ -63,7 +61,6 @@ namespace TeslaRoadster.UI
         private int textureWidth = 1280;
         private int textureHeight = 720;
         private int targetMsaaSamples = 1;
-        private int targetHdrMsaaSamples = 1;
         private float structureTimer;
         private float yaw = -34f;
         private float pitch = 16f;
@@ -236,19 +233,6 @@ namespace TeslaRoadster.UI
             previewCamera.useOcclusionCulling = false;
             previewCamera.renderingPath = RenderingPath.Forward;
 
-            Shader toneShader = Resources.Load<Shader>("Shaders/MetropolisCrispSharpen");
-            if (toneShader != null && toneShader.isSupported)
-            {
-                previewToneMap = new Material(toneShader) { hideFlags = HideFlags.DontSave, name = "Garage ACES Tonemap" };
-                previewToneMap.SetFloat("_Sharpness", .10f);
-                previewToneMap.SetFloat("_Clarity", .015f);
-                previewToneMap.SetFloat("_BloomIntensity", 0f);
-                previewToneMap.SetFloat("_VignetteStrength", .055f);
-                previewToneMap.SetFloat("_AAStrength", 0f);
-                previewToneMap.SetTexture("_BloomTex", Texture2D.blackTexture);
-                ownedMaterials.Add(previewToneMap);
-            }
-
             AuroraGameSettings.Changed += HandleSettingsChanged;
             SyncGraphicsSettings(recreateTargetIfNeeded: false);
             CreateTarget();
@@ -278,9 +262,6 @@ namespace TeslaRoadster.UI
             if (settings == null) return;
             settings.AttachScreenFx(previewCamera);
             int nextMsaa = ResolveRtMsaaSamples(settings.AntiAliasing, RenderTextureFormat.ARGB32);
-            targetHdrMsaaSamples = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf)
-                ? ResolveRtMsaaSamples(settings.AntiAliasing, RenderTextureFormat.ARGBHalf)
-                : 1;
             if (nextMsaa != targetMsaaSamples)
             {
                 targetMsaaSamples = nextMsaa;
@@ -518,7 +499,6 @@ namespace TeslaRoadster.UI
             Color ambient = RenderSettings.ambientLight;
             float ambientIntensity = RenderSettings.ambientIntensity;
             RenderTexture previousTarget = RenderTexture.active;
-            RenderTexture hdr = null;
             int lightsFiltered = 0;
             rendering = true;
             try
@@ -536,24 +516,9 @@ namespace TeslaRoadster.UI
                 RenderSettings.ambientMode = AmbientMode.Flat;
                 RenderSettings.ambientLight = new Color(0.30f, 0.35f, 0.43f);
                 RenderSettings.ambientIntensity = 1f;
-                if (previewToneMap != null && SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf))
-                {
-                    var hdrDesc = new RenderTextureDescriptor(textureWidth, textureHeight, RenderTextureFormat.ARGBHalf, 24)
-                    {
-                        msaaSamples = Mathf.Clamp(targetHdrMsaaSamples, 1, 8),
-                        useMipMap = false,
-                        autoGenerateMips = false
-                    };
-                    hdr = RenderTexture.GetTemporary(hdrDesc);
-                    previewCamera.targetTexture = hdr;
-                    previewCamera.Render();
-                    Graphics.Blit(hdr, previewTexture, previewToneMap, 0);
-                }
-                else
-                {
-                    previewCamera.targetTexture = previewTexture;
-                    previewCamera.Render();
-                }
+                // AuroraScreenFX on previewCamera handles HDR Bloom, Grading, ACES Filmic, CAS, and FXAA in one pass
+                previewCamera.targetTexture = previewTexture;
+                previewCamera.Render();
             }
             finally
             {
@@ -562,7 +527,6 @@ namespace TeslaRoadster.UI
                 RenderSettings.ambientLight = ambient;
                 RenderSettings.ambientIntensity = ambientIntensity;
                 previewCamera.targetTexture = previewTexture;
-                if (hdr != null) RenderTexture.ReleaseTemporary(hdr);
                 for (int i = 0; i < lightsFiltered; i++)
                     if (externalLights[i].light != null)
                         externalLights[i].light.cullingMask = externalLights[i].mask;
@@ -719,8 +683,6 @@ namespace TeslaRoadster.UI
             }
             if (previewTexture != null) { previewTexture.Release(); Dispose(previewTexture); }
             if (reflectionTexture != null) Dispose(reflectionTexture);
-            for (int i = 0; i < ownedMaterials.Count; i++) Dispose(ownedMaterials[i]);
-            ownedMaterials.Clear();
             if (workshop != null) Dispose(workshop.gameObject);
             if (carPivot != null) Dispose(carPivot.gameObject);
             // Shared car materials, meshes and the source hierarchy are never destroyed.

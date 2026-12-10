@@ -95,7 +95,22 @@ namespace TeslaRoadster.EditorTools
                             "Missing script on " + item.name);
 
                 var input = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/InputManager.asset")[0]);
-                Check(input.FindProperty("m_Axes").arraySize == 0, "Legacy input bindings are still installed.");
+                SerializedProperty axes = input.FindProperty("m_Axes");
+                Check(axes.arraySize == 2, "Only the flycam's two relative mouse axes belong in the Input Manager.");
+                for (int i = 0; i < axes.arraySize; i++)
+                {
+                    SerializedProperty axis = axes.GetArrayElementAtIndex(i);
+                    string expected = i == 0 ? "Photo Mouse X" : "Photo Mouse Y";
+                    Check(axis.FindPropertyRelative("m_Name").stringValue == expected &&
+                        axis.FindPropertyRelative("type").intValue == 1 && axis.FindPropertyRelative("axis").intValue == i,
+                        "Expected only the two flycam mouse axes and no legacy driving bindings.");
+                }
+
+                var hud = vehicle.GetComponent<RoadsterHUD>();
+                var yawField = typeof(RoadsterHUD).GetField("targetYaw", BindingFlags.Instance | BindingFlags.NonPublic);
+                var defaultYawField = typeof(RoadsterHUD).GetField("DefaultYaw", BindingFlags.Static | BindingFlags.NonPublic);
+                Check(Mathf.Approximately((float)yawField.GetValue(hud), (float)defaultYawField.GetRawConstantValue()),
+                    "An idle showroom on the launch screen must keep its default angle.");
 
                 var stage = AuroraGarageStage.Ensure(vehicle);
                 Check(stage.IsVisible && stage.PreviewTexture is RenderTexture target && target.IsCreated(),
@@ -142,7 +157,7 @@ namespace TeslaRoadster.EditorTools
                     "The old character still exists in the cabin.");
                 Check(errors.Count == 0, string.Join("\n", errors));
 
-                File.WriteAllText(report, "PASS: MainScene, five cars, paint and wheel materials, off-road tread, Thrust doors and wing, generated audio clips, one managed listener, no unowned audio sources, and no legacy input bindings.\nRuntime errors: 0\n");
+                File.WriteAllText(report, "PASS: MainScene, stationary launch camera, five cars, paint and wheel materials, off-road tread, Thrust doors and wing, generated audio clips, one managed listener, no unowned audio sources, and dedicated flycam axes.\nRuntime errors: 0\n");
                 EditorApplication.Exit(0);
             }
             catch (Exception error)

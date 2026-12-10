@@ -1,0 +1,255 @@
+{
+  "plaster": {
+    "asset": "plastered_wall_04",
+    "source": "https://polyhaven.com/a/plastered_wall_04",
+    "license": "CC0-1.0",
+    "tile_metres": 2.0,
+    "maps": {
+      "color": {
+        "file": "Textures/plaster/color.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/plastered_wall_04/plastered_wall_04_diff_2k.jpg",
+        "md5": "895416a6d0f0b41c8a53a3436bed5a05"
+      },
+      "normal": {
+        "file": "Textures/plaster/normal.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/plastered_wall_04/plastered_wall_04_nor_gl_2k.jpg",
+        "md5": "119d0993d303caadcfe73003db001c42"
+      },
+      "roughness": {
+        "file": "Textures/plaster/roughness.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/plastered_wall_04/plastered_wall_04_rough_2k.jpg",
+        "md5": "f471836a79416eecb11b9863e7f79160"
+      }
+    }
+  },
+  "concrete": {
+    "asset": "concrete_wall_006",
+    "source": "https://polyhaven.com/a/concrete_wall_006",
+    "license": "CC0-1.0",
+    "tile_metres": 2.0,
+    "maps": {
+      "color": {
+        "file": "Textures/concrete/color.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_wall_006/concrete_wall_006_diff_2k.jpg",
+        "md5": "604ffd4e767e1949d714ee9ee35215ca"
+      },
+      "normal": {
+        "file": "Textures/concrete/normal.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_wall_006/concrete_wall_006_nor_gl_2k.jpg",
+        "md5": "856f47ebd894a492b33398f22cc8b923"
+      },
+      "roughness": {
+        "file": "Textures/concrete/roughness.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_wall_006/concrete_wall_006_rough_2k.jpg",
+        "md5": "787cbb1279ff3a1d06627931fef98a48"
+      }
+    }
+  },
+  "stone": {
+    "asset": "castle_brick_02_red",
+    "source": "https://polyhaven.com/a/castle_brick_02_red",
+    "license": "CC0-1.0",
+    "tile_metres": 3.0,
+    "maps": {
+      "color": {
+        "file": "Textures/stone/color.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/castle_brick_02_red/castle_brick_02_red_diff_2k.jpg",
+        "md5": "22796a9637bf2e2b33b74a41bb309dcb"
+      },
+      "normal": {
+        "file": "Textures/stone/normal.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/castle_brick_02_red/castle_brick_02_red_nor_gl_2k.jpg",
+        "md5": "cc52d2424af6b195754ee49106c3f564"
+      },
+      "roughness": {
+        "file": "Textures/stone/roughness.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/castle_brick_02_red/castle_brick_02_red_rough_2k.jpg",
+        "md5": "ebeda8729ab42b52ef1064c387d494b2"
+      }
+    }
+  },
+  "wood": {
+    "asset": "wood_planks_grey",
+    "source": "https://polyhaven.com/a/wood_planks_grey",
+    "license": "CC0-1.0",
+    "tile_metres": 2.0,
+    "maps": {
+      "color": {
+        "file": "Textures/wood/color.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_planks_grey/wood_planks_grey_diff_2k.jpg",
+        "md5": "91ca23c2f5584014f465a3a50ada472f"
+      },
+      "normal": {
+        "file": "Textures/wood/normal.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_planks_grey/wood_planks_grey_nor_gl_2k.jpg",
+        "md5": "b46a35ec45e38dee2aeeb9330adb270b"
+      },
+      "roughness": {
+        "file": "Textures/wood/roughness.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_planks_grey/wood_planks_grey_rough_2k.jpg",
+        "md5": "91bd16df40f3784b695a6fe2dc6cd709"
+      }
+    }
+  },
+  "ground": {
+    "asset": "aerial_grass_rock",
+    "source": "https://polyhaven.com/a/aerial_grass_rock",
+    "license": "CC0-1.0",
+    "tile_metres": 4.0,
+    "maps": {
+      "color": {
+        "file": "Textures/ground/color.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_grass_rock/aerial_grass_rock_diff_2k.jpg",
+        "md5": "024018554c0002620127749d1f585f3d"
+      },
+      "normal": {
+        "file": "Textures/ground/normal.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_grass_rock/aerial_grass_rock_nor_gl_2k.jpg",
+        "md5": "0c5423ce365169df7c242933b5137696"
+      },
+      "roughness": {
+        "file": "Textures/ground/roughness.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_grass_rock/aerial_grass_rock_rough_2k.jpg",
+        "md5": "8d181000237d420a73f99dfc260dab17"
+      }
+    }
+  },
+  "asphalt": {
+    "asset": "asphalt_02",
+    "source": "https://polyhaven.com/a/asphalt_02",
+    "license": "CC0-1.0",
+    "tile_metres": 3.0,
+    "maps": {
+      "color": {
+        "file": "Textures/asphalt/color.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_diff_2k.jpg",
+        "md5": "336af399fd98a39ab986d8b3bf73b4ff"
+      },
+      "normal": {
+        "file": "Textures/asphalt/normal.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_nor_gl_2k.jpg",
+        "md5": "77ebd1cc0b020ccaa1c6b58f103d1f75"
+      },
+      "roughness": {
+        "file": "Textures/asphalt/roughness.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_rough_2k.jpg",
+        "md5": "6fe669ab38640ef2009d6a28d1ad5ee9"
+      }
+    }
+  },
+  "rock": {
+    "asset": "rock_boulder_dry",
+    "source": "https://polyhaven.com/a/rock_boulder_dry",
+    "license": "CC0-1.0",
+    "tile_metres": 3.0,
+    "maps": {
+      "color": {
+        "file": "Textures/rock/color.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_boulder_dry/rock_boulder_dry_diff_2k.jpg",
+        "md5": "fbc9cf377db427f54381f463c0639e1f"
+      },
+      "normal": {
+        "file": "Textures/rock/normal.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_boulder_dry/rock_boulder_dry_nor_gl_2k.jpg",
+        "md5": "513ef3fdaadd106c38a9c40919918cc0"
+      },
+      "roughness": {
+        "file": "Textures/rock/roughness.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_boulder_dry/rock_boulder_dry_rough_2k.jpg",
+        "md5": "f69a2caafb58d427cb17cab31c202e0e"
+      }
+    }
+  },
+  "bark": {
+    "asset": "bark_brown_01",
+    "source": "https://polyhaven.com/a/bark_brown_01",
+    "license": "CC0-1.0",
+    "tile_metres": 2.0,
+    "maps": {
+      "color": {
+        "file": "Textures/bark/color.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/bark_brown_01/bark_brown_01_diff_2k.jpg",
+        "md5": "844daf37120a327bb77ac907102d69c0"
+      },
+      "normal": {
+        "file": "Textures/bark/normal.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/bark_brown_01/bark_brown_01_nor_gl_2k.jpg",
+        "md5": "60e17a42cf4682ef77891ed92cada3cf"
+      },
+      "roughness": {
+        "file": "Textures/bark/roughness.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/bark_brown_01/bark_brown_01_rough_2k.jpg",
+        "md5": "e62a2a90bd2f78f72a7f7b427b048c37"
+      }
+    }
+  },
+  "wood_grain": {
+    "asset": "wood_table_001",
+    "source": "https://polyhaven.com/a/wood_table_001",
+    "license": "CC0-1.0",
+    "tile_metres": 2.0,
+    "maps": {
+      "color": {
+        "file": "Textures/wood_grain/color.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_table_001/wood_table_001_diff_2k.jpg",
+        "md5": "a36483628b915dabf82961ab2a62a85c"
+      },
+      "normal": {
+        "file": "Textures/wood_grain/normal.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_table_001/wood_table_001_nor_gl_2k.jpg",
+        "md5": "50dbc9fe086df00f6bce819eae6091d1"
+      },
+      "roughness": {
+        "file": "Textures/wood_grain/roughness.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wood_table_001/wood_table_001_rough_2k.jpg",
+        "md5": "a291ec6bc35b9827175cdd1592c62e03"
+      }
+    }
+  },
+  "pine_bark": {
+    "asset": "pine_bark",
+    "source": "https://polyhaven.com/a/pine_bark",
+    "license": "CC0-1.0",
+    "tile_metres": 1.2,
+    "maps": {
+      "color": {
+        "file": "Textures/pine_bark/color.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/pine_bark/pine_bark_diff_2k.jpg",
+        "md5": "d10980446d36a65a73081cf61bc84992"
+      },
+      "normal": {
+        "file": "Textures/pine_bark/normal.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/pine_bark/pine_bark_nor_gl_2k.jpg",
+        "md5": "ee1de039967165665060653a0e12e571"
+      },
+      "roughness": {
+        "file": "Textures/pine_bark/roughness.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/pine_bark/pine_bark_rough_2k.jpg",
+        "md5": "9ea974ea3e298b30ee3b7a21ec05b566"
+      }
+    }
+  },
+  "palm_bark": {
+    "asset": "palm_tree_bark",
+    "source": "https://polyhaven.com/a/palm_tree_bark",
+    "license": "CC0-1.0",
+    "tile_metres": 1.8,
+    "maps": {
+      "color": {
+        "file": "Textures/palm_bark/color.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/palm_tree_bark/palm_tree_bark_diff_2k.jpg",
+        "md5": "ce6ccdf926d67e1b1c629917635ae187"
+      },
+      "normal": {
+        "file": "Textures/palm_bark/normal.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/palm_tree_bark/palm_tree_bark_nor_gl_2k.jpg",
+        "md5": "613435764f3dea5301c5763733fb0c80"
+      },
+      "roughness": {
+        "file": "Textures/palm_bark/roughness.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/palm_tree_bark/palm_tree_bark_rough_2k.jpg",
+        "md5": "b01ee4549efc1f93d0c83ae9e5ba67a4"
+      }
+    }
+  }
+}

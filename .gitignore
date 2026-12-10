@@ -36,9 +36,17 @@
 Thumbs.db
 Desktop.ini
 
-# Generated Blender Python cache and Unity airport preview log
+# Generated Blender Python cache, local tool caches, and Unity batch preview logs
+/.cache/
 /Tools/Blender/__pycache__/
 /Art/AuroraIsland/Airport/Unity-Preview/Unity-Airport.log
+/Art/AuroraIsland/Realism-Review/*.log
+
+# Regenerable Realism-Review staging, raw downloaded textures, backup snapshot, and >100 MB source .blend
+/Art/AuroraIsland/Realism-Review/Aurora-Environment-Review.blend
+/Art/AuroraIsland/Realism-Review/Before-Integration/
+/Art/AuroraIsland/Realism-Review/Unity-Ready/
+/Art/AuroraIsland/Realism-Review/Textures/
 
 # Isolated graphics/Unity verification projects generated locally; documentation snapshots stay tracked
 /.graphics-validation/
